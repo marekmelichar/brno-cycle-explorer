@@ -146,10 +146,10 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // slope colours from the elevation tiles, with a legend; hover shows the gradient
     await page.getByTestId('route-color-slope').click();
     await expect(page.getByTestId('slope-legend')).toContainText('km', { timeout: 60_000 });
-    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-slope', 'visibility'))).toBe('visible');
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-class', 'visibility'))).toBe('visible');
     const slope = await page.evaluate(async () => {
       const m = (window as any).__bceMap;
-      const runs = (await m.getSource('bce-route-slope').getData()).features ?? [];
+      const runs = (await m.getSource('bce-route-class').getData()).features ?? [];
       return { runs: runs.length, classes: [...new Set(runs.map((f: any) => f.properties.classId))].length, matched: m.getLayoutProperty('bce-route-matched', 'visibility') };
     });
     expect(slope.runs).toBeGreaterThan(1);
@@ -157,6 +157,15 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(slope.matched).toBe('none');
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tests/screenshots/desktop-route-slope.png' });
+
+    // traffic noise along the route (server-side lookup in the city noise map), with a legend
+    await page.getByTestId('route-color-noise').click();
+    await expect(page.getByTestId('route-noise-legend')).toContainText('km', { timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(async () => ((await (window as any).__bceMap.getSource('bce-route-class').getData()).features ?? []).map((f: any) => f.properties.classId).join()))
+      .toMatch(/db\d\d|quiet/);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'tests/screenshots/desktop-route-noise.png' });
 
     // marching dashes in the direction of travel (on by default), switchable; one phase layer is opaque
     const phase = () => page.evaluate(() => Array.from({ length: 8 }, (_, i) => (window as any).__bceMap.getPaintProperty(`bce-route-flow-${i}`, 'line-opacity')).findIndex((o: number) => o > 0));
@@ -318,6 +327,32 @@ test.describe('Brno Cycle Explorer – desktop', () => {
       expect(r.s, JSON.stringify(opts)).toEqual({ running: false, shown: 1 });
       await r.ctx.close();
     }
+  });
+
+  test('noise map layer and weather chip', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    // weather: chip with the temperature, panel with the hours and the MET Norway credit
+    await expect(page.getByTestId('weather-chip')).toContainText('°', { timeout: 30_000 });
+    await page.getByTestId('weather-chip').click();
+    await expect(page.getByTestId('weather-panel')).toContainText('MET Norway');
+    expect(await page.getByTestId('weather-panel').locator('tr').count()).toBeGreaterThanOrEqual(6);
+    await page.getByTestId('weather-chip').click();
+
+    // noise map: off by default, switch in the map layers panel; tiles from our API render polygons
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-noise-fill', 'visibility'))).toBe('none');
+    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('noise-switch').click();
+    await page.getByTestId('terrain-button').click();
+    await expect(page.getByTestId('noise-legend')).toBeVisible();
+    await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 14 }));
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-noise-fill'] }).length), { timeout: 30_000 })
+      .toBeGreaterThan(5);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: 'tests/screenshots/desktop-noise-map.png' });
+    expect(errors, errors.join('\n')).toEqual([]);
   });
 
   test('blocked basemap provider shows a visible error with retry (never a silent blank map)', async ({ page }) => {

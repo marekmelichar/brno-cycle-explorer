@@ -23,6 +23,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Map layers**: each category can be turned on or off. You can set opacity. Hovering highlights a
   line and clicking shows its **original attributes**. The layer list has line samples (colour +
   dash pattern). The palette was checked for colour-blind safety.
+- **Traffic noise**: the city's strategic noise map 2022 (Lden, roads + rail + trams) as a map
+  layer (served by our API as vector tiles, loaded only for the visible area). A route can be
+  coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
+  share; a clearly quieter variant gets a "Nejtišší" chip.
+- **Weather and wind**: a chip on the map with the temperature, wind and rain from MET Norway,
+  the next 12 hours on click, and how many km of the active route go into, across or with the wind.
 - **GPX analysis**: drag-and-drop or a file picker. Handles tracks and routes with several
   segments and skips corrupted points. Distance is geodesic (haversine). Climb and descent use
   hysteresis, and a reliability flag is shown. Every route section is coloured by its category and
@@ -172,6 +178,8 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `GEOCODER_URL` / `GEOCODER_USER_AGENT` | Nominatim | Search |
 | `BASEMAP_STYLES` | Cyklo + OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
 | `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
+| `NOISE_LAYER_URL` / `NOISE_REFRESH_DAYS` | Brno noise map 2022 / 30 | ArcGIS FeatureServer layer of the noise map; `none` = off |
+| `WEATHER_URL` / `WEATHER_USER_AGENT` | MET Norway locationforecast / `GEOCODER_USER_AGENT` | Hourly weather; `none` = off. MET requires an identifying User-Agent |
 
 No API keys are needed for the basemap, the official data, routing or search.
 
@@ -264,6 +272,9 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 - Basemap: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors (ODbL).
 - Routing: Valhalla (FOSSGIS), data © OpenStreetMap contributors.
 - Search: Nominatim, data © OpenStreetMap contributors.
+- Traffic noise: strategic noise map 2022, © Statutární město Brno, open data (CC BY).
+- Weather: MET Norway locationforecast (CC BY 4.0).
+- Elevation: AWS Open Data Terrain Tiles (Mapzen; SRTM and other public sources).
 
 ## Known limitations
 

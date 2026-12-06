@@ -14,7 +14,7 @@ export const BLANK_STYLE: StyleSpecification = {
 export const infraLayerId = (c: InfraCategory) => `bce-infra-${c}`;
 export const INFRA_LAYER_IDS = CATEGORY_ORDER.map(infraLayerId);
 export const ROUTE_LAYER_IDS = ['bce-route-matched', 'bce-route-unmatched'];
-export const ROUTE_SLOPE_LAYER = 'bce-route-slope';
+export const ROUTE_CLASS_LAYER = 'bce-route-class';
 
 export const STAIRS_LAYER_IDS = ['bce-stairs', 'bce-stairs-casing'];
 export const STAIRS_COLOR = '#d21fd2';
@@ -29,8 +29,8 @@ export interface OverlayData {
   candidates: GeoJSON.FeatureCollection;
   manual: GeoJSON.FeatureCollection;
   selectedSection: GeoJSON.FeatureCollection;
-  /** Active route split into runs coloured by gradient (empty unless the slope mode is on). */
-  routeSlope: GeoJSON.FeatureCollection;
+  /** Active route split into coloured runs: by gradient (slope mode) or noise band (noise mode). */
+  routeClasses: GeoJSON.FeatureCollection;
   /** Start point of the active route (first coordinate). */
   routeStart: GeoJSON.FeatureCollection;
   /** Stairs shown in the Stairs tab (empty elsewhere). */
@@ -76,7 +76,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   };
   src('bce-infra', data.infra, 'id');
   src('bce-route', data.route);
-  src('bce-route-slope', data.routeSlope);
+  src('bce-route-class', data.routeClasses);
   // own copy of the route for the direction animation (keeps it independent of the route layers)
   src('bce-route-flow', data.route);
   src('bce-candidates', data.candidates);
@@ -237,9 +237,9 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     },
   });
   add({
-    id: ROUTE_SLOPE_LAYER,
+    id: ROUTE_CLASS_LAYER,
     type: 'line',
-    source: 'bce-route-slope',
+    source: 'bce-route-class',
     layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
     paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7.5] },
   });

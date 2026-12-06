@@ -5,20 +5,23 @@ import { useAppStore } from '../store/useAppStore';
 import { useAppConfig } from './data';
 import { createElevationSampler } from '../services/dem';
 
-export interface RouteSlope {
+/** A route split into coloured runs, with metres per class (slope or noise mode). */
+export interface RouteClasses {
   features: GeoJSON.FeatureCollection;
-  /** Metres of route per slope class id. */
+  /** Metres of route per class id. */
   lengthByClass: Record<string, number>;
-  /** Share of elevation tiles that loaded; < 1 means parts of the route have no data. */
+  /** Share of the source data that loaded (elevation tiles); < 1 means gaps were filled in. */
   coverage: number;
 }
 
 /** Cheap identity for a route geometry (the lines array is replaced on every change anyway). */
-function routeKey(lines: LngLat[][]): string {
+export function routeKey(lines: LngLat[][]): string {
   const n = lines.reduce((a, l) => a + l.length, 0);
   const pts = lines.flatMap((l) => [l[0], l[Math.floor(l.length / 2)], l[l.length - 1]]).filter(Boolean);
   return `${lines.length}:${n}:${pts.map((p) => `${p[0].toFixed(5)},${p[1].toFixed(5)}`).join(';')}`;
 }
+
+export type RouteSlope = RouteClasses;
 
 /** Gradient-coloured runs of the active route; only computed while the "slope" colour mode is on. */
 export function useRouteSlope() {
@@ -26,7 +29,7 @@ export function useRouteSlope() {
   const terrain = config?.terrain ?? null;
   const lines = useAppStore((s) => s.activeRoute?.lines ?? null);
   const mode = useAppStore((s) => s.routeColorMode);
-  return useQuery<RouteSlope>({
+  return useQuery<RouteClasses>({
     queryKey: ['route-slope', terrain?.url, lines ? routeKey(lines) : null],
     enabled: mode === 'slope' && !!terrain && !!lines?.length,
     staleTime: Infinity,

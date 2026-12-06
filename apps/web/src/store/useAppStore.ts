@@ -66,8 +66,8 @@ export interface GpxInfo {
   stats: { rawPointCount: number; validPointCount: number; invalidPointCount: number; segmentCount: number; elevationCoverage: number };
 }
 
-/** smart = by matched infrastructure, simple = one colour, slope = gradient in the direction of travel. */
-export type RouteColorMode = 'smart' | 'simple' | 'slope';
+/** smart = by matched infrastructure, simple = one colour, slope = gradient in the direction of travel, noise = traffic noise band. */
+export type RouteColorMode = 'smart' | 'simple' | 'slope' | 'noise';
 
 interface State {
   tab: SidebarTab;
@@ -84,6 +84,8 @@ interface State {
   hillshade: boolean;
   /** 3D terrain with a tilted camera. */
   terrain3d: boolean;
+  /** Traffic noise map (Lden 2022) under the streets. */
+  showNoise: boolean;
   showInfra: boolean;
   selectedFeatureId: number | null;
   hoverFeatureId: number | null;
@@ -157,6 +159,7 @@ export const useAppStore = create<State>()(
       routeFlow: true,
       hillshade: true,
       terrain3d: false,
+      showNoise: false,
       showInfra: true,
       selectedFeatureId: null,
       hoverFeatureId: null,
@@ -249,6 +252,7 @@ export const useAppStore = create<State>()(
         routeFlow: s.routeFlow,
         hillshade: s.hillshade,
         terrain3d: s.terrain3d,
+        showNoise: s.showNoise,
         matchOptions: s.matchOptions,
         rideType: s.rideType,
         preference: s.preference,

@@ -1,4 +1,5 @@
-import type { Map as MlMap, LayerSpecification, StyleSpecification, TerrainSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, Map as MlMap, LayerSpecification, StyleSpecification, TerrainSpecification } from 'maplibre-gl';
+import { NOISE_BANDS } from '@bce/geo';
 import type { BasemapStyle, TerrainConfig } from '@bce/shared';
 
 /**
@@ -105,11 +106,7 @@ export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean) {
   if (!map.getSource(DEM_HILLSHADE_SOURCE)) map.addSource(DEM_HILLSHADE_SOURCE, demSource(t, 256));
   if (!map.getSource(DEM_TERRAIN_SOURCE)) map.addSource(DEM_TERRAIN_SOURCE, demSource(t, 512));
   if (map.getLayer(HILLSHADE_LAYER)) return;
-  const layers = map.getStyle().layers;
-  const before = layers.find((l) => {
-    const sl = 'source-layer' in l ? l['source-layer'] : undefined;
-    return sl === 'transportation' || sl === 'building' || l.type === 'symbol';
-  })?.id;
+  const before = belowRoads(map);
   map.addLayer(
     {
       id: HILLSHADE_LAYER,
@@ -130,6 +127,51 @@ export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean) {
           },
     },
     before,
+  );
+}
+
+/** First layer of the base map that draws roads, buildings or labels: overlays of the ground go below it. */
+function belowRoads(map: MlMap): string | undefined {
+  return map.getStyle().layers.find((l) => {
+    const sl = 'source-layer' in l ? l['source-layer'] : undefined;
+    return sl === 'transportation' || sl === 'building' || l.type === 'symbol';
+  })?.id;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Traffic noise (vector tiles from our API, layer "noise", property "band").
+
+export const NOISE_SOURCE = 'bce-noise';
+export const NOISE_LAYER = 'bce-noise-fill';
+/** Below this zoom the noise map would be a blur of tiny polygons (and heavy): hidden. */
+export const NOISE_MIN_ZOOM = 11;
+
+export function addNoiseLayer(map: MlMap, attribution: string, dark: boolean) {
+  if (!map.getSource(NOISE_SOURCE)) {
+    map.addSource(NOISE_SOURCE, {
+      type: 'vector',
+      tiles: [`${location.origin}/api/noise/tiles/{z}/{x}/{y}.pbf`],
+      minzoom: NOISE_MIN_ZOOM,
+      maxzoom: 14,
+      attribution,
+    });
+  }
+  if (map.getLayer(NOISE_LAYER)) return;
+  map.addLayer(
+    {
+      id: NOISE_LAYER,
+      type: 'fill',
+      source: NOISE_SOURCE,
+      'source-layer': 'noise',
+      minzoom: NOISE_MIN_ZOOM,
+      layout: { visibility: 'none' },
+      paint: {
+        'fill-color': ['match', ['get', 'band'], ...NOISE_BANDS.flatMap((b) => [b.id, b.color]), '#888888'] as unknown as ExpressionSpecification,
+        'fill-opacity': dark ? 0.42 : 0.36,
+        'fill-antialias': false,
+      },
+    },
+    belowRoads(map),
   );
 }
 

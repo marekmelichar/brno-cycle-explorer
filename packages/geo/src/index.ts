@@ -8,3 +8,5 @@ export * from './osm';
 export * from './loops';
 export * from './stairs';
 export * from './slope';
+export * from './noise';
+export * from './wind';

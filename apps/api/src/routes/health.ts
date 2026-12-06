@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import type { AppConfig, HealthResponse } from '@bce/shared';
 import type { AppDeps } from '../app';
 import { MultiRoutingProvider } from '../adapters/routing/multi';
+import { NOISE_ATTRIBUTION } from '../services/noise-service';
+import { WEATHER_ATTRIBUTION } from '../services/weather-service';
 
 const started = Date.now();
 
-export function registerHealthRoutes(app: FastifyInstance, { config, infrastructure, routing, geocoder, stairs }: AppDeps) {
+export function registerHealthRoutes(app: FastifyInstance, { config, infrastructure, routing, geocoder, stairs, noise, weather }: AppDeps) {
   app.get('/api/health', async (): Promise<HealthResponse> => {
     const meta = infrastructure.getMeta();
     return {
@@ -21,6 +23,8 @@ export function registerHealthRoutes(app: FastifyInstance, { config, infrastruct
     basemaps: config.basemaps,
     defaultBasemap: config.defaultBasemap,
     terrain: config.terrain,
+    noise: { available: noise.available, attribution: NOISE_ATTRIBUTION },
+    weather: { available: weather.available, attribution: WEATHER_ATTRIBUTION },
     routing: {
       provider: routing.id,
       available: routing.available,

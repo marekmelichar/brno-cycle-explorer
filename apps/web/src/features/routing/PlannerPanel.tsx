@@ -99,6 +99,16 @@ export function PlannerPanel() {
     return list.sort((a, b) => (b.score?.score ?? 0) - (a.score?.score ?? 0));
   }, [s.candidates, index, s.matchOptions, s.preference]);
 
+  /** Variant with clearly less traffic noise than the others (≥ 10 points more of the length quiet). */
+  const quietestId = useMemo(() => {
+    const withNoise = s.candidates.filter((c) => c.noise);
+    if (withNoise.length < 2) return null;
+    const sorted = [...withNoise].sort((a, b) => b.noise!.quietShare - b.noise!.loudShare - (a.noise!.quietShare - a.noise!.loudShare));
+    const [best, next] = sorted;
+    const margin = best.noise!.quietShare - best.noise!.loudShare - (next.noise!.quietShare - next.noise!.loudShare);
+    return margin >= 0.1 ? best.id : null;
+  }, [s.candidates]);
+
   const selectCandidate = (c: RouteCandidate) => {
     s.set({
       selectedCandidateId: c.id,
@@ -411,6 +421,7 @@ export function PlannerPanel() {
                             {c.targetDistance ? ` · ${t('planner.loopTarget', { km: fmtKm(c.targetDistance) })}` : ''}
                           </Typography>
                         </Box>
+                        {c.id === quietestId && <Chip size="small" variant="outlined" color="success" label={t('planner.quietest')} data-testid="quietest-chip" />}
                         {score && <Chip size="small" label={t('planner.score', { v: Math.round(score.score) })} color={i === 0 ? 'primary' : 'default'} />}
                       </Box>
                       {analysis && (
@@ -420,6 +431,13 @@ export function PlannerPanel() {
                           </Box>
                           <Typography variant="caption" color="text.secondary">
                             {t('planner.withRecord', { pct: fmtPct(score?.infraShare ?? 0), variant: variantLabel(c, t) })}
+                          </Typography>
+                        </>
+                      )}
+                      {c.noise && (
+                        <>
+                          <Typography variant="caption" color="text.secondary" component="div" data-testid="candidate-noise">
+                            {t('planner.noise', { quiet: fmtPct(c.noise.quietShare), loud: fmtPct(c.noise.loudShare) })}
                           </Typography>
                         </>
                       )}

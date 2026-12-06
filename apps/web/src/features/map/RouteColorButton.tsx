@@ -12,11 +12,12 @@ const BUTTON_BG: Record<RouteColorMode, string> = {
   smart: '#fff',
   simple: SIMPLE_ROUTE_COLOR,
   slope: 'linear-gradient(135deg, #22c55e 0%, #facc15 45%, #dc2626 100%)',
+  noise: 'linear-gradient(135deg, #16a34a 0%, #f59e0b 50%, #581c87 100%)',
 };
 
 /**
  * Map control (only with a route on the map): how the route is coloured (by infrastructure, one
- * plain colour, or by gradient) and whether dashes march along it in the direction of travel.
+ * plain colour, by gradient or by traffic noise) and whether dashes march along it in the direction of travel.
  */
 export function RouteColorButton() {
   const hasRoute = useAppStore((s) => !!s.activeRoute);
@@ -27,7 +28,7 @@ export function RouteColorButton() {
   const [open, setOpen] = useState(false);
   const { t } = useI18n();
   if (!hasRoute) return null;
-  const slopeAvailable = !!config?.terrain;
+  const available: Record<RouteColorMode, boolean> = { smart: true, simple: true, slope: !!config?.terrain, noise: !!config?.noise.available };
   const label = t('routeColor.button', { mode: t(`routeColor.mode.${mode}`) });
 
   return (
@@ -48,7 +49,7 @@ export function RouteColorButton() {
             color: mode === 'smart' ? '#333' : '#fff',
           }}
         >
-          <PaletteIcon sx={{ fontSize: 20, filter: mode === 'slope' ? 'drop-shadow(0 0 1px rgba(0,0,0,0.6))' : undefined }} />
+          <PaletteIcon sx={{ fontSize: 20, filter: mode === 'slope' || mode === 'noise' ? 'drop-shadow(0 0 1px rgba(0,0,0,0.6))' : undefined }} />
         </ButtonBase>
         {open && (
           <Paper elevation={8} data-testid="route-color-panel" sx={{ position: 'absolute', right: 40, top: 0, width: 260, px: 2, py: 1 }}>
@@ -56,11 +57,11 @@ export function RouteColorButton() {
               {t('routeColor.title')}
             </Typography>
             <RadioGroup aria-labelledby="route-color-label" value={mode} onChange={(e) => set({ routeColorMode: e.target.value as RouteColorMode })}>
-              {(['smart', 'simple', 'slope'] as const).map((m) => (
+              {(['smart', 'simple', 'slope', 'noise'] as const).map((m) => (
                 <FormControlLabel
                   key={m}
                   value={m}
-                  disabled={m === 'slope' && !slopeAvailable}
+                  disabled={!available[m]}
                   control={<Radio size="small" />}
                   label={<Typography variant="body2">{t(`routeColor.mode.${m}`)}</Typography>}
                   data-testid={`route-color-${m}`}
