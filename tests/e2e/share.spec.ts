@@ -9,11 +9,12 @@ test.describe('share link + start from my location', () => {
   test('a shared link opens the plan, recalculates it, and sharing reproduces the link', async ({ page, context }) => {
     const errors = collectConsoleErrors(page);
     await page.goto(SHARED);
+    // the toast is short-lived: check it before waiting for every map tile (incl. elevation) to load
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Trasa načtena z odkazu' })).toBeVisible();
     await waitForMapReady(page);
     const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
 
     // the plan is in the planner, the address bar is clean again
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Trasa načtena z odkazu' })).toBeVisible();
     await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(2);
     await expect(page.getByLabel('Název bodu 1')).toHaveValue('Start testu');
     await expect(page.getByLabel('Název bodu 2')).toHaveValue('Cíl testu');

@@ -136,14 +136,54 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // plain route colour ⇄ smart colours by infrastructure
     const paint = (layer: string, prop: string) => page.evaluate(([l, p]) => (window as any).__bceMap.getPaintProperty(l, p), [layer, prop]);
     await page.getByTestId('route-color-button').click();
+    await page.getByTestId('route-color-simple').click();
     await expect.poll(() => paint('bce-route-matched', 'line-color')).toBe('#e600a8');
     expect(await paint('bce-route-unmatched', 'line-color')).toBe('#e600a8');
     expect(await paint('bce-route-unmatched', 'line-dasharray')).toEqual([1, 0]);
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tests/screenshots/desktop-route-simple.png' });
-    await page.getByTestId('route-color-button').click();
+
+    // slope colours from the elevation tiles, with a legend; hover shows the gradient
+    await page.getByTestId('route-color-slope').click();
+    await expect(page.getByTestId('slope-legend')).toContainText('km', { timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-class', 'visibility'))).toBe('visible');
+    const slope = await page.evaluate(async () => {
+      const m = (window as any).__bceMap;
+      const runs = (await m.getSource('bce-route-class').getData()).features ?? [];
+      return { runs: runs.length, classes: [...new Set(runs.map((f: any) => f.properties.classId))].length, matched: m.getLayoutProperty('bce-route-matched', 'visibility') };
+    });
+    expect(slope.runs).toBeGreaterThan(1);
+    expect(slope.classes).toBeGreaterThan(1); // the Riviera route is not flat
+    expect(slope.matched).toBe('none');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'tests/screenshots/desktop-route-slope.png' });
+
+    // traffic noise along the route (server-side lookup in the city noise map), with a legend
+    await page.getByTestId('route-color-noise').click();
+    await expect(page.getByTestId('route-noise-legend')).toContainText('km', { timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(async () => ((await (window as any).__bceMap.getSource('bce-route-class').getData()).features ?? []).map((f: any) => f.properties.classId).join()))
+      .toMatch(/db\d\d|quiet/);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'tests/screenshots/desktop-route-noise.png' });
+
+    // marching dashes in the direction of travel (on by default), switchable; one phase layer is opaque
+    const phase = () => page.evaluate(() => Array.from({ length: 8 }, (_, i) => (window as any).__bceMap.getPaintProperty(`bce-route-flow-${i}`, 'line-opacity')).findIndex((o: number) => o > 0));
+    await page.mouse.move(700, 400); // interaction keeps the animation awake
+    expect(await page.evaluate(() => (window as any).__bceFlow.running)).toBe(true);
+    const p1 = await phase();
+    expect(p1).toBeGreaterThanOrEqual(0);
+    await expect.poll(phase).not.toBe(p1);
+    await page.getByTestId('route-flow-switch').click();
+    await expect.poll(phase).toBe(-1);
+    await page.getByTestId('route-flow-switch').click();
+    await expect.poll(phase).toBeGreaterThanOrEqual(0);
+
+    await page.getByTestId('route-color-smart').click();
     await expect.poll(() => paint('bce-route-matched', 'line-color')).toEqual(['get', 'color']);
     expect(await paint('bce-route-unmatched', 'line-dasharray')).toEqual([1.2, 1]);
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-matched', 'visibility'))).toBe('visible');
+    await page.getByTestId('route-color-button').click();
 
     // 11: export GPX and validate XML
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-gpx').click()]);
@@ -190,8 +230,129 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-dark.png' });
     // restore default for later tests (persisted in localStorage)
     await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Liberty/ }).click();
+    await page.getByRole('option', { name: /Cyklo/ }).click();
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
+    // hill shading is added again after the switch
+    await waitForMapReady(page);
+    expect(await page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-hillshade'))).toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  test('cycling basemap, relief shading, 3D terrain and hover focus', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
+    const info = await page.evaluate(() => {
+      const m = (window as any).__bceMap;
+      const layers = m.getStyle().layers.map((l: any) => l.id);
+      return {
+        motorway: m.getPaintProperty('road_motorway', 'line-color'),
+        poiHidden: m.getLayoutProperty('poi_r20', 'visibility'),
+        hillshade: layers.indexOf('bce-hillshade'),
+        firstRoad: layers.findIndex((id: string) => /^(tunnel|road|bridge)_/.test(id)),
+        firstOverlay: layers.indexOf('bce-infra-casing'),
+      };
+    });
+    expect(info.motorway).toBe('#ffffff');
+    expect(info.poiHidden).toBe('none');
+    expect(info.hillshade).toBeGreaterThan(0);
+    expect(info.hillshade).toBeLessThan(info.firstRoad); // relief never greys out streets
+    expect(info.hillshade).toBeLessThan(info.firstOverlay);
+    await page.screenshot({ path: 'tests/screenshots/desktop-cycling.png' });
+
+    // hover focus: the hovered lane is redrawn on top, the others dim
+    const pt = await page.evaluate(() => {
+      const m = (window as any).__bceMap;
+      const f = m.queryRenderedFeatures({ layers: ['bce-infra-separated_path'] }).find((x: any) => x.geometry.type === 'LineString' && x.geometry.coordinates.length >= 2);
+      const c = f.geometry.coordinates;
+      const a = m.project(c[0]);
+      const b = m.project(c[1]);
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    });
+    const opacity = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('bce-infra-separated_path', 'line-opacity'));
+    const before = await opacity();
+    await page.getByTestId('map-container').hover({ position: pt });
+    await expect.poll(opacity).toBeLessThan(before);
+    await page.mouse.move(5, 5);
+    await expect.poll(opacity).toBe(before);
+
+    // 3D terrain on: tilted camera, off: flat again (persisted setting, so switch back)
+    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('terrain-3d-switch').click();
+    await expect.poll(() => page.evaluate(() => !!(window as any).__bceMap.getTerrain())).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBeGreaterThan(50);
+    // (no full-load wait in 3D: headless Chromium renders WebGL on the CPU, ~1.5 s per 3D frame)
+    await page.getByTestId('terrain-3d-switch').click();
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBe(0);
+    expect(await page.evaluate(() => (window as any).__bceMap.getTerrain())).toBeNull();
+    expect(errors).toEqual([]);
+  });
+
+  test('direction animation saves battery: stops when idle, on low battery and with reduced motion', async ({ browser }) => {
+    const run = async (opts: { reducedMotion?: 'reduce'; lowBattery?: boolean }) => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: opts.reducedMotion ?? 'no-preference', locale: 'cs-CZ' });
+      if (opts.lowBattery) {
+        await ctx.addInitScript(() => {
+          (navigator as any).getBattery = () => Promise.resolve({ charging: false, level: 0.1, addEventListener() {} });
+        });
+      }
+      const page = await ctx.newPage();
+      await page.goto('/');
+      await waitForMapReady(page);
+      await page.locator('input[type=file]').first().setInputFiles(GPX);
+      await expect.poll(() => page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-route-flow-0'))).toBe(true);
+      await page.mouse.move(700, 400);
+      await page.waitForTimeout(500);
+      const state = () =>
+        page.evaluate(() => ({
+          running: (window as any).__bceFlow.running,
+          shown: Array.from({ length: 8 }, (_, i) => (window as any).__bceMap.getPaintProperty(`bce-route-flow-${i}`, 'line-opacity')).filter((o: number) => o > 0).length,
+        }));
+      const s = await state();
+      return { s, page, ctx, state };
+    };
+
+    // normal: animates while used, freezes after the idle timeout, wakes on interaction
+    const normal = await run({});
+    expect(normal.s).toEqual({ running: true, shown: 1 });
+    await expect.poll(async () => (await normal.state()).running, { timeout: 15_000 }).toBe(false);
+    expect((await normal.state()).shown).toBe(1); // static dashes still show the direction
+    await normal.page.mouse.move(720, 420);
+    expect((await normal.state()).running).toBe(true);
+    await normal.ctx.close();
+
+    for (const opts of [{ reducedMotion: 'reduce' as const }, { lowBattery: true }]) {
+      const r = await run(opts);
+      expect(r.s, JSON.stringify(opts)).toEqual({ running: false, shown: 1 });
+      await r.ctx.close();
+    }
+  });
+
+  test('noise map layer and weather chip', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    // weather: chip with the temperature, panel with the hours and the MET Norway credit
+    await expect(page.getByTestId('weather-chip')).toContainText('°', { timeout: 30_000 });
+    await page.getByTestId('weather-chip').click();
+    await expect(page.getByTestId('weather-panel')).toContainText('MET Norway');
+    expect(await page.getByTestId('weather-panel').locator('tr').count()).toBeGreaterThanOrEqual(6);
+    await page.getByTestId('weather-chip').click();
+
+    // noise map: off by default, switch in the map layers panel; tiles from our API render polygons
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-noise-fill', 'visibility'))).toBe('none');
+    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('noise-switch').click();
+    await page.getByTestId('terrain-button').click();
+    await expect(page.getByTestId('noise-legend')).toBeVisible();
+    await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 14 }));
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-noise-fill'] }).length), { timeout: 30_000 })
+      .toBeGreaterThan(5);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: 'tests/screenshots/desktop-noise-map.png' });
+    expect(errors, errors.join('\n')).toEqual([]);
   });
 
   test('blocked basemap provider shows a visible error with retry (never a silent blank map)', async ({ page }) => {

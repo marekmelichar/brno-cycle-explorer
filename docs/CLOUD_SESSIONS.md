@@ -27,6 +27,9 @@ When you start a new cloud session, select the environment **`brno-cycle-explore
 | `overpass-api.de`, `overpass.kumi.systems`, `overpass.private.coffee` | API | Stairs tab falls back to stairs from the map tiles (no step counts). **Note:** on 2026-11-16 both refused connections from the cloud session even when allowed (TLS reset / timeout), so in a cloud session the tab normally shows the fallback. |
 | `nominatim.openstreetmap.org` | API | Address search returns nothing. |
 | `tiles.openfreemap.org` | Browser | Grey map with the message "Mapový podklad se nepodařilo načíst" (cycling layers still render). |
+| `s3.amazonaws.com` | Browser | No relief shading, 3D terrain or gradient colours (elevation tiles). |
+| `gis.brno.cz` | API | No traffic noise map; the noise layer and route mode stay unavailable. |
+| `api.met.no` | API | No weather chip. |
 
 npm and the other package registries are allowed by default.
 

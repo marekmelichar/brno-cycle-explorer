@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { BasemapStyle } from '@bce/shared';
+import type { BasemapStyle, TerrainConfig } from '@bce/shared';
 
 export interface ApiConfig {
   port: number;
@@ -28,6 +28,14 @@ export interface ApiConfig {
   stairsRefreshDays: number;
   basemaps: BasemapStyle[];
   defaultBasemap: string;
+  terrain: TerrainConfig | null;
+  /** ArcGIS FeatureServer layer of the noise map; empty = noise features off. */
+  noiseLayerUrl: string;
+  noiseRefreshDays: number;
+  /** MET Norway locationforecast endpoint; empty = weather off. */
+  weatherUrl: string;
+  /** MET Norway requires an identifying User-Agent (app name + contact or site). */
+  weatherUserAgent: string;
   version: string;
 }
 
@@ -37,10 +45,31 @@ export const DEFAULT_ARCGIS_URL =
 const OFM_ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data z <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
 export const DEFAULT_BASEMAPS: BasemapStyle[] = [
+  { id: 'bce-cycling', label: 'Cyklo (OpenFreeMap, zvýrazněné stezky)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'cycling' },
   { id: 'ofm-liberty', label: 'Světlá (OpenFreeMap Liberty)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR },
   { id: 'ofm-positron', label: 'Světlá minimalistická (Positron)', url: 'https://tiles.openfreemap.org/styles/positron', dark: false, attribution: OFM_ATTR },
   { id: 'ofm-dark', label: 'Tmavá (OpenFreeMap Dark)', url: 'https://tiles.openfreemap.org/styles/dark', dark: true, attribution: OFM_ATTR },
 ];
+
+export const DEFAULT_NOISE_URL = 'https://gis.brno.cz/ags1/rest/services/ODAE/ODAE_uroven_hluku_2022/FeatureServer/0';
+export const DEFAULT_WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
+const off = (v: string | undefined, d: string) => (v === undefined ? d : v === 'none' ? '' : v.trim());
+
+/** AWS Open Data "Terrain Tiles" (Mapzen, terrarium PNG): free, no key, global. */
+export const DEFAULT_TERRAIN_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const TERRAIN_ATTR = '<a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">Terrain Tiles</a> (Mapzen, AWS)';
+
+/** TERRAIN_TILES_URL="" or "none" turns hill shading and 3D off; TERRAIN_ENCODING=terrarium|mapbox. */
+export function parseTerrain(env: NodeJS.ProcessEnv): TerrainConfig | null {
+  const url = (env.TERRAIN_TILES_URL ?? DEFAULT_TERRAIN_URL).trim();
+  if (!url || url === 'none' || !url.includes('{z}')) return null;
+  return {
+    url,
+    encoding: env.TERRAIN_ENCODING === 'mapbox' ? 'mapbox' : 'terrarium',
+    maxzoom: num(env.TERRAIN_MAXZOOM, 15),
+    attribution: env.TERRAIN_ATTRIBUTION ?? TERRAIN_ATTR,
+  };
+}
 
 function num(v: string | undefined, d: number): number {
   const n = Number(v);
@@ -96,6 +125,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     corsOrigin: cors === undefined || cors === '' ? true : cors === 'false' ? false : cors,
     basemaps,
     defaultBasemap: env.DEFAULT_BASEMAP && basemaps.some((b) => b.id === env.DEFAULT_BASEMAP) ? env.DEFAULT_BASEMAP : basemaps[0].id,
+    terrain: parseTerrain(env),
+    noiseLayerUrl: off(env.NOISE_LAYER_URL, DEFAULT_NOISE_URL).replace(/\/$/, ''),
+    noiseRefreshDays: num(env.NOISE_REFRESH_DAYS, 30),
+    weatherUrl: off(env.WEATHER_URL, DEFAULT_WEATHER_URL),
+    weatherUserAgent: env.WEATHER_USER_AGENT ?? env.GEOCODER_USER_AGENT ?? 'BrnoCycleExplorer/1.0 (self-hosted open-source app)',
     version: env.APP_VERSION ?? '1.0.0',
   };
 }

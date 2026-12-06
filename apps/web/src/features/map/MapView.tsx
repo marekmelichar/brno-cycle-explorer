@@ -7,7 +7,15 @@ import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraC
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER } from '../../services/geometry';
-import { BLANK_STYLE, EMPTY_FC, INFRA_LAYER_IDS, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
+import { ROUTE_CLASS_LAYER } from './mapLayers';
+import { FLOW_LAYER_IDS, FlowAnimator } from './flowAnimator';
+import { useRouteSlope } from '../../hooks/useRouteSlope';
+import { useRouteNoise } from '../../hooks/useRouteNoise';
+import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend } from './MapLegends';
+import { WeatherChip } from './WeatherChip';
+import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
+import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, addNoiseLayer, addTerrainLayers, styleForBasemap, terrainSpec } from './basemapStyle';
+import { TerrainButton } from './TerrainButton';
 import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 import { useStairs, useStepsLabel } from '../../hooks/useStairs';
@@ -18,6 +26,8 @@ import i18n, { currentLang, useI18n } from '../../i18n';
 import { nameWaypoint } from '../../services/waypointNames';
 import { SeeThroughButton } from './SeeThroughButton';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
+
+const formatGrade = (g: number) => `${g > 0 ? '+' : ''}${g.toLocaleString(currentLang() === 'cs' ? 'cs-CZ' : 'en-GB', { maximumFractionDigits: 1 })} %`;
 
 type StyleStatus = { status: 'idle' | 'loading' | 'ready' | 'error'; message?: string };
 
@@ -46,12 +56,17 @@ export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  /** Infrastructure feature under the pointer; the focused one is hover ?? selected. */
   const hoverRef = useRef<number | null>(null);
+  const focusRef = useRef<number | null>(null);
+  const flowRef = useRef<FlowAnimator | null>(null);
   const tileErrorsRef = useRef({ errors: 0, loaded: 0 });
   const [styleStatus, setStyleStatus] = useState<StyleStatus>({ status: 'idle' });
   const [tileWarning, setTileWarning] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; label: string } | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  /** Bumped on every style load: layers added at runtime have to be set up again. */
+  const [styleGen, setStyleGen] = useState(0);
 
   const { data: config, error: configError, refetch: refetchConfig } = useAppConfig();
   const { data: infra } = useInfrastructure();
@@ -64,6 +79,15 @@ export function MapView() {
   const opacity = useAppStore((s) => s.infraOpacity);
   const overlayOpacity = useAppStore((s) => s.overlayOpacity);
   const routeColorMode = useAppStore((s) => s.routeColorMode);
+  const routeFlow = useAppStore((s) => s.routeFlow);
+  const slope = useRouteSlope();
+  const noise = useRouteNoise();
+  const showNoise = useAppStore((s) => s.showNoise);
+  const [zoom, setZoom] = useState(12.3);
+  /** Map centre on a ~5 km grid (weather location): changes rarely, so panning does not re-render. */
+  const [weatherAt, setWeatherAt] = useState<LngLat>(BRNO_CENTER as LngLat);
+  const hillshade = useAppStore((s) => s.hillshade);
+  const terrain3d = useAppStore((s) => s.terrain3d);
   const selectedFeatureId = useAppStore((s) => s.selectedFeatureId);
   const selectedSectionId = useAppStore((s) => s.selectedSectionId);
   const waypoints = useAppStore((s) => s.waypoints);
@@ -136,12 +160,20 @@ export function MapView() {
         ],
       },
       selectedSection: sel ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: sel.coordinates } }] } : EMPTY_FC,
+      routeClasses:
+        routeColorMode === 'slope' && slope.data ? slope.data.features : routeColorMode === 'noise' && noise.data ? noise.data.features : EMPTY_FC,
       routeStart:
         analysis && analysis.sections.length
           ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: analysis.sections[0].coordinates[0] } }] }
           : EMPTY_FC,
     };
-  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel]);
+  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel, routeColorMode, slope.data, noise.data]);
+  const basemapRef = useRef(basemap);
+  basemapRef.current = basemap;
+  const terrainRef = useRef(config?.terrain ?? null);
+  terrainRef.current = config?.terrain ?? null;
+  const noiseCfgRef = useRef(config?.noise ?? null);
+  noiseCfgRef.current = config?.noise ?? null;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
 
@@ -153,14 +185,29 @@ export function MapView() {
     // Dark casings fade faster (k²), otherwise they would hide the roads even at low opacity.
     const k = s.overlayOpacity;
     const infraOpacity = s.infraOpacity * k;
+    // While one line is in focus (hover/selection) the others step back; the focus layer redraws it.
+    const dim = focusRef.current === null ? 1 : hoverRef.current !== null ? INFRA_HOVER_DIM : INFRA_SELECT_DIM;
     for (const c of CATEGORY_ORDER) {
       const id = infraLayerId(c);
       map.setLayoutProperty(id, 'visibility', s.showInfra && s.visibleCategories[c] ? 'visible' : 'none');
-      map.setPaintProperty(id, 'line-opacity', infraOpacity);
+      map.setPaintProperty(id, 'line-opacity', infraOpacity * dim);
     }
+    map.setLayoutProperty('bce-infra-focus', 'visibility', s.showInfra ? 'visible' : 'none');
+    map.setPaintProperty('bce-infra-focus', 'line-opacity', ['case', ['boolean', ['feature-state', 'focus'], false], infraOpacity, 0]);
     map.setPaintProperty('bce-route-casing', 'line-opacity', 0.85 * k * k);
     map.setPaintProperty('bce-route-matched', 'line-opacity', k);
     map.setPaintProperty('bce-route-unmatched', 'line-opacity', k);
+    // Slope / noise mode: coloured runs replace the infrastructure colours (until they are computed,
+    // the route stays in its infrastructure colours rather than disappearing).
+    const classOn = (s.routeColorMode === 'slope' || s.routeColorMode === 'noise') && !!map.getSource('bce-route-class') && overlayRef.current.routeClasses.features.length > 0;
+    map.setLayoutProperty('bce-route-matched', 'visibility', classOn ? 'none' : 'visible');
+    map.setLayoutProperty('bce-route-unmatched', 'visibility', classOn ? 'none' : 'visible');
+    map.setLayoutProperty(ROUTE_CLASS_LAYER, 'visibility', classOn ? 'visible' : 'none');
+    if (map.getLayer(NOISE_LAYER)) map.setLayoutProperty(NOISE_LAYER, 'visibility', s.showNoise ? 'visible' : 'none');
+    map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
+    // white dashes already mean "unverified" in the infrastructure colours, so the flow is dark there
+    for (const id of FLOW_LAYER_IDS) map.setPaintProperty(id, 'line-color', s.routeColorMode === 'smart' ? '#0b1220' : '#ffffff');
+    flowRef.current?.setOpacity((s.routeColorMode === 'smart' ? 0.7 : 0.9) * k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     const simple = s.routeColorMode === 'simple';
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
@@ -175,8 +222,39 @@ export function MapView() {
     map.setPaintProperty('bce-infra-selected', 'line-opacity', 0.75 * k);
     const visibleCats = CATEGORY_ORDER.filter((c) => s.showInfra && s.visibleCategories[c] && c !== 'not_infrastructure');
     map.setFilter('bce-infra-casing', ['in', ['get', 'category'], ['literal', visibleCats]]);
-    map.setPaintProperty('bce-infra-casing', 'line-opacity', 0.45 * infraOpacity * k);
+    map.setPaintProperty('bce-infra-casing', 'line-opacity', 0.45 * infraOpacity * k * dim);
     map.setFilter('bce-infra-selected', ['==', ['get', 'id'], s.selectedFeatureId ?? -1]);
+  }, []);
+
+  /** Moves the feature-state "focus" to hover ?? selection and re-dims the other lines. */
+  const updateFocus = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !map.getSource('bce-infra')) return;
+    const next = hoverRef.current ?? useAppStore.getState().selectedFeatureId;
+    if (focusRef.current === next) {
+      applyLayerState(); // same line, but hover ⇄ selection changes the dim level
+      return;
+    }
+    if (focusRef.current !== null) map.setFeatureState({ source: 'bce-infra', id: focusRef.current }, { focus: false });
+    focusRef.current = next;
+    if (next !== null) map.setFeatureState({ source: 'bce-infra', id: next }, { focus: true });
+    applyLayerState();
+  }, [applyLayerState]);
+
+  /** Hillshade visibility and the 3D terrain; re-applied after every basemap switch. */
+  const applyTerrainState = useCallback((animate: boolean) => {
+    const map = mapRef.current;
+    if (!map || !map.getLayer(HILLSHADE_LAYER)) return;
+    const s = useAppStore.getState();
+    map.setLayoutProperty(HILLSHADE_LAYER, 'visibility', s.hillshade || s.terrain3d ? 'visible' : 'none');
+    const on = !!map.getTerrain();
+    if (s.terrain3d && !on) {
+      map.setTerrain(terrainSpec());
+      if (animate && map.getPitch() < 30) map.easeTo({ pitch: TERRAIN_PITCH, duration: 900 });
+    } else if (!s.terrain3d && on) {
+      map.setTerrain(null);
+      if (animate) map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+    }
   }, []);
 
   // ---------- style loading with timeout / error / retry ----------
@@ -187,7 +265,7 @@ export function MapView() {
     setTileWarning(false);
     tileErrorsRef.current = { errors: 0, loaded: 0 };
     try {
-      const style = await fetchStyle(basemap.url);
+      const style = styleForBasemap(await fetchStyle(basemap.url), basemap);
       map.setStyle(style, { diff: false });
       map.getContainer().dataset.basemap = basemap.id;
       setStyleStatus({ status: 'ready' });
@@ -213,7 +291,7 @@ export function MapView() {
     mapRef.current = map;
     setMapHandle(map);
     (window as unknown as { __bceMap?: MlMap }).__bceMap = map;
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right');
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
     map.addControl(
       new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false, showAccuracyCircle: true }),
       'top-right',
@@ -231,9 +309,25 @@ export function MapView() {
     );
 
     map.on('style.load', () => {
+      const terrain = terrainRef.current;
+      if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark);
+      const noiseCfg = noiseCfgRef.current;
+      if (noiseCfg?.available) addNoiseLayer(map, noiseCfg.attribution, !!basemapRef.current?.dark);
       addOverlays(map, overlayRef.current);
+      // a new style has fresh feature-state: focus must be set again
+      focusRef.current = null;
+      hoverRef.current = null;
+      updateFocus();
       applyLayerState();
+      applyTerrainState(false);
       setMapReady(true);
+      setStyleGen((g) => g + 1);
+    });
+    map.on('zoomend', () => setZoom(map.getZoom()));
+    map.on('moveend', () => {
+      const c = map.getCenter();
+      const g = (v: number) => Math.round(v / 0.05) * 0.05;
+      setWeatherAt((p) => (Math.abs(p[0] - g(c.lng)) < 1e-6 && Math.abs(p[1] - g(c.lat)) < 1e-6 ? p : [g(c.lng), g(c.lat)]));
     });
     map.on('error', (e) => {
       const err = e as unknown as { sourceId?: string; tile?: unknown; error?: { status?: number; message?: string } };
@@ -255,7 +349,7 @@ export function MapView() {
       mapRef.current = null;
       setMapHandle(null);
     };
-  }, [applyLayerState]);
+  }, [applyLayerState, applyTerrainState, updateFocus]);
 
   useEffect(() => {
     if (basemap) loadBasemap();
@@ -275,7 +369,9 @@ export function MapView() {
     setSourceData(map, 'bce-manual', overlay.manual);
     setSourceData(map, 'bce-selected-section', overlay.selectedSection);
     setSourceData(map, 'bce-route-start', overlay.routeStart);
-  }, [overlay.route, overlay.candidates, overlay.manual, overlay.selectedSection, overlay.routeStart, mapReady]);
+    setSourceData(map, 'bce-route-class', overlay.routeClasses);
+    setSourceData(map, 'bce-route-flow', overlay.route);
+  }, [overlay.route, overlay.candidates, overlay.manual, overlay.selectedSection, overlay.routeStart, overlay.routeClasses, mapReady]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !map.getSource('bce-stairs')) return;
@@ -312,7 +408,31 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, selectedFeatureId, mapReady, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
+
+  // ---------- direction of travel: dashes marching along the route (see FlowAnimator) ----------
+  const hasRoute = !!analysis?.sections.length;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const a = (flowRef.current ??= new FlowAnimator(map));
+    (window as unknown as { __bceFlow?: FlowAnimator }).__bceFlow = a;
+    a.refresh();
+    applyLayerState(); // sets the flow colour/opacity for the current mode
+  }, [mapReady, styleGen, applyLayerState]);
+  useEffect(() => flowRef.current?.setEnabled(routeFlow && hasRoute), [routeFlow, hasRoute, mapReady, styleGen]);
+  useEffect(() => {
+    const lines = activeRoute?.lines ?? [];
+    let bbox: [number, number, number, number] | null = null;
+    for (const l of lines)
+      for (const [x, y] of l) bbox = bbox ? [Math.min(bbox[0], x), Math.min(bbox[1], y), Math.max(bbox[2], x), Math.max(bbox[3], y)] : [x, y, x, y];
+    flowRef.current?.setRoute(bbox);
+  }, [activeRoute, mapReady]);
+  useEffect(() => () => flowRef.current?.destroy(), []);
+  useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
+  useEffect(() => {
+    if (mapReady) applyTerrainState(true);
+  }, [hillshade, terrain3d, mapReady, applyTerrainState]);
 
   // ---------- waypoint markers (draggable) ----------
   useEffect(() => {
@@ -351,7 +471,7 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: 70, bottom: window.innerHeight * 0.45, left: 30, right: 30 } : 60, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' || useAppStore.getState().routeColorMode === 'noise' ? 130 : 70, bottom: window.innerHeight * 0.45, left: 30, right: 30 } : 60, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
 
@@ -396,6 +516,7 @@ export function MapView() {
       if (hoverRef.current !== null && map.getSource('bce-infra')) map.setFeatureState({ source: 'bce-infra', id: hoverRef.current }, { hover: false });
       hoverRef.current = id;
       if (id !== null && map.getSource('bce-infra')) map.setFeatureState({ source: 'bce-infra', id }, { hover: true });
+      updateFocus();
     };
 
     const onMove = (e: maplibregl.MapMouseEvent) => {
@@ -417,9 +538,19 @@ export function MapView() {
         [e.point.x - 5, e.point.y - 5],
         [e.point.x + 5, e.point.y + 5],
       ];
-      const route = map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
-      const feats: MapGeoJSONFeature[] = route.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
-      if (route.length) {
+      const slopeHit = map.getLayoutProperty(ROUTE_CLASS_LAYER, 'visibility') === 'visible' ? map.queryRenderedFeatures(box, { layers: queryLayers([ROUTE_CLASS_LAYER]) }) : [];
+      const route = slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
+      const feats: MapGeoJSONFeature[] = route.length || slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
+      if (slopeHit.length) {
+        const p = slopeHit[0].properties as { classId: string; grade?: number; length: number };
+        map.getCanvas().style.cursor = '';
+        setHover(null);
+        const label =
+          s.routeColorMode === 'noise'
+            ? i18n.t('noise.hover', { cls: i18n.t(`noise.class.${p.classId}`), range: i18n.t(`noise.range.${p.classId}`), length: Math.round(p.length) })
+            : i18n.t('slope.hover', { cls: i18n.t(`slope.class.${p.classId}`), grade: formatGrade(p.grade ?? 0), length: Math.round(p.length) });
+        setHoverInfo({ x: e.point.x, y: e.point.y, label });
+      } else if (route.length) {
         map.getCanvas().style.cursor = 'pointer';
         setHover(null);
         setHoverInfo({ x: e.point.x, y: e.point.y, label: i18n.t('map.hoverRoute', { label: route[0].properties.label }) });
@@ -447,7 +578,7 @@ export function MapView() {
       map.off('mousemove', onMove);
       map.off('mouseout', onLeave);
     };
-  }, []);
+  }, [updateFocus]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -525,7 +656,7 @@ export function MapView() {
       )}
 
       {tab === 'planner' && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
-        <Paper sx={{ position: 'absolute', top: 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
+        <Paper sx={{ position: 'absolute', top: config?.weather.available ? 56 : 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
           <Typography variant="caption">
             {plannerMode === 'auto' ? t('map.hintAuto') : t('map.hintManual')}
           </Typography>
@@ -534,6 +665,13 @@ export function MapView() {
 
       <FeatureInspector />
       <SeeThroughButton />
+      <TerrainButton />
+      {config?.weather.available && <WeatherChip center={weatherAt} />}
+      <LegendStack>
+        {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
+        {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
+        {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
+      </LegendStack>
       <RouteColorButton />
     </Box>
   );

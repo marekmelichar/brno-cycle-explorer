@@ -1,4 +1,5 @@
 import type { Map as MlMap, StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
+import { FLOW_PHASES, flowLayerId, flowPhaseDash } from './flowAnimator';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, type InfraCategory } from '@bce/shared';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -13,8 +14,14 @@ export const BLANK_STYLE: StyleSpecification = {
 export const infraLayerId = (c: InfraCategory) => `bce-infra-${c}`;
 export const INFRA_LAYER_IDS = CATEGORY_ORDER.map(infraLayerId);
 export const ROUTE_LAYER_IDS = ['bce-route-matched', 'bce-route-unmatched'];
+export const ROUTE_CLASS_LAYER = 'bce-route-class';
+
 export const STAIRS_LAYER_IDS = ['bce-stairs', 'bce-stairs-casing'];
 export const STAIRS_COLOR = '#d21fd2';
+/** Opacity factor for the other infrastructure lines while one is hovered (brief) or selected (lasting). */
+export const INFRA_HOVER_DIM = 0.35;
+export const INFRA_SELECT_DIM = 0.55;
+export const INFRA_FOCUS_LAYER = 'bce-infra-focus';
 
 export interface OverlayData {
   infra: GeoJSON.FeatureCollection;
@@ -22,6 +29,8 @@ export interface OverlayData {
   candidates: GeoJSON.FeatureCollection;
   manual: GeoJSON.FeatureCollection;
   selectedSection: GeoJSON.FeatureCollection;
+  /** Active route split into coloured runs: by gradient (slope mode) or noise band (noise mode). */
+  routeClasses: GeoJSON.FeatureCollection;
   /** Start point of the active route (first coordinate). */
   routeStart: GeoJSON.FeatureCollection;
   /** Stairs shown in the Stairs tab (empty elsewhere). */
@@ -67,6 +76,9 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   };
   src('bce-infra', data.infra, 'id');
   src('bce-route', data.route);
+  src('bce-route-class', data.routeClasses);
+  // own copy of the route for the direction animation (keeps it independent of the route layers)
+  src('bce-route-flow', data.route);
   src('bce-candidates', data.candidates);
   src('bce-manual', data.manual);
   src('bce-selected-section', data.selectedSection);
@@ -141,6 +153,22 @@ export function addOverlays(map: MlMap, data: OverlayData) {
       'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0],
     },
   });
+  // Focus: the hovered/selected line redrawn on top at full strength while the rest dims
+  // (feature-state "focus", so hovering never re-tiles the source).
+  const catColor = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].color]), UNMATCHED_COLOR] as unknown as ExpressionSpecification;
+  const catWidth = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].width]), 3] as unknown as ExpressionSpecification;
+  add({
+    id: INFRA_FOCUS_LAYER,
+    type: 'line',
+    source: 'bce-infra',
+    filter: ['!=', ['get', 'category'], 'not_infrastructure'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': catColor,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['*', catWidth, 0.6], 14, ['*', catWidth, 1.25], 17, ['*', catWidth, 2.2]] as ExpressionSpecification,
+      'line-opacity': ['case', ['boolean', ['feature-state', 'focus'], false], 1, 0],
+    },
+  });
   add({
     id: 'bce-infra-selected',
     type: 'line',
@@ -209,6 +237,13 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     },
   });
   add({
+    id: ROUTE_CLASS_LAYER,
+    type: 'line',
+    source: 'bce-route-class',
+    layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7.5] },
+  });
+  add({
     id: 'bce-route-selected',
     type: 'line',
     source: 'bce-selected-section',
@@ -228,6 +263,21 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     'icon-ignore-placement': true,
     'icon-padding': 0,
   };
+  // one layer per dash phase; the animator only switches which one is opaque (see flowAnimator)
+  for (let i = 0; i < FLOW_PHASES; i++) {
+    add({
+      id: flowLayerId(i),
+      type: 'line',
+      source: 'bce-route-flow',
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 2.6],
+        'line-opacity': 0,
+        'line-dasharray': flowPhaseDash(i),
+      },
+    });
+  }
   add({ id: 'bce-route-arrows', type: 'symbol', source: 'bce-route', layout: arrowLayout });
   add({
     id: 'bce-route-start',

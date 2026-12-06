@@ -80,6 +80,20 @@ export interface BasemapStyle {
   url: string;
   dark: boolean;
   attribution?: string;
+  /**
+   * Client-side restyling applied on top of the provider style. "cycling" mutes roads, buildings and
+   * shop/amenity icons so the cycling layers stand out (designed for OpenMapTiles styles).
+   */
+  variant?: 'cycling';
+}
+
+/** Elevation tiles (raster-dem) for hill shading and the optional 3D terrain. */
+export interface TerrainConfig {
+  /** Tile URL template with {z}/{x}/{y}. */
+  url: string;
+  encoding: 'terrarium' | 'mapbox';
+  maxzoom: number;
+  attribution: string;
 }
 
 export interface RoutingEngineInfo {
@@ -92,6 +106,12 @@ export interface RoutingEngineInfo {
 export interface AppConfig {
   basemaps: BasemapStyle[];
   defaultBasemap: string;
+  /** null = hill shading and 3D terrain are off. */
+  terrain: TerrainConfig | null;
+  /** Traffic noise map (Brno, Lden 2022) as vector tiles under /api/noise/tiles. */
+  noise: { available: boolean; attribution: string };
+  /** Weather and wind (MET Norway) under /api/weather. */
+  weather: { available: boolean; attribution: string };
   routing: {
     provider: string;
     available: boolean;
@@ -148,6 +168,46 @@ export interface RouteCandidate {
   provider: string;
   /** OSM way tags along the route (BRouter only); null when the engine does not report them. */
   osm?: OsmInterval[] | null;
+  /** Share of the route below 55 dB / at 65 dB and more (traffic noise); absent without noise data. */
+  noise?: { quietShare: number; loudShare: number } | null;
+}
+
+export interface NoiseMeta {
+  available: boolean;
+  ready: boolean;
+  lastRefreshed: string | null;
+  refreshing: boolean;
+  lastError: { message: string; at: string } | null;
+}
+
+export interface NoiseProfile {
+  /** Metres of route per noise band id (see NOISE_BANDS in @bce/geo). */
+  lengthByBand: Record<string, number>;
+  quietShare: number;
+  loudShare: number;
+  runs: Array<{ coordinates: LngLat[]; band: string; length: number }>;
+}
+
+/** One forecast step (MET Norway locationforecast, compact). */
+export interface WeatherStep {
+  time: string;
+  temperature: number | null;
+  /** m/s, 10 m above ground */
+  windSpeed: number | null;
+  /** Degrees the wind blows FROM (0 = from the north). */
+  windFrom: number | null;
+  /** mm in the following hour */
+  precipitation: number | null;
+  /** MET symbol code, e.g. "partlycloudy_day", "rain" */
+  symbol: string | null;
+}
+
+export interface WeatherResponse {
+  location: LngLat;
+  updatedAt: string | null;
+  /** Hourly steps starting with the current hour (up to 24). */
+  hours: WeatherStep[];
+  attribution: string;
 }
 
 export interface RouteResponse {

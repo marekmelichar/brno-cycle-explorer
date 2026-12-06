@@ -13,8 +13,12 @@ import { NominatimGeocoder } from '../src/adapters/geocoding/nominatim';
 import { mockArcGis, silentLog } from './mock-arcgis';
 import { OverpassClient } from '../src/adapters/osm/overpass-client';
 import { StairsService } from '../src/services/stairs-service';
+import { NoiseService } from '../src/services/noise-service';
+import { WeatherService } from '../src/services/weather-service';
+import { fakeNoiseFetch } from './mock-noise';
 
-async function app(opts: { routing?: 'none' | 'valhalla'; valhallaFetch?: typeof fetch } = {}) {
+
+async function app(opts: { routing?: 'none' | 'valhalla'; valhallaFetch?: typeof fetch; noiseFetch?: typeof fetch; weatherFetch?: typeof fetch } = {}) {
   const config = loadConfig({ CACHE_DIR: await mkdtemp(path.join(os.tmpdir(), 'bce-')) } as NodeJS.ProcessEnv);
   const infrastructure = new InfrastructureService(
     new ArcGisClient({ layerUrl: config.arcgisLayerUrl, timeoutMs: 1000, batchSize: 500, retries: 0, fetch: mockArcGis({ count: 25 }).fetchFn }),
@@ -29,7 +33,9 @@ async function app(opts: { routing?: 'none' | 'valhalla'; valhallaFetch?: typeof
       : new Response(JSON.stringify([{ osm_type: 'way', osm_id: 1, display_name: 'Karlova, Brno', lat: '49.21', lon: '16.64', type: 'primary', boundingbox: ['49.2', '49.22', '16.63', '16.65'] }])),
   );
   const stairs = new StairsService(new OverpassClient([], { timeoutMs: 1000, userAgent: 'test' }), new FileCache(config.cacheDir, 'stairs'), config.stairsBbox, silentLog);
-  return { server: await buildApp({ config, infrastructure, routing, geocoder, stairs }, { logger: false }), infrastructure };
+  const noise = new NoiseService('https://gis.test/noise/0', new FileCache(config.cacheDir, 'noise'), silentLog, 1000, opts.noiseFetch ?? fakeNoiseFetch);
+  const weather = new WeatherService('https://met.test/compact', 'test-agent', silentLog, 1000, opts.weatherFetch);
+  return { server: await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, weather }, { logger: false }), infrastructure, noise };
 }
 
 describe('REST API', () => {

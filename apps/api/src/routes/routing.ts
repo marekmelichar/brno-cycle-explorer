@@ -23,7 +23,7 @@ const schema = {
   },
 } as const;
 
-export function registerRoutingRoutes(app: FastifyInstance, { routing }: AppDeps) {
+export function registerRoutingRoutes(app: FastifyInstance, { routing, noise }: AppDeps) {
   app.post<{ Body: RouteRequest }>('/api/route', { schema }, async (req, reply) => {
     const loop = !!req.body.roundTrip && !!req.body.targetDistance;
     if (req.body.waypoints.length < 2 && !loop) {
@@ -37,7 +37,15 @@ export function registerRoutingRoutes(app: FastifyInstance, { routing }: AppDeps
       }
     }
     try {
-      return await routing.route(req.body);
+      const res = await routing.route(req.body);
+      // how much of each variant runs along quiet / loud streets (cheap: tile lookups)
+      if (noise.ready) {
+        for (const c of res.candidates) {
+          const p = noise.profile([c.coordinates]);
+          c.noise = p ? { quietShare: p.quietShare, loudShare: p.loudShare } : null;
+        }
+      }
+      return res;
     } catch (e) {
       const status = e instanceof RoutingError ? e.statusCode : 502;
       reply.status(status);

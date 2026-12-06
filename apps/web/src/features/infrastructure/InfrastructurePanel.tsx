@@ -185,7 +185,7 @@ export function InfrastructurePanel() {
           <line x1={1} y1={5} x2={27} y2={5} stroke="#f1f5f9" strokeWidth={4} strokeDasharray="5 4" />
         </svg>
         <Typography variant="caption" color="text.secondary">
-          {routeColorMode === 'simple' ? t('infra.routeNoteSimple') : t('infra.routeNote', { unmatched: unmatchedLabel(lang) })}
+          {routeColorMode === 'simple' ? t('infra.routeNoteSimple') : routeColorMode === 'slope' ? t('infra.routeNoteSlope') : routeColorMode === 'noise' ? t('infra.routeNoteNoise') : t('infra.routeNote', { unmatched: unmatchedLabel(lang) })}
         </Typography>
       </Box>
       <Box>

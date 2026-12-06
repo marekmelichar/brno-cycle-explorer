@@ -10,6 +10,8 @@ import { MultiRoutingProvider } from './adapters/routing/multi';
 import { NominatimGeocoder } from './adapters/geocoding/nominatim';
 import { OverpassClient } from './adapters/osm/overpass-client';
 import { StairsService } from './services/stairs-service';
+import { NoiseService } from './services/noise-service';
+import { WeatherService } from './services/weather-service';
 import pino from 'pino';
 
 const config = loadConfig();
@@ -31,9 +33,13 @@ const geocoder = config.geocoderEnabled ? new NominatimGeocoder(config.geocoderU
 const overpass = new OverpassClient(config.overpassUrls, { timeoutMs: config.overpassTimeoutMs, userAgent: config.geocoderUserAgent, log });
 const stairs = new StairsService(overpass, new FileCache(config.cacheDir, 'stairs'), config.stairsBbox, log);
 
-const app = await buildApp({ config, infrastructure, routing, geocoder, stairs });
+const noise = new NoiseService(config.noiseLayerUrl, new FileCache(config.cacheDir, 'noise'), log);
+const weather = new WeatherService(config.weatherUrl, config.weatherUserAgent, log);
+
+const app = await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, weather });
 await infrastructure.init(config.refreshOnStartIfOlderThanHours);
 await stairs.init(config.stairsRefreshDays);
+await noise.init(config.noiseRefreshDays);
 if (stairs.available) {
   // check daily; the service refreshes only data older than STAIRS_REFRESH_DAYS
   setInterval(() => stairs.refreshIfStale(config.stairsRefreshDays), 24 * 3.6e6).unref();

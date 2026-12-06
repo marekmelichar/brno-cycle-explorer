@@ -5,6 +5,10 @@ import type { InfrastructureService } from './services/infrastructure-service';
 import type { RoutingProvider } from './adapters/routing/types';
 import type { NominatimGeocoder } from './adapters/geocoding/nominatim';
 import type { StairsService } from './services/stairs-service';
+import type { NoiseService } from './services/noise-service';
+import type { WeatherService } from './services/weather-service';
+import { registerNoiseRoutes } from './routes/noise';
+import { registerWeatherRoutes } from './routes/weather';
 import { registerHealthRoutes } from './routes/health';
 import { registerInfrastructureRoutes } from './routes/infrastructure';
 import { registerRoutingRoutes } from './routes/routing';
@@ -17,6 +21,8 @@ export interface AppDeps {
   routing: RoutingProvider;
   geocoder: NominatimGeocoder | null;
   stairs: StairsService;
+  noise: NoiseService;
+  weather: WeatherService;
 }
 
 export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object } = {}): Promise<FastifyInstance> {
@@ -36,5 +42,7 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object 
   registerRoutingRoutes(app, deps);
   registerGeocodeRoutes(app, deps);
   registerStairsRoutes(app, deps);
+  registerNoiseRoutes(app, deps);
+  registerWeatherRoutes(app, deps);
   return app;
 }

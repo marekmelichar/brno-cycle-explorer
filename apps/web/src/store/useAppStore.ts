@@ -66,6 +66,9 @@ export interface GpxInfo {
   stats: { rawPointCount: number; validPointCount: number; invalidPointCount: number; segmentCount: number; elevationCoverage: number };
 }
 
+/** smart = by matched infrastructure, simple = one colour, slope = gradient in the direction of travel, noise = traffic noise band. */
+export type RouteColorMode = 'smart' | 'simple' | 'slope' | 'noise';
+
 interface State {
   tab: SidebarTab;
   basemapId: string | null;
@@ -74,7 +77,15 @@ interface State {
   /** Opacity multiplier for ALL overlay lines (route, infrastructure, highlights): 0.15–1, set by the map slider. */
   overlayOpacity: number;
   /** How the analysed route is drawn: coloured by matched infrastructure, or one plain colour. */
-  routeColorMode: 'smart' | 'simple';
+  routeColorMode: RouteColorMode;
+  /** Animated dashes moving along the route in the direction of travel. */
+  routeFlow: boolean;
+  /** Relief shading under the streets (needs terrain tiles in the server config). */
+  hillshade: boolean;
+  /** 3D terrain with a tilted camera. */
+  terrain3d: boolean;
+  /** Traffic noise map (Lden 2022) under the streets. */
+  showNoise: boolean;
   showInfra: boolean;
   selectedFeatureId: number | null;
   hoverFeatureId: number | null;
@@ -145,6 +156,10 @@ export const useAppStore = create<State>()(
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'smart',
+      routeFlow: true,
+      hillshade: true,
+      terrain3d: false,
+      showNoise: false,
       showInfra: true,
       selectedFeatureId: null,
       hoverFeatureId: null,
@@ -234,6 +249,10 @@ export const useAppStore = create<State>()(
         infraOpacity: s.infraOpacity,
         overlayOpacity: s.overlayOpacity,
         routeColorMode: s.routeColorMode,
+        routeFlow: s.routeFlow,
+        hillshade: s.hillshade,
+        terrain3d: s.terrain3d,
+        showNoise: s.showNoise,
         matchOptions: s.matchOptions,
         rideType: s.rideType,
         preference: s.preference,
