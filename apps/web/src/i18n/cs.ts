@@ -344,6 +344,7 @@ export const cs = {
     opacity: "Průhlednost vrstev: {{v}} %",
     lengthsNote: "Délky u kategorií jsou součtem geometrií záznamů (bez deduplikace). Klikněte na linii v mapě pro zobrazení původních atributů. Piktogramové koridory a cyklopruhy nejsou fyzicky oddělenou infrastrukturou.",
     sourcesLink: "Zdroje dat a převodní tabulka kategorií",
+    routeNoteSlope: "Trasa je obarvená podle sklonu ve směru jízdy (z výškopisu); legenda je na mapě.",
     routeNoteSimple: "Trasa je zobrazená jednou barvou; barvy podle infrastruktury zapnete tlačítkem s paletou na mapě.",
   },
   sources: {
@@ -564,8 +565,40 @@ export const cs = {
     hint: "Ve 3D nakloníte mapu pravým tlačítkem myši nebo dvěma prsty; tlačítko kompasu pohled srovná.",
   },
   routeColor: {
-    toSimple: "Trasa jednou barvou",
-    toSmart: "Trasa barevně podle infrastruktury",
+    button: "Barvy trasy: {{mode}}",
+    title: "Barvit trasu podle",
+    mode: {
+      smart: "Cyklistické infrastruktury",
+      simple: "Jednou barvou",
+      slope: "Sklonu (stoupání / klesání)",
+    },
+    flow: "Animovaný směr jízdy",
+  },
+  slope: {
+    title: "Sklon ve směru jízdy",
+    loading: "Načítám výškopis…",
+    error: "Výškopis není dostupný, trasa zůstává v běžných barvách.",
+    partial: "Pro část trasy chybí výškopis; mezery jsou dopočtené.",
+    summary: "↗ {{up}} km (z toho strmě {{steep}} km) · → {{flat}} km · ↘ {{down}} km",
+    hover: "{{cls}} · {{grade}} · {{length}} m",
+    class: {
+      very_steep: "Prudké stoupání",
+      steep: "Strmé stoupání",
+      moderate: "Stoupání",
+      gentle: "Mírné stoupání",
+      flat: "Rovina",
+      down: "Klesání",
+      steep_down: "Prudké klesání",
+    },
+    range: {
+      very_steep: "> 12 %",
+      steep: "8–12 %",
+      moderate: "5–8 %",
+      gentle: "2–5 %",
+      flat: "± 2 %",
+      down: "2–6 %",
+      steep_down: "> 6 %",
+    },
   },
 };
 

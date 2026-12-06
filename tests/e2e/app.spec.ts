@@ -136,14 +136,42 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // plain route colour ⇄ smart colours by infrastructure
     const paint = (layer: string, prop: string) => page.evaluate(([l, p]) => (window as any).__bceMap.getPaintProperty(l, p), [layer, prop]);
     await page.getByTestId('route-color-button').click();
+    await page.getByTestId('route-color-simple').click();
     await expect.poll(() => paint('bce-route-matched', 'line-color')).toBe('#e600a8');
     expect(await paint('bce-route-unmatched', 'line-color')).toBe('#e600a8');
     expect(await paint('bce-route-unmatched', 'line-dasharray')).toEqual([1, 0]);
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tests/screenshots/desktop-route-simple.png' });
-    await page.getByTestId('route-color-button').click();
+
+    // slope colours from the elevation tiles, with a legend; hover shows the gradient
+    await page.getByTestId('route-color-slope').click();
+    await expect(page.getByTestId('slope-legend')).toContainText('km', { timeout: 60_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-slope', 'visibility'))).toBe('visible');
+    const slope = await page.evaluate(async () => {
+      const m = (window as any).__bceMap;
+      const runs = (await m.getSource('bce-route-slope').getData()).features ?? [];
+      return { runs: runs.length, classes: [...new Set(runs.map((f: any) => f.properties.classId))].length, matched: m.getLayoutProperty('bce-route-matched', 'visibility') };
+    });
+    expect(slope.runs).toBeGreaterThan(1);
+    expect(slope.classes).toBeGreaterThan(1); // the Riviera route is not flat
+    expect(slope.matched).toBe('none');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: 'tests/screenshots/desktop-route-slope.png' });
+
+    // marching dashes in the direction of travel (on by default), switchable
+    const dash = () => page.evaluate(() => JSON.stringify((window as any).__bceMap.getPaintProperty('bce-route-flow', 'line-dasharray')));
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-flow', 'visibility'))).toBe('visible');
+    const d1 = await dash();
+    await expect.poll(dash).not.toBe(d1);
+    await page.getByTestId('route-flow-switch').click();
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-flow', 'visibility'))).toBe('none');
+    await page.getByTestId('route-flow-switch').click();
+
+    await page.getByTestId('route-color-smart').click();
     await expect.poll(() => paint('bce-route-matched', 'line-color')).toEqual(['get', 'color']);
     expect(await paint('bce-route-unmatched', 'line-dasharray')).toEqual([1.2, 1]);
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-route-matched', 'visibility'))).toBe('visible');
+    await page.getByTestId('route-color-button').click();
 
     // 11: export GPX and validate XML
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-gpx').click()]);

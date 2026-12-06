@@ -7,3 +7,4 @@ export * from './polyline';
 export * from './osm';
 export * from './loops';
 export * from './stairs';
+export * from './slope';

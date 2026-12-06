@@ -7,6 +7,9 @@ import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraC
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER } from '../../services/geometry';
+import { FLOW_PERIOD, ROUTE_FLOW_LAYER, ROUTE_SLOPE_LAYER, flowDashArray } from './mapLayers';
+import { useRouteSlope } from '../../hooks/useRouteSlope';
+import { SlopeLegend } from './SlopeLegend';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
 import { HILLSHADE_LAYER, TERRAIN_PITCH, addTerrainLayers, styleForBasemap, terrainSpec } from './basemapStyle';
 import { TerrainButton } from './TerrainButton';
@@ -20,6 +23,8 @@ import i18n, { currentLang, useI18n } from '../../i18n';
 import { nameWaypoint } from '../../services/waypointNames';
 import { SeeThroughButton } from './SeeThroughButton';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
+
+const formatGrade = (g: number) => `${g > 0 ? '+' : ''}${g.toLocaleString(currentLang() === 'cs' ? 'cs-CZ' : 'en-GB', { maximumFractionDigits: 1 })} %`;
 
 type StyleStatus = { status: 'idle' | 'loading' | 'ready' | 'error'; message?: string };
 
@@ -56,6 +61,8 @@ export function MapView() {
   const [tileWarning, setTileWarning] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; label: string } | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  /** Bumped on every style load: layers added at runtime have to be set up again. */
+  const [styleGen, setStyleGen] = useState(0);
 
   const { data: config, error: configError, refetch: refetchConfig } = useAppConfig();
   const { data: infra } = useInfrastructure();
@@ -68,6 +75,8 @@ export function MapView() {
   const opacity = useAppStore((s) => s.infraOpacity);
   const overlayOpacity = useAppStore((s) => s.overlayOpacity);
   const routeColorMode = useAppStore((s) => s.routeColorMode);
+  const routeFlow = useAppStore((s) => s.routeFlow);
+  const slope = useRouteSlope();
   const hillshade = useAppStore((s) => s.hillshade);
   const terrain3d = useAppStore((s) => s.terrain3d);
   const selectedFeatureId = useAppStore((s) => s.selectedFeatureId);
@@ -142,12 +151,13 @@ export function MapView() {
         ],
       },
       selectedSection: sel ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: sel.coordinates } }] } : EMPTY_FC,
+      routeSlope: routeColorMode === 'slope' && slope.data ? slope.data.features : EMPTY_FC,
       routeStart:
         analysis && analysis.sections.length
           ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: analysis.sections[0].coordinates[0] } }] }
           : EMPTY_FC,
     };
-  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel]);
+  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel, routeColorMode, slope.data]);
   const basemapRef = useRef(basemap);
   basemapRef.current = basemap;
   const terrainRef = useRef(config?.terrain ?? null);
@@ -175,6 +185,16 @@ export function MapView() {
     map.setPaintProperty('bce-route-casing', 'line-opacity', 0.85 * k * k);
     map.setPaintProperty('bce-route-matched', 'line-opacity', k);
     map.setPaintProperty('bce-route-unmatched', 'line-opacity', k);
+    // Slope mode: gradient runs replace the infrastructure colours (until they are computed, the
+    // route stays in its infrastructure colours rather than disappearing).
+    const slopeOn = s.routeColorMode === 'slope' && !!map.getSource('bce-route-slope') && overlayRef.current.routeSlope.features.length > 0;
+    map.setLayoutProperty('bce-route-matched', 'visibility', slopeOn ? 'none' : 'visible');
+    map.setLayoutProperty('bce-route-unmatched', 'visibility', slopeOn ? 'none' : 'visible');
+    map.setLayoutProperty(ROUTE_SLOPE_LAYER, 'visibility', slopeOn ? 'visible' : 'none');
+    map.setPaintProperty(ROUTE_SLOPE_LAYER, 'line-opacity', k);
+    // white dashes already mean "unverified" in the infrastructure colours, so the flow is dark there
+    map.setPaintProperty(ROUTE_FLOW_LAYER, 'line-color', s.routeColorMode === 'smart' ? '#0b1220' : '#ffffff');
+    map.setPaintProperty(ROUTE_FLOW_LAYER, 'line-opacity', (s.routeColorMode === 'smart' ? 0.7 : 0.9) * k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     const simple = s.routeColorMode === 'simple';
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
@@ -286,6 +306,7 @@ export function MapView() {
       applyLayerState();
       applyTerrainState(false);
       setMapReady(true);
+      setStyleGen((g) => g + 1);
     });
     map.on('error', (e) => {
       const err = e as unknown as { sourceId?: string; tile?: unknown; error?: { status?: number; message?: string } };
@@ -327,7 +348,9 @@ export function MapView() {
     setSourceData(map, 'bce-manual', overlay.manual);
     setSourceData(map, 'bce-selected-section', overlay.selectedSection);
     setSourceData(map, 'bce-route-start', overlay.routeStart);
-  }, [overlay.route, overlay.candidates, overlay.manual, overlay.selectedSection, overlay.routeStart, mapReady]);
+    setSourceData(map, 'bce-route-slope', overlay.routeSlope);
+    setSourceData(map, 'bce-route-flow', overlay.route);
+  }, [overlay.route, overlay.candidates, overlay.manual, overlay.selectedSection, overlay.routeStart, overlay.routeSlope, mapReady]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !map.getSource('bce-stairs')) return;
@@ -364,7 +387,33 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, selectedFeatureId, mapReady, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, selectedFeatureId, mapReady, overlay.routeSlope, applyLayerState]);
+
+  // ---------- direction of travel: dashes marching along the route ----------
+  const hasRoute = !!analysis?.sections.length;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getLayer(ROUTE_FLOW_LAYER)) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const on = routeFlow && hasRoute && !reduced;
+    map.setLayoutProperty(ROUTE_FLOW_LAYER, 'visibility', on ? 'visible' : 'none');
+    if (!on) return;
+    // ~14 steps a second; requestAnimationFrame pauses by itself in background tabs
+    const STEP_MS = 70;
+    let raf = 0;
+    let last = 0;
+    let offset = 0;
+    const tick = (t: number) => {
+      if (t - last >= STEP_MS) {
+        last = t;
+        offset = (offset + 0.5) % FLOW_PERIOD;
+        if (map.getLayer(ROUTE_FLOW_LAYER)) map.setPaintProperty(ROUTE_FLOW_LAYER, 'line-dasharray', flowDashArray(offset));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [routeFlow, hasRoute, mapReady, styleGen]);
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
   useEffect(() => {
     if (mapReady) applyTerrainState(true);
@@ -407,7 +456,7 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: 70, bottom: window.innerHeight * 0.45, left: 30, right: 30 } : 60, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' ? 130 : 70, bottom: window.innerHeight * 0.45, left: 30, right: 30 } : 60, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
 
@@ -474,9 +523,15 @@ export function MapView() {
         [e.point.x - 5, e.point.y - 5],
         [e.point.x + 5, e.point.y + 5],
       ];
-      const route = map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
-      const feats: MapGeoJSONFeature[] = route.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
-      if (route.length) {
+      const slopeHit = map.getLayoutProperty(ROUTE_SLOPE_LAYER, 'visibility') === 'visible' ? map.queryRenderedFeatures(box, { layers: queryLayers([ROUTE_SLOPE_LAYER]) }) : [];
+      const route = slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
+      const feats: MapGeoJSONFeature[] = route.length || slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
+      if (slopeHit.length) {
+        const p = slopeHit[0].properties as { classId: string; grade: number; length: number };
+        map.getCanvas().style.cursor = '';
+        setHover(null);
+        setHoverInfo({ x: e.point.x, y: e.point.y, label: i18n.t('slope.hover', { cls: i18n.t(`slope.class.${p.classId}`), grade: formatGrade(p.grade), length: Math.round(p.length) }) });
+      } else if (route.length) {
         map.getCanvas().style.cursor = 'pointer';
         setHover(null);
         setHoverInfo({ x: e.point.x, y: e.point.y, label: i18n.t('map.hoverRoute', { label: route[0].properties.label }) });
@@ -592,6 +647,7 @@ export function MapView() {
       <FeatureInspector />
       <SeeThroughButton />
       <TerrainButton />
+      {routeColorMode === 'slope' && hasRoute && <SlopeLegend slope={slope} />}
       <RouteColorButton />
     </Box>
   );
