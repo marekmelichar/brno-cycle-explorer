@@ -7,7 +7,8 @@ import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraC
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER } from '../../services/geometry';
-import { FLOW_PERIOD, ROUTE_FLOW_LAYER, ROUTE_SLOPE_LAYER, flowDashArray } from './mapLayers';
+import { ROUTE_SLOPE_LAYER } from './mapLayers';
+import { FLOW_LAYER_IDS, FlowAnimator } from './flowAnimator';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
 import { SlopeLegend } from './SlopeLegend';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
@@ -56,6 +57,7 @@ export function MapView() {
   /** Infrastructure feature under the pointer; the focused one is hover ?? selected. */
   const hoverRef = useRef<number | null>(null);
   const focusRef = useRef<number | null>(null);
+  const flowRef = useRef<FlowAnimator | null>(null);
   const tileErrorsRef = useRef({ errors: 0, loaded: 0 });
   const [styleStatus, setStyleStatus] = useState<StyleStatus>({ status: 'idle' });
   const [tileWarning, setTileWarning] = useState(false);
@@ -193,8 +195,8 @@ export function MapView() {
     map.setLayoutProperty(ROUTE_SLOPE_LAYER, 'visibility', slopeOn ? 'visible' : 'none');
     map.setPaintProperty(ROUTE_SLOPE_LAYER, 'line-opacity', k);
     // white dashes already mean "unverified" in the infrastructure colours, so the flow is dark there
-    map.setPaintProperty(ROUTE_FLOW_LAYER, 'line-color', s.routeColorMode === 'smart' ? '#0b1220' : '#ffffff');
-    map.setPaintProperty(ROUTE_FLOW_LAYER, 'line-opacity', (s.routeColorMode === 'smart' ? 0.7 : 0.9) * k);
+    for (const id of FLOW_LAYER_IDS) map.setPaintProperty(id, 'line-color', s.routeColorMode === 'smart' ? '#0b1220' : '#ffffff');
+    flowRef.current?.setOpacity((s.routeColorMode === 'smart' ? 0.7 : 0.9) * k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     const simple = s.routeColorMode === 'simple';
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
@@ -389,31 +391,25 @@ export function MapView() {
 
   useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, selectedFeatureId, mapReady, overlay.routeSlope, applyLayerState]);
 
-  // ---------- direction of travel: dashes marching along the route ----------
+  // ---------- direction of travel: dashes marching along the route (see FlowAnimator) ----------
   const hasRoute = !!analysis?.sections.length;
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !map.getLayer(ROUTE_FLOW_LAYER)) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const on = routeFlow && hasRoute && !reduced;
-    map.setLayoutProperty(ROUTE_FLOW_LAYER, 'visibility', on ? 'visible' : 'none');
-    if (!on) return;
-    // ~14 steps a second; requestAnimationFrame pauses by itself in background tabs
-    const STEP_MS = 70;
-    let raf = 0;
-    let last = 0;
-    let offset = 0;
-    const tick = (t: number) => {
-      if (t - last >= STEP_MS) {
-        last = t;
-        offset = (offset + 0.5) % FLOW_PERIOD;
-        if (map.getLayer(ROUTE_FLOW_LAYER)) map.setPaintProperty(ROUTE_FLOW_LAYER, 'line-dasharray', flowDashArray(offset));
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [routeFlow, hasRoute, mapReady, styleGen]);
+    if (!map || !mapReady) return;
+    const a = (flowRef.current ??= new FlowAnimator(map));
+    (window as unknown as { __bceFlow?: FlowAnimator }).__bceFlow = a;
+    a.refresh();
+    applyLayerState(); // sets the flow colour/opacity for the current mode
+  }, [mapReady, styleGen, applyLayerState]);
+  useEffect(() => flowRef.current?.setEnabled(routeFlow && hasRoute), [routeFlow, hasRoute, mapReady, styleGen]);
+  useEffect(() => {
+    const lines = activeRoute?.lines ?? [];
+    let bbox: [number, number, number, number] | null = null;
+    for (const l of lines)
+      for (const [x, y] of l) bbox = bbox ? [Math.min(bbox[0], x), Math.min(bbox[1], y), Math.max(bbox[2], x), Math.max(bbox[3], y)] : [x, y, x, y];
+    flowRef.current?.setRoute(bbox);
+  }, [activeRoute, mapReady]);
+  useEffect(() => () => flowRef.current?.destroy(), []);
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
   useEffect(() => {
     if (mapReady) applyTerrainState(true);

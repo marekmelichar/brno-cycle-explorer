@@ -1,4 +1,5 @@
 import type { Map as MlMap, StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
+import { FLOW_PHASES, flowLayerId, flowPhaseDash } from './flowAnimator';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, type InfraCategory } from '@bce/shared';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -14,17 +15,7 @@ export const infraLayerId = (c: InfraCategory) => `bce-infra-${c}`;
 export const INFRA_LAYER_IDS = CATEGORY_ORDER.map(infraLayerId);
 export const ROUTE_LAYER_IDS = ['bce-route-matched', 'bce-route-unmatched'];
 export const ROUTE_SLOPE_LAYER = 'bce-route-slope';
-export const ROUTE_FLOW_LAYER = 'bce-route-flow';
 
-/**
- * "Marching ants" along the route: dash 3 + gap 4 (in line widths), shifted by `offset` (0–7).
- * A growing offset moves the dashes forward, i.e. in the direction of travel (coordinate order).
- */
-export const FLOW_PERIOD = 7;
-export function flowDashArray(offset: number): number[] {
-  const o = ((offset % FLOW_PERIOD) + FLOW_PERIOD) % FLOW_PERIOD;
-  return o <= 4 ? [0, o, 3, 4 - o] : [o - 4, 4, 7 - o, 0];
-}
 export const STAIRS_LAYER_IDS = ['bce-stairs', 'bce-stairs-casing'];
 export const STAIRS_COLOR = '#d21fd2';
 /** Opacity factor for the other infrastructure lines while one is hovered (brief) or selected (lasting). */
@@ -86,8 +77,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   src('bce-infra', data.infra, 'id');
   src('bce-route', data.route);
   src('bce-route-slope', data.routeSlope);
-  // own copy of the route: in MapLibre 5 every dasharray step re-lays-out its source, so the
-  // animation must not drag the route lines and arrows along with it
+  // own copy of the route for the direction animation (keeps it independent of the route layers)
   src('bce-route-flow', data.route);
   src('bce-candidates', data.candidates);
   src('bce-manual', data.manual);
@@ -273,18 +263,21 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     'icon-ignore-placement': true,
     'icon-padding': 0,
   };
-  add({
-    id: ROUTE_FLOW_LAYER,
-    type: 'line',
-    source: 'bce-route-flow',
-    layout: { 'line-cap': 'butt', 'line-join': 'round', visibility: 'none' },
-    paint: {
-      'line-color': '#ffffff',
-      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 2.6],
-      'line-opacity': 0.9,
-      'line-dasharray': flowDashArray(0),
-    },
-  });
+  // one layer per dash phase; the animator only switches which one is opaque (see flowAnimator)
+  for (let i = 0; i < FLOW_PHASES; i++) {
+    add({
+      id: flowLayerId(i),
+      type: 'line',
+      source: 'bce-route-flow',
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 2.6],
+        'line-opacity': 0,
+        'line-dasharray': flowPhaseDash(i),
+      },
+    });
+  }
   add({ id: 'bce-route-arrows', type: 'symbol', source: 'bce-route', layout: arrowLayout });
   add({
     id: 'bce-route-start',
