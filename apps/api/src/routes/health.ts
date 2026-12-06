@@ -20,6 +20,7 @@ export function registerHealthRoutes(app: FastifyInstance, { config, infrastruct
   app.get('/api/config', async (): Promise<AppConfig> => ({
     basemaps: config.basemaps,
     defaultBasemap: config.defaultBasemap,
+    terrain: config.terrain,
     routing: {
       provider: routing.id,
       available: routing.available,

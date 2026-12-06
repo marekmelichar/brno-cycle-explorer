@@ -190,7 +190,62 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-dark.png' });
     // restore default for later tests (persisted in localStorage)
     await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Liberty/ }).click();
+    await page.getByRole('option', { name: /Cyklo/ }).click();
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
+    // hill shading is added again after the switch
+    await waitForMapReady(page);
+    expect(await page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-hillshade'))).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('cycling basemap, relief shading, 3D terrain and hover focus', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
+    const info = await page.evaluate(() => {
+      const m = (window as any).__bceMap;
+      const layers = m.getStyle().layers.map((l: any) => l.id);
+      return {
+        motorway: m.getPaintProperty('road_motorway', 'line-color'),
+        poiHidden: m.getLayoutProperty('poi_r20', 'visibility'),
+        hillshade: layers.indexOf('bce-hillshade'),
+        firstRoad: layers.findIndex((id: string) => /^(tunnel|road|bridge)_/.test(id)),
+        firstOverlay: layers.indexOf('bce-infra-casing'),
+      };
+    });
+    expect(info.motorway).toBe('#ffffff');
+    expect(info.poiHidden).toBe('none');
+    expect(info.hillshade).toBeGreaterThan(0);
+    expect(info.hillshade).toBeLessThan(info.firstRoad); // relief never greys out streets
+    expect(info.hillshade).toBeLessThan(info.firstOverlay);
+    await page.screenshot({ path: 'tests/screenshots/desktop-cycling.png' });
+
+    // hover focus: the hovered lane is redrawn on top, the others dim
+    const pt = await page.evaluate(() => {
+      const m = (window as any).__bceMap;
+      const f = m.queryRenderedFeatures({ layers: ['bce-infra-separated_path'] }).find((x: any) => x.geometry.type === 'LineString' && x.geometry.coordinates.length >= 2);
+      const c = f.geometry.coordinates;
+      const a = m.project(c[0]);
+      const b = m.project(c[1]);
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    });
+    const opacity = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('bce-infra-separated_path', 'line-opacity'));
+    const before = await opacity();
+    await page.getByTestId('map-container').hover({ position: pt });
+    await expect.poll(opacity).toBeLessThan(before);
+    await page.mouse.move(5, 5);
+    await expect.poll(opacity).toBe(before);
+
+    // 3D terrain on: tilted camera, off: flat again (persisted setting, so switch back)
+    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('terrain-3d-switch').click();
+    await expect.poll(() => page.evaluate(() => !!(window as any).__bceMap.getTerrain())).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBeGreaterThan(50);
+    // (no full-load wait in 3D: headless Chromium renders WebGL on the CPU, ~1.5 s per 3D frame)
+    await page.getByTestId('terrain-3d-switch').click();
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBe(0);
+    expect(await page.evaluate(() => (window as any).__bceMap.getTerrain())).toBeNull();
     expect(errors).toEqual([]);
   });
 

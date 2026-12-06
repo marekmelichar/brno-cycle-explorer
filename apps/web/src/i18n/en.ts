@@ -258,6 +258,7 @@ export const en: Messages = {
     region: "Interactive map",
   },
   basemap: {
+    "bce-cycling": "Cycling (OpenFreeMap, lanes highlighted)",
     "ofm-liberty": "Light (OpenFreeMap Liberty)",
     "ofm-positron": "Light minimal (Positron)",
     "ofm-dark": "Dark (OpenFreeMap Dark)",
@@ -557,6 +558,12 @@ export const en: Messages = {
     desc: "{{list}}",
     descBrouter: "BRouter (cycling profiles on OSM)",
     descValhalla: "Valhalla (bicycle profile)",
+  },
+  terrain: {
+    button: "Terrain and 3D",
+    hillshade: "Relief shading",
+    threeD: "3D terrain",
+    hint: "In 3D, tilt with the right mouse button or two fingers; the compass button resets the view.",
   },
   routeColor: {
     toSimple: "Route in one colour",

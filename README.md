@@ -170,7 +170,8 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `BROUTER_URL` | `https://brouter.de` | BRouter server |
 | `VALHALLA_URL` | `https://valhalla1.openstreetmap.de` | Valhalla server |
 | `GEOCODER_URL` / `GEOCODER_USER_AGENT` | Nominatim | Search |
-| `BASEMAP_STYLES` | OpenFreeMap ×3 | JSON list of MapLibre styles |
+| `BASEMAP_STYLES` | Cyklo + OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
+| `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
 
 No API keys are needed for the basemap, the official data, routing or search.
 

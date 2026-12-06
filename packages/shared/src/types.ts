@@ -80,6 +80,20 @@ export interface BasemapStyle {
   url: string;
   dark: boolean;
   attribution?: string;
+  /**
+   * Client-side restyling applied on top of the provider style. "cycling" mutes roads, buildings and
+   * shop/amenity icons so the cycling layers stand out (designed for OpenMapTiles styles).
+   */
+  variant?: 'cycling';
+}
+
+/** Elevation tiles (raster-dem) for hill shading and the optional 3D terrain. */
+export interface TerrainConfig {
+  /** Tile URL template with {z}/{x}/{y}. */
+  url: string;
+  encoding: 'terrarium' | 'mapbox';
+  maxzoom: number;
+  attribution: string;
 }
 
 export interface RoutingEngineInfo {
@@ -92,6 +106,8 @@ export interface RoutingEngineInfo {
 export interface AppConfig {
   basemaps: BasemapStyle[];
   defaultBasemap: string;
+  /** null = hill shading and 3D terrain are off. */
+  terrain: TerrainConfig | null;
   routing: {
     provider: string;
     available: boolean;

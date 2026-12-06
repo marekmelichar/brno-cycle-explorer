@@ -256,6 +256,7 @@ export const cs = {
     region: "Interaktivní mapa",
   },
   basemap: {
+    "bce-cycling": "Cyklo (OpenFreeMap, zvýrazněné stezky)",
     "ofm-liberty": "Světlá (OpenFreeMap Liberty)",
     "ofm-positron": "Světlá minimalistická (Positron)",
     "ofm-dark": "Tmavá (OpenFreeMap Dark)",
@@ -555,6 +556,12 @@ export const cs = {
     desc: "{{list}}",
     descBrouter: "BRouter – cyklistické profily nad OSM",
     descValhalla: "Valhalla – cyklistický profil (bicycle)",
+  },
+  terrain: {
+    button: "Terén a 3D",
+    hillshade: "Stínování reliéfu",
+    threeD: "3D terén",
+    hint: "Ve 3D nakloníte mapu pravým tlačítkem myši nebo dvěma prsty; tlačítko kompasu pohled srovná.",
   },
   routeColor: {
     toSimple: "Trasa jednou barvou",

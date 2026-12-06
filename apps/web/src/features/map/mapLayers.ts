@@ -15,6 +15,10 @@ export const INFRA_LAYER_IDS = CATEGORY_ORDER.map(infraLayerId);
 export const ROUTE_LAYER_IDS = ['bce-route-matched', 'bce-route-unmatched'];
 export const STAIRS_LAYER_IDS = ['bce-stairs', 'bce-stairs-casing'];
 export const STAIRS_COLOR = '#d21fd2';
+/** Opacity factor for the other infrastructure lines while one is hovered (brief) or selected (lasting). */
+export const INFRA_HOVER_DIM = 0.35;
+export const INFRA_SELECT_DIM = 0.55;
+export const INFRA_FOCUS_LAYER = 'bce-infra-focus';
 
 export interface OverlayData {
   infra: GeoJSON.FeatureCollection;
@@ -139,6 +143,22 @@ export function addOverlays(map: MlMap, data: OverlayData) {
       'line-color': '#ffffff',
       'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 14, 8, 17, 13],
       'line-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.55, 0],
+    },
+  });
+  // Focus: the hovered/selected line redrawn on top at full strength while the rest dims
+  // (feature-state "focus", so hovering never re-tiles the source).
+  const catColor = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].color]), UNMATCHED_COLOR] as unknown as ExpressionSpecification;
+  const catWidth = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].width]), 3] as unknown as ExpressionSpecification;
+  add({
+    id: INFRA_FOCUS_LAYER,
+    type: 'line',
+    source: 'bce-infra',
+    filter: ['!=', ['get', 'category'], 'not_infrastructure'],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': catColor,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 11, ['*', catWidth, 0.6], 14, ['*', catWidth, 1.25], 17, ['*', catWidth, 2.2]] as ExpressionSpecification,
+      'line-opacity': ['case', ['boolean', ['feature-state', 'focus'], false], 1, 0],
     },
   });
   add({

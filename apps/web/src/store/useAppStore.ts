@@ -75,6 +75,10 @@ interface State {
   overlayOpacity: number;
   /** How the analysed route is drawn: coloured by matched infrastructure, or one plain colour. */
   routeColorMode: 'smart' | 'simple';
+  /** Relief shading under the streets (needs terrain tiles in the server config). */
+  hillshade: boolean;
+  /** 3D terrain with a tilted camera. */
+  terrain3d: boolean;
   showInfra: boolean;
   selectedFeatureId: number | null;
   hoverFeatureId: number | null;
@@ -145,6 +149,8 @@ export const useAppStore = create<State>()(
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'smart',
+      hillshade: true,
+      terrain3d: false,
       showInfra: true,
       selectedFeatureId: null,
       hoverFeatureId: null,
@@ -234,6 +240,8 @@ export const useAppStore = create<State>()(
         infraOpacity: s.infraOpacity,
         overlayOpacity: s.overlayOpacity,
         routeColorMode: s.routeColorMode,
+        hillshade: s.hillshade,
+        terrain3d: s.terrain3d,
         matchOptions: s.matchOptions,
         rideType: s.rideType,
         preference: s.preference,
