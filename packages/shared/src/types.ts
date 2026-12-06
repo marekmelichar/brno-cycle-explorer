@@ -112,6 +112,7 @@ export interface AppConfig {
   noise: { available: boolean; attribution: string };
   /** Weather and wind (MET Norway) under /api/weather. */
   weather: { available: boolean; attribution: string };
+  traffic: { available: boolean; attribution: string };
   routing: {
     provider: string;
     available: boolean;
@@ -285,4 +286,43 @@ export interface StairsMeta {
 export interface StairsResponse {
   meta: StairsMeta;
   stairs: Stair[];
+}
+
+/** Live traffic (Waze reports published by the City of Brno), filtered for plausibility. */
+export type TrafficIncidentKind = 'accident' | 'closure' | 'hazard';
+
+export interface TrafficJam {
+  id: string;
+  /** Waze jam level 1–4 (light → heavy); 5 = standing / road closed. */
+  level: number;
+  /** km/h; null when unknown. */
+  speed: number | null;
+  /** Seconds of delay against free flow; null when unknown or closed. */
+  delay: number | null;
+  /** Metres. */
+  length: number;
+  street: string;
+  /** When Waze published it (ISO). */
+  at: string;
+  coordinates: LngLat[];
+}
+
+export interface TrafficIncident {
+  id: string;
+  kind: TrafficIncidentKind;
+  /** Waze subtype, e.g. HAZARD_ON_ROAD_OBJECT (may be empty). */
+  subtype: string;
+  street: string;
+  at: string;
+  position: LngLat;
+}
+
+export interface TrafficResponse {
+  /** When the server last fetched the city feed (ISO). */
+  updatedAt: string;
+  jams: TrafficJam[];
+  incidents: TrafficIncident[];
+  /** Reports dropped as implausible, by reason (for the status line). */
+  skipped: { local: number; noDelay: number; offRoad: number; duplicate: number };
+  attribution: string;
 }

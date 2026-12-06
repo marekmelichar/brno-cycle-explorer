@@ -7,6 +7,8 @@ import type { NominatimGeocoder } from './adapters/geocoding/nominatim';
 import type { StairsService } from './services/stairs-service';
 import type { NoiseService } from './services/noise-service';
 import type { WeatherService } from './services/weather-service';
+import type { TrafficService } from './services/traffic-service';
+import { registerTrafficRoutes } from './routes/traffic';
 import { registerNoiseRoutes } from './routes/noise';
 import { registerWeatherRoutes } from './routes/weather';
 import { registerHealthRoutes } from './routes/health';
@@ -23,6 +25,7 @@ export interface AppDeps {
   stairs: StairsService;
   noise: NoiseService;
   weather: WeatherService;
+  traffic: TrafficService;
 }
 
 export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object } = {}): Promise<FastifyInstance> {
@@ -44,5 +47,6 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object 
   registerStairsRoutes(app, deps);
   registerNoiseRoutes(app, deps);
   registerWeatherRoutes(app, deps);
+  registerTrafficRoutes(app, deps);
   return app;
 }

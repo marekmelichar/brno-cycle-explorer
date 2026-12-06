@@ -11,10 +11,11 @@ import { ROUTE_CLASS_LAYER } from './mapLayers';
 import { FLOW_LAYER_IDS, FlowAnimator } from './flowAnimator';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
 import { useRouteNoise } from '../../hooks/useRouteNoise';
-import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend } from './MapLegends';
+import { useTraffic } from '../../hooks/useTraffic';
+import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend, TrafficLegend, trafficLabel } from './MapLegends';
 import { WeatherChip } from './WeatherChip';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
-import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, addNoiseLayer, addTerrainLayers, styleForBasemap, terrainSpec } from './basemapStyle';
+import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, styleForBasemap, terrainSpec } from './basemapStyle';
 import { TerrainButton } from './TerrainButton';
 import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
@@ -83,6 +84,8 @@ export function MapView() {
   const slope = useRouteSlope();
   const noise = useRouteNoise();
   const showNoise = useAppStore((s) => s.showNoise);
+  const showTraffic = useAppStore((s) => s.showTraffic);
+  const traffic = useTraffic();
   const [zoom, setZoom] = useState(12.3);
   /** Map centre on a ~5 km grid (weather location): changes rarely, so panning does not re-render. */
   const [weatherAt, setWeatherAt] = useState<LngLat>(BRNO_CENTER as LngLat);
@@ -174,6 +177,8 @@ export function MapView() {
   terrainRef.current = config?.terrain ?? null;
   const noiseCfgRef = useRef(config?.noise ?? null);
   noiseCfgRef.current = config?.noise ?? null;
+  const trafficCfgRef = useRef(config?.traffic ?? null);
+  trafficCfgRef.current = config?.traffic ?? null;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
 
@@ -204,6 +209,7 @@ export function MapView() {
     map.setLayoutProperty('bce-route-unmatched', 'visibility', classOn ? 'none' : 'visible');
     map.setLayoutProperty(ROUTE_CLASS_LAYER, 'visibility', classOn ? 'visible' : 'none');
     if (map.getLayer(NOISE_LAYER)) map.setLayoutProperty(NOISE_LAYER, 'visibility', s.showNoise ? 'visible' : 'none');
+    for (const id of [TRAFFIC_JAMS_LAYER, TRAFFIC_INCIDENTS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', s.showTraffic ? 'visible' : 'none');
     map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
     // white dashes already mean "unverified" in the infrastructure colours, so the flow is dark there
     for (const id of FLOW_LAYER_IDS) map.setPaintProperty(id, 'line-color', s.routeColorMode === 'smart' ? '#0b1220' : '#ffffff');
@@ -313,7 +319,10 @@ export function MapView() {
       if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark);
       const noiseCfg = noiseCfgRef.current;
       if (noiseCfg?.available) addNoiseLayer(map, noiseCfg.attribution, !!basemapRef.current?.dark);
+      const trafficCfg = trafficCfgRef.current;
+      if (trafficCfg?.available) addTrafficJamLayer(map, trafficCfg.attribution); // under the cycling overlays
       addOverlays(map, overlayRef.current);
+      if (trafficCfg?.available) addTrafficIncidentLayer(map); // above the cycling lines, below labels
       // a new style has fresh feature-state: focus must be set again
       focusRef.current = null;
       hoverRef.current = null;
@@ -379,6 +388,25 @@ export function MapView() {
     setSourceData(map, 'bce-stairs-selected', overlay.selectedStair);
   }, [overlay.stairs, overlay.selectedStair, mapReady]);
 
+  // ---------- live traffic data ----------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getSource(TRAFFIC_JAMS_SOURCE)) return;
+    const d = traffic.data;
+    setSourceData(map, TRAFFIC_JAMS_SOURCE, {
+      type: 'FeatureCollection',
+      features: (d?.jams ?? []).map((j) => ({
+        type: 'Feature',
+        properties: { level: j.level, speed: j.speed, delay: j.delay, street: j.street, length: j.length },
+        geometry: { type: 'LineString', coordinates: j.coordinates },
+      })),
+    });
+    setSourceData(map, TRAFFIC_INCIDENTS_SOURCE, {
+      type: 'FeatureCollection',
+      features: (d?.incidents ?? []).map((i) => ({ type: 'Feature', properties: { kind: i.kind, subtype: i.subtype, street: i.street }, geometry: { type: 'Point', coordinates: i.position } })),
+    });
+  }, [traffic.data, mapReady, styleGen]);
+
   // ---------- stairs fallback: collect highway=steps from the basemap tiles while OSM data is missing ----------
   const tilePiecesRef = useRef(new Map<string, TileStepFeature>());
   useEffect(() => {
@@ -408,7 +436,7 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
 
   // ---------- direction of travel: dashes marching along the route (see FlowAnimator) ----------
   const hasRoute = !!analysis?.sections.length;
@@ -538,6 +566,13 @@ export function MapView() {
         [e.point.x - 5, e.point.y - 5],
         [e.point.x + 5, e.point.y + 5],
       ];
+      const trafficHit = s.showTraffic ? map.queryRenderedFeatures(box, { layers: queryLayers([TRAFFIC_INCIDENTS_LAYER, TRAFFIC_JAMS_LAYER]) }) : [];
+      if (trafficHit.length) {
+        map.getCanvas().style.cursor = '';
+        setHover(null);
+        setHoverInfo({ x: e.point.x, y: e.point.y, label: trafficLabel(trafficHit[0].properties as Record<string, unknown>) });
+        return;
+      }
       const slopeHit = map.getLayoutProperty(ROUTE_CLASS_LAYER, 'visibility') === 'visible' ? map.queryRenderedFeatures(box, { layers: queryLayers([ROUTE_CLASS_LAYER]) }) : [];
       const route = slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
       const feats: MapGeoJSONFeature[] = route.length || slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
@@ -671,6 +706,7 @@ export function MapView() {
         {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
         {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
+        {showTraffic && config?.traffic.available && <TrafficLegend query={traffic} />}
       </LegendStack>
       <RouteColorButton />
     </Box>

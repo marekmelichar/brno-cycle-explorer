@@ -36,6 +36,11 @@ export interface ApiConfig {
   weatherUrl: string;
   /** MET Norway requires an identifying User-Agent (app name + contact or site). */
   weatherUserAgent: string;
+  /** City of Brno Waze feeds (ArcGIS FeatureServer layers); empty jams URL = traffic off. */
+  trafficJamsUrl: string;
+  trafficAlertsUrl: string;
+  /** Seconds between fetches of the city feed. */
+  trafficRefreshSeconds: number;
   version: string;
 }
 
@@ -52,6 +57,8 @@ export const DEFAULT_BASEMAPS: BasemapStyle[] = [
 ];
 
 export const DEFAULT_NOISE_URL = 'https://gis.brno.cz/ags1/rest/services/ODAE/ODAE_uroven_hluku_2022/FeatureServer/0';
+export const DEFAULT_TRAFFIC_JAMS_URL = 'https://gis.brno.cz/ags1/rest/services/Hosted/WazeJams/FeatureServer/0';
+export const DEFAULT_TRAFFIC_ALERTS_URL = 'https://gis.brno.cz/ags1/rest/services/Hosted/WazeAlerts/FeatureServer/0';
 export const DEFAULT_WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
 const off = (v: string | undefined, d: string) => (v === undefined ? d : v === 'none' ? '' : v.trim());
 
@@ -130,6 +137,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     noiseRefreshDays: num(env.NOISE_REFRESH_DAYS, 30),
     weatherUrl: off(env.WEATHER_URL, DEFAULT_WEATHER_URL),
     weatherUserAgent: env.WEATHER_USER_AGENT ?? env.GEOCODER_USER_AGENT ?? 'BrnoCycleExplorer/1.0 (self-hosted open-source app)',
+    trafficJamsUrl: off(env.TRAFFIC_JAMS_URL, DEFAULT_TRAFFIC_JAMS_URL).replace(/\/$/, ''),
+    trafficAlertsUrl: off(env.TRAFFIC_ALERTS_URL, DEFAULT_TRAFFIC_ALERTS_URL).replace(/\/$/, ''),
+    trafficRefreshSeconds: Math.max(60, num(env.TRAFFIC_REFRESH_SECONDS, 120)),
     version: env.APP_VERSION ?? '1.0.0',
   };
 }

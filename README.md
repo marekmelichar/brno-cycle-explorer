@@ -27,6 +27,10 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
   share; a clearly quieter variant gets a "Nejtišší" chip.
+- **Live traffic**: jams, accidents, road closures and on-road hazards from the city's Waze
+  feeds, as a switchable layer refreshed every 2 minutes. Implausible reports (short delays on
+  quiet streets, parking lots, repeated reports of the same spot) are filtered out on the server;
+  no requests are made while the layer is off or the tab is hidden.
 - **Weather and wind**: a chip on the map with the temperature, wind and rain from MET Norway,
   the next 12 hours on click, and how many km of the active route go into, across or with the wind.
 - **GPX analysis**: drag-and-drop or a file picker. Handles tracks and routes with several
@@ -179,6 +183,7 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `BASEMAP_STYLES` | Cyklo + OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
 | `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
 | `NOISE_LAYER_URL` / `NOISE_REFRESH_DAYS` | Brno noise map 2022 / 30 | ArcGIS FeatureServer layer of the noise map; `none` = off |
+| `TRAFFIC_JAMS_URL` / `TRAFFIC_ALERTS_URL` / `TRAFFIC_REFRESH_SECONDS` | City of Brno Waze feeds / 120 | Live traffic layer; `none` = off |
 | `WEATHER_URL` / `WEATHER_USER_AGENT` | MET Norway locationforecast / `GEOCODER_USER_AGENT` | Hourly weather; `none` = off. MET requires an identifying User-Agent |
 
 No API keys are needed for the basemap, the official data, routing or search.
@@ -274,6 +279,7 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 - Search: Nominatim, data © OpenStreetMap contributors.
 - Traffic noise: strategic noise map 2022, © Statutární město Brno, open data (CC BY).
 - Weather: MET Norway locationforecast (CC BY 4.0).
+- Live traffic: © Statutární město Brno, Waze data (CC BY 4.0, data.brno.cz).
 - Elevation: AWS Open Data Terrain Tiles (Mapzen; SRTM and other public sources).
 
 ## Known limitations
