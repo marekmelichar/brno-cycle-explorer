@@ -5,7 +5,7 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import Fastify from 'fastify';
 import { FileCache } from '../src/cache/file-cache';
-import { NoiseService } from '../src/services/noise-service';
+import { NoiseService, insideRow, prepareBand } from '../src/services/noise-service';
 import { WeatherService, parseCompact } from '../src/services/weather-service';
 import { registerNoiseRoutes } from '../src/routes/noise';
 import { registerWeatherRoutes } from '../src/routes/weather';
@@ -25,6 +25,32 @@ describe('noise service', () => {
     expect(s.levelAt([16.605, 49.195])).toBe(70); // inside the loud square
     expect(s.levelAt([16.595, 49.185])).toBe(55); // in the ring
     expect(s.levelAt([16.5, 49.1])).toBeNull(); // outside: below 50 dB
+  });
+
+  it('row-bucketed lookup matches a plain even-odd test (random polygon with a hole)', () => {
+    // star-shaped outer ring and a hole, in tile units, edges crossing many rows
+    const star = Array.from({ length: 41 }, (_, i) => {
+      const a = (i / 40) * 2 * Math.PI;
+      const r = i % 2 ? 1900 : 900;
+      return [2048 + r * Math.cos(a), 2048 + r * Math.sin(a)];
+    });
+    const hole = Array.from({ length: 13 }, (_, i) => [2048 + 300 * Math.cos((i / 12) * 2 * Math.PI), 2048 + 300 * Math.sin((i / 12) * 2 * Math.PI)]);
+    const rings = [star, hole];
+    const rows = prepareBand(rings);
+    const plain = (x: number, y: number) => {
+      let inside = false;
+      for (const r of rings)
+        for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+          if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) inside = !inside;
+      return inside;
+    };
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 4096;
+    for (let k = 0; k < 5000; k++) {
+      const x = rnd();
+      const y = rnd();
+      expect(insideRow(rows[Math.min(63, Math.floor(y / 64))], x, y)).toBe(plain(x, y));
+    }
   });
 
   it('profiles a route into quiet / loud runs', async () => {
