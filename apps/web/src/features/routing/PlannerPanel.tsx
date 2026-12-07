@@ -117,7 +117,7 @@ export function PlannerPanel() {
       selectedCandidateId: c.id,
       activeRoute: { kind: 'calculated', name: t('planner.plannedName'), lines: [c.coordinates], elevations: c.elevation, meta: { variant: variantLabel(c, t) }, osm: c.osm ?? null, engineDistance: c.distance },
       selectedSectionId: null,
-      analysisOpen: true,
+      analysisOpen: false, // planner: map first, section table on demand
     });
   };
 
@@ -223,7 +223,7 @@ export function PlannerPanel() {
     s.set({
       activeRoute: { kind: 'manual', name: t('planner.manualName'), lines: [s.manualLine], elevations: null },
       selectedSectionId: null,
-      analysisOpen: true,
+      analysisOpen: false, // planner: map first, section table on demand
       candidates: [],
       selectedCandidateId: null,
     });

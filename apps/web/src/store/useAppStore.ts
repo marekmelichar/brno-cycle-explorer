@@ -124,6 +124,8 @@ interface State {
   settingsOpen: boolean;
   /** Phone bottom sheet height. */
   sheet: 'peek' | 'half' | 'full';
+  /** Desktop side panel width (px), set by dragging its edge. */
+  sidebarWidth: number;
   sourcesOpen: boolean;
 
   set: (p: Partial<State>) => void;
@@ -188,6 +190,7 @@ export const useAppStore = create<State>()(
       fitRequest: null,
       settingsOpen: false,
       sheet: 'peek',
+      sidebarWidth: 400,
       sourcesOpen: false,
 
       set: (p) => set(p),
@@ -268,6 +271,7 @@ export const useAppStore = create<State>()(
         targetKm: s.targetKm,
         savedRoutes: s.savedRoutes,
         stairFilters: s.stairFilters,
+        sidebarWidth: s.sidebarWidth,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;

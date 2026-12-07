@@ -17,6 +17,8 @@ export const cs = {
     dropGpx: "Pusťte soubor GPX pro import a analýzu",
     collapsePanel: "Sbalit panel",
     expandPanel: "Rozbalit panel",
+    resizePanel: "Šířka bočního panelu",
+    resizePanelTip: "Táhněte pro změnu šířky panelu (dvojklik vrátí výchozí)",
   },
   top: {
     basemap: "Mapový podklad",
