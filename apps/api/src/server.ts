@@ -12,6 +12,7 @@ import { OverpassClient } from './adapters/osm/overpass-client';
 import { StairsService } from './services/stairs-service';
 import { NoiseService } from './services/noise-service';
 import { WeatherService } from './services/weather-service';
+import { TrafficService } from './services/traffic-service';
 import pino from 'pino';
 
 const config = loadConfig();
@@ -35,8 +36,9 @@ const stairs = new StairsService(overpass, new FileCache(config.cacheDir, 'stair
 
 const noise = new NoiseService(config.noiseLayerUrl, new FileCache(config.cacheDir, 'noise'), log);
 const weather = new WeatherService(config.weatherUrl, config.weatherUserAgent, log);
+const traffic = new TrafficService(config.trafficJamsUrl, config.trafficAlertsUrl, config.trafficRefreshSeconds * 1000, log);
 
-const app = await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, weather });
+const app = await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, weather, traffic });
 await infrastructure.init(config.refreshOnStartIfOlderThanHours);
 await stairs.init(config.stairsRefreshDays);
 await noise.init(config.noiseRefreshDays);

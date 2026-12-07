@@ -1,13 +1,12 @@
 name: Tests
 
 # Reusable test suite: runs on every pull request and before every production build (deploy.yml).
+# The browser tests (~7 min, live services) run locally before each push instead (see CLAUDE.md);
+# in CI they run only when started by hand (Actions → Tests → Run workflow).
 on:
   pull_request:
   workflow_call:
-    inputs:
-      e2e:
-        type: boolean
-        default: false
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,9 +28,8 @@ jobs:
 
   e2e:
     name: Browser tests (Playwright, real map + live services)
-    # Uses live third-party services (OpenFreeMap, Brno ArcGIS, Valhalla), so it informs but never
-    # blocks a deploy; it runs on pull requests and when called with e2e: true.
-    if: github.event_name == 'pull_request' || inputs.e2e
+    # Uses live third-party services and takes ~7 min: manual runs only.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

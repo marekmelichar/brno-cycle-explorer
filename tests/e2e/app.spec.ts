@@ -355,6 +355,70 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
+  test('live traffic layer: no requests while off, jams and incidents with legend and hover', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    let trafficCalls = 0;
+    const at = new Date().toISOString();
+    await page.route('**/api/traffic', (route) => {
+      trafficCalls++;
+      return route.fulfill({
+        json: {
+          updatedAt: at,
+          jams: [
+            { id: 'j1', level: 4, speed: 6, delay: 240, length: 600, street: 'Husova', at, coordinates: [[16.6015, 49.1925], [16.6045, 49.1945], [16.6075, 49.196]] },
+            { id: 'j2', level: 2, speed: 25, delay: 70, length: 400, street: '3833', at, coordinates: [[16.595, 49.2], [16.6, 49.203]] },
+          ],
+          incidents: [
+            { id: 'a1', kind: 'accident', subtype: 'ACCIDENT_MINOR', street: 'Údolní', at, position: [16.6068, 49.1985] },
+            { id: 'h1', kind: 'hazard', subtype: 'HAZARD_ON_ROAD_LANE_CLOSED', street: 'Kounicova', at, position: [16.5985, 49.2045] },
+          ],
+          skipped: { local: 3, noDelay: 1, offRoad: 0, duplicate: 2 },
+          attribution: 'Doprava: město Brno, data Waze (CC BY 4.0)',
+        },
+      });
+    });
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.waitForTimeout(1500);
+    expect(trafficCalls).toBe(0); // the layer is off by default: no polling
+
+    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('traffic-switch').click();
+    await page.getByTestId('terrain-button').click();
+    await expect(page.getByTestId('traffic-status')).toContainText('2 kolony');
+    await expect(page.getByTestId('traffic-status')).toContainText('2 události');
+    await expect(page.getByTestId('traffic-legend')).toContainText('4 nevěrohodná hlášení skryta');
+    expect(trafficCalls).toBe(1);
+
+    await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.603, 49.198], zoom: 15 }));
+    const rendered = () =>
+      page.evaluate(() => {
+        const m = (window as any).__bceMap;
+        return { jams: m.queryRenderedFeatures({ layers: ['bce-traffic-jams'] }).length, incidents: m.queryRenderedFeatures({ layers: ['bce-traffic-incidents'] }).length };
+      });
+    await expect.poll(async () => (await rendered()).incidents).toBeGreaterThanOrEqual(1);
+    expect((await rendered()).jams).toBeGreaterThanOrEqual(1);
+
+    // hover an incident dot: tooltip with kind, subtype and street
+    const pt = await page.evaluate(() => {
+      const m = (window as any).__bceMap;
+      const p = m.project([16.6068, 49.1985]);
+      const r = m.getCanvas().getBoundingClientRect();
+      return { x: r.left + p.x, y: r.top + p.y };
+    });
+    await page.mouse.move(pt.x, pt.y);
+    await expect(page.getByText('Nehoda · lehká · Údolní')).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'tests/screenshots/desktop-traffic.png' });
+
+    // switching off hides both layers
+    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('traffic-switch').click();
+    await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-jams', 'visibility'))).toBe('none');
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-incidents', 'visibility'))).toBe('none');
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
   test('blocked basemap provider shows a visible error with retry (never a silent blank map)', async ({ page }) => {
     await page.route('**/tiles.openfreemap.org/styles/**', (r) => r.abort('blockedbyclient'));
     await page.goto('/');

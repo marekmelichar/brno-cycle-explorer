@@ -5,19 +5,21 @@ import { useAppStore } from '../../store/useAppStore';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 
-/** Map control "map layers": relief shading, 3D terrain (tilted camera) and the traffic noise map. */
+/** Map control "map layers": relief shading, 3D terrain (tilted camera), traffic noise and live traffic. */
 export function TerrainButton() {
   const { data: config } = useAppConfig();
   const hillshade = useAppStore((s) => s.hillshade);
   const terrain3d = useAppStore((s) => s.terrain3d);
   const showNoise = useAppStore((s) => s.showNoise);
+  const showTraffic = useAppStore((s) => s.showTraffic);
   const set = useAppStore((s) => s.set);
   const [open, setOpen] = useState(false);
   const { t } = useI18n();
   const terrain = !!config?.terrain;
   const noise = !!config?.noise.available;
-  if (!terrain && !noise) return null;
-  const active = terrain3d || showNoise;
+  const traffic = !!config?.traffic.available;
+  if (!terrain && !noise && !traffic) return null;
+  const active = terrain3d || showNoise || showTraffic;
 
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
@@ -57,6 +59,12 @@ export function TerrainButton() {
               <FormControlLabel
                 control={<Switch size="small" checked={showNoise} onChange={(e) => set({ showNoise: e.target.checked })} data-testid="noise-switch" />}
                 label={<Typography variant="body2">{t('terrain.noise')}</Typography>}
+              />
+            )}
+            {traffic && (
+              <FormControlLabel
+                control={<Switch size="small" checked={showTraffic} onChange={(e) => set({ showTraffic: e.target.checked })} data-testid="traffic-switch" />}
+                label={<Typography variant="body2">{t('terrain.traffic')}</Typography>}
               />
             )}
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>

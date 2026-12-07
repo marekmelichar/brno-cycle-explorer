@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Box, CircularProgress, Paper, Tooltip, Typography, useMediaQuery } from '@mui/material';
 import { NOISE_BANDS, SLOPE_CLASSES } from '@bce/geo';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { RouteClasses } from '../../hooks/useRouteSlope';
-import { useI18n } from '../../i18n';
+import i18n, { useI18n } from '../../i18n';
+import type { TrafficResponse } from '@bce/shared';
+import { TRAFFIC_KIND_COLORS, TRAFFIC_LEVEL_COLORS } from './basemapStyle';
 
 const useMobile = () => useMediaQuery('(max-width:899px)');
 
@@ -13,6 +15,7 @@ const useMobile = () => useMediaQuery('(max-width:899px)');
  */
 export function LegendStack({ children }: { children: ReactNode }) {
   const mobile = useMobile();
+  const bottom = useAttributionClearance(!mobile);
   return (
     <Box
       data-testid="legend-stack"
@@ -25,12 +28,40 @@ export function LegendStack({ children }: { children: ReactNode }) {
         maxWidth: mobile ? 'calc(100% - 80px)' : 300,
         pointerEvents: 'none',
         '& > *': { pointerEvents: 'auto' },
-        ...(mobile ? { top: 52, flexDirection: 'column', width: 'calc(100% - 80px)' } : { bottom: 40, flexDirection: 'column-reverse' }),
+        ...(mobile ? { top: 52, flexDirection: 'column', width: 'calc(100% - 80px)' } : { bottom, flexDirection: 'column-reverse' }),
       }}
     >
       {children}
     </Box>
   );
+}
+
+/**
+ * Distance from the map's bottom edge that clears the attribution bar: with many data sources the
+ * credits wrap to two or three lines and would otherwise run under the legends.
+ */
+function useAttributionClearance(enabled: boolean): number {
+  const [bottom, setBottom] = useState(40);
+  useEffect(() => {
+    if (!enabled) return;
+    let ro: ResizeObserver | null = null;
+    // the map (and its controls) is created after this component mounts: wait for the control
+    const attach = () => {
+      const el = document.querySelector('.maplibregl-ctrl-bottom-right');
+      if (!el) return false;
+      const update = () => setBottom(Math.max(40, Math.round(el.getBoundingClientRect().height) + 12));
+      update();
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+      return true;
+    };
+    const timer = attach() ? null : window.setInterval(() => attach() && window.clearInterval(timer!), 300);
+    return () => {
+      if (timer) window.clearInterval(timer);
+      ro?.disconnect();
+    };
+  }, [enabled]);
+  return bottom;
 }
 
 interface ClassDef {
@@ -180,6 +211,86 @@ export function NoiseMapLegend({ zoomedOut }: { zoomedOut: boolean }) {
       <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5 }}>
         {zoomedOut ? t('noise.zoomIn') : t('noise.mapHint')}
       </Typography>
+    </Paper>
+  );
+}
+
+const roadName = (street: unknown) => {
+  const s = typeof street === 'string' ? street.trim() : '';
+  return /^\d+$/.test(s) ? i18n.t('traffic.road', { n: s }) : s; // Waze gives route numbers for unnamed roads
+};
+
+/** Tooltip text for a jam or an incident feature (map hover). */
+export function trafficLabel(p: Record<string, unknown>): string {
+  const street = roadName(p.street);
+  if (typeof p.kind === 'string') {
+    const sub = typeof p.subtype === 'string' && p.subtype ? i18n.t(`traffic.subtype.${p.subtype}`, { defaultValue: '' }) : '';
+    return [i18n.t(`traffic.kind.${p.kind}`), sub, street].filter(Boolean).join(' · ');
+  }
+  const level = Number(p.level);
+  const parts = [i18n.t(`traffic.level.${level >= 5 ? 5 : level >= 4 ? 4 : level >= 3 ? 3 : 2}`)];
+  if (level < 5 && Number.isFinite(Number(p.speed)) && p.speed !== null) parts.push(`${Math.round(Number(p.speed))} km/h`);
+  const delay = Number(p.delay);
+  if (p.delay !== null && p.delay !== undefined && delay > 0) parts.push(i18n.t('traffic.delay', { min: Math.max(1, Math.round(delay / 60)) }));
+  if (street) parts.push(street);
+  return parts.join(' · ');
+}
+
+/** Live traffic: status (time, counts) and the colour key. */
+export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse> }) {
+  const { t, lang } = useI18n();
+  const d = query.data;
+  const time = d ? new Date(d.updatedAt).toLocaleTimeString(lang === 'cs' ? 'cs-CZ' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  const hidden = d ? d.skipped.local + d.skipped.noDelay + d.skipped.offRoad : 0;
+  const levels: Array<[number, string]> = [[2, TRAFFIC_LEVEL_COLORS[0][1]], ...TRAFFIC_LEVEL_COLORS.slice(1)];
+  return (
+    <Paper elevation={3} data-testid="traffic-legend" sx={{ px: 1.25, py: 0.75, maxWidth: 300 }}>
+      <Typography variant="caption" component="div" sx={{ fontWeight: 600 }}>
+        {t('traffic.title')}
+      </Typography>
+      {query.isPending && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <CircularProgress size={12} />
+          <Typography variant="caption">{t('traffic.loading')}</Typography>
+        </Box>
+      )}
+      {query.isError && !d && (
+        <Typography variant="caption" color="error" component="div">
+          {t('traffic.error')}
+        </Typography>
+      )}
+      {d && (
+        <>
+          <Typography variant="caption" component="div" data-testid="traffic-status">
+            {d.jams.length || d.incidents.length
+              ? t('traffic.status', { time, jams: t('traffic.jams', { count: d.jams.length }), incidents: t('traffic.incidents', { count: d.incidents.length }) })
+              : t('traffic.statusNone', { time })}
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.25, mt: 0.5 }} aria-hidden="true">
+            {levels.map(([l, c]) => (
+              <Box key={l} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Box sx={{ width: 14, height: 5, borderRadius: 3, bgcolor: c }} />
+                <Typography variant="caption" sx={{ fontSize: 10.5 }}>
+                  {t(`traffic.level.${l}`)}
+                </Typography>
+              </Box>
+            ))}
+            {(Object.keys(TRAFFIC_KIND_COLORS) as Array<keyof typeof TRAFFIC_KIND_COLORS>).map((k) => (
+              <Box key={k} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: TRAFFIC_KIND_COLORS[k], border: '1.5px solid #fff', boxShadow: '0 0 0 1px rgba(0,0,0,0.25)' }} />
+                <Typography variant="caption" sx={{ fontSize: 10.5 }}>
+                  {t(`traffic.kind.${k}`)}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+          {hidden > 0 && (
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5, mt: 0.25 }}>
+              {t('traffic.hidden', { count: hidden })}
+            </Typography>
+          )}
+        </>
+      )}
     </Paper>
   );
 }

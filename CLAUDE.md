@@ -24,9 +24,9 @@ Rules:
   controls). Screenshots go to `tests/screenshots/` (gitignored). Look at the relevant ones
   before reporting UI work as done.
 - Report results plainly: counts passed/failed, and which tests ran.
-- CI (`.github/workflows/tests.yml`) also runs the full e2e suite on every pull request, but on
-  pushes to `main` the deploy gates only on typecheck, unit tests and build (live services must
-  not block a deploy). So the local full run above is still required before pushing.
+- CI (`.github/workflows/tests.yml`) does **not** run the e2e suite (too slow; manual runs only,
+  Actions → Tests → Run workflow). Pull requests and the deploy gate on typecheck, unit tests and
+  build, so the local full run above is the only e2e check: never skip it before pushing.
 
 ## Running e2e in a cloud session
 

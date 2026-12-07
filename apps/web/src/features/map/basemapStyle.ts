@@ -178,3 +178,63 @@ export function addNoiseLayer(map: MlMap, attribution: string, dark: boolean) {
 export function terrainSpec(): TerrainSpecification {
   return { source: DEM_TERRAIN_SOURCE, exaggeration: TERRAIN_EXAGGERATION };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Live traffic (our /api/traffic, from the city's Waze feeds). Like every overlay, both layers go
+// below the basemap's first label, so street names stay readable. Jams are added before the cycling
+// overlays (they lie under them), incident dots after them (on top of the cycling lines).
+
+export const TRAFFIC_JAMS_SOURCE = 'bce-traffic-jams';
+export const TRAFFIC_JAMS_LAYER = 'bce-traffic-jams';
+export const TRAFFIC_INCIDENTS_SOURCE = 'bce-traffic-incidents';
+export const TRAFFIC_INCIDENTS_LAYER = 'bce-traffic-incidents';
+
+/** Jam level → colour (Waze levels: 1–2 slow, 3 heavy, 4 very heavy, 5 standing / closed). */
+export const TRAFFIC_LEVEL_COLORS: Array<[number, string]> = [
+  [2, '#f59e0b'],
+  [3, '#ea580c'],
+  [4, '#dc2626'],
+  [5, '#7f1d1d'],
+];
+export const TRAFFIC_KIND_COLORS: Record<'accident' | 'closure' | 'hazard', string> = {
+  accident: '#dc2626',
+  closure: '#111827',
+  hazard: '#f59e0b',
+};
+
+const emptyFc = { type: 'FeatureCollection' as const, features: [] };
+
+const firstLabel = (map: MlMap) => map.getStyle().layers.find((l) => l.type === 'symbol' && !l.id.startsWith('bce-'))?.id;
+
+export function addTrafficJamLayer(map: MlMap, attribution: string) {
+  if (!map.getSource(TRAFFIC_JAMS_SOURCE)) map.addSource(TRAFFIC_JAMS_SOURCE, { type: 'geojson', data: emptyFc, attribution });
+  if (map.getLayer(TRAFFIC_JAMS_LAYER)) return;
+  map.addLayer({
+    id: TRAFFIC_JAMS_LAYER,
+    type: 'line',
+    source: TRAFFIC_JAMS_SOURCE,
+    layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+    paint: {
+      'line-color': ['step', ['get', 'level'], TRAFFIC_LEVEL_COLORS[0][1], ...TRAFFIC_LEVEL_COLORS.slice(1).flat()] as unknown as ExpressionSpecification,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 7, 18, 12],
+      'line-opacity': 0.75,
+    },
+  }, firstLabel(map));
+}
+
+export function addTrafficIncidentLayer(map: MlMap) {
+  if (!map.getSource(TRAFFIC_INCIDENTS_SOURCE)) map.addSource(TRAFFIC_INCIDENTS_SOURCE, { type: 'geojson', data: emptyFc });
+  if (map.getLayer(TRAFFIC_INCIDENTS_LAYER)) return;
+  map.addLayer({
+    id: TRAFFIC_INCIDENTS_LAYER,
+    type: 'circle',
+    source: TRAFFIC_INCIDENTS_SOURCE,
+    layout: { visibility: 'none' },
+    paint: {
+      'circle-color': ['match', ['get', 'kind'], ...Object.entries(TRAFFIC_KIND_COLORS).flat(), '#888888'] as unknown as ExpressionSpecification,
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 4.5, 16, 8],
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 2,
+    },
+  }, firstLabel(map));
+}

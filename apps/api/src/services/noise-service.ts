@@ -19,10 +19,48 @@ interface CachedNoise {
 type TileIndex = ReturnType<typeof geojsonvt>;
 type VtFeature = { type: number; geometry: number[][][]; tags: Record<string, unknown> };
 
+/**
+ * A z14 tile prepared for point lookups: per band, polygon edges bucketed by row, so a point is
+ * tested only against the edges that cross its row (a band can have thousands of edges per tile).
+ */
+interface PreparedTile {
+  bands: Array<{ db: number; rows: Float64Array[] }>;
+}
+
 /** Profile lookups and served tiles are cut at this zoom; MapLibre over-zooms beyond it. */
 export const NOISE_MAX_ZOOM = 14;
 const EXTENT = 4096;
 const TILE_CACHE = 600;
+/** Above the ~250 z14 tiles of Brno, so the warm-up is never evicted. */
+const PREPARED_CACHE = 400;
+/** Rows per prepared tile (64 units of a 4096 extent each). */
+const ROWS = 64;
+const ROW_H = 4096 / ROWS;
+
+/** Buckets every edge of the band's rings by the rows its y-range covers. Edges as x1,y1,x2,y2. */
+export function prepareBand(rings: number[][][]): Float64Array[] {
+  const tmp: number[][] = Array.from({ length: ROWS }, () => []);
+  for (const ring of rings)
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi === yj) continue; // horizontal edges never cross a horizontal ray
+      const r0 = Math.max(0, Math.floor(Math.min(yi, yj) / ROW_H));
+      const r1 = Math.min(ROWS - 1, Math.floor(Math.max(yi, yj) / ROW_H));
+      for (let r = r0; r <= r1; r++) tmp[r].push(xi, yi, xj, yj);
+    }
+  return tmp.map((a) => Float64Array.from(a));
+}
+
+/** Even-odd test against the edges of one row bucket (holes toggle back out). */
+export function insideRow(edges: Float64Array, px: number, py: number): boolean {
+  let inside = false;
+  for (let k = 0; k < edges.length; k += 4) {
+    const xi = edges[k], yi = edges[k + 1], xj = edges[k + 2], yj = edges[k + 3];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
 
 /**
  * Brno strategic noise map (Lden 2022): one multipolygon per 5 dB band, downloaded from the city GIS
@@ -36,6 +74,9 @@ export class NoiseService {
   private refreshPromise: Promise<void> | null = null;
   private lastError: { message: string; at: string } | null = null;
   private readonly tiles = new Map<string, Buffer | null>();
+  private readonly prepared = new Map<string, PreparedTile | null>();
+  /** Bumped on every new data set: an older warm-up loop stops. */
+  private generation = 0;
 
   constructor(
     private readonly layerUrl: string,
@@ -72,10 +113,52 @@ export class NoiseService {
   }
 
   private use(c: CachedNoise) {
-    this.current = c;
     // tolerance 8/4096 = 1 px of a 512 px tile (~3 m at z14): invisible, and tiles ~3× smaller
     this.index = geojsonvt(c.data as never, { maxZoom: NOISE_MAX_ZOOM, indexMaxZoom: 6, tolerance: 8, buffer: 32, extent: EXTENT });
+    const bbox = dataBbox(c.data);
+    // the tile index holds everything needed from now on: keep only the metadata (~60 MB less heap)
+    this.current = { meta: c.meta, data: { type: 'FeatureCollection', features: [] } };
     this.tiles.clear();
+    this.prepared.clear();
+    if (bbox) void this.warmUp(bbox, ++this.generation);
+  }
+
+  /**
+   * Prepares every z14 tile of the data area in the background (~250 tiles, about a second of CPU
+   * in total), a few at a time, so the first route in an area does not wait for tile cutting.
+   * Memory ends up the same as after routes have covered the city (the tile index caches tiles).
+   */
+  private async warmUp([w, s, e, n]: [number, number, number, number], gen: number) {
+    const [x0, y0] = tileXY(w, n);
+    const [x1, y1] = tileXY(e, s);
+    const started = Date.now();
+    let count = 0;
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) {
+        if (gen !== this.generation) return;
+        this.preparedTile(x, y);
+        if (++count % 4 === 0) await new Promise((r) => setImmediate(r)); // let requests through
+      }
+    this.log.info({ tiles: count, ms: Date.now() - started }, 'Noise lookup tiles prepared');
+  }
+
+  private preparedTile(x: number, y: number): PreparedTile | null {
+    const key = `${x}/${y}`;
+    if (this.prepared.has(key)) {
+      const hit = this.prepared.get(key)!;
+      this.prepared.delete(key); // LRU: move to the end
+      this.prepared.set(key, hit);
+      return hit;
+    }
+    const t = this.index!.getTile(NOISE_MAX_ZOOM, x, y);
+    const bands = ((t?.features ?? []) as unknown as VtFeature[])
+      .filter((f) => f.type === 3)
+      .map((f) => ({ db: Number(f.tags.db), rows: prepareBand(f.geometry) }))
+      .sort((a, b) => b.db - a.db); // loudest first: the first hit is the answer
+    const p = bands.length ? { bands } : null;
+    this.prepared.set(key, p);
+    while (this.prepared.size > PREPARED_CACHE) this.prepared.delete(this.prepared.keys().next().value!);
+    return p;
   }
 
   refresh(): Promise<void> {
@@ -141,27 +224,13 @@ export class NoiseService {
     const wy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
     const tx = Math.floor(wx);
     const ty = Math.floor(wy);
-    const t = this.index.getTile(NOISE_MAX_ZOOM, tx, ty);
+    const t = this.preparedTile(tx, ty);
     if (!t) return null;
     const px = (wx - tx) * EXTENT;
     const py = (wy - ty) * EXTENT;
-    let best: number | null = null;
-    for (const f of t.features as unknown as VtFeature[]) {
-      if (f.type !== 3) continue;
-      const db = Number(f.tags.db);
-      if (best !== null && db <= best) continue;
-      // even-odd over all rings of the band: holes toggle back out
-      let inside = false;
-      for (const ring of f.geometry) {
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const [xi, yi] = ring[i];
-          const [xj, yj] = ring[j];
-          if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
-        }
-      }
-      if (inside) best = db;
-    }
-    return best;
+    const row = Math.min(ROWS - 1, Math.max(0, Math.floor(py / ROW_H)));
+    for (const b of t.bands) if (insideRow(b.rows[row], px, py)) return b.db;
+    return null;
   }
 
   profile(lines: LngLat[][]): NoiseProfile | null {
@@ -172,6 +241,29 @@ export class NoiseService {
       runs: runs.map((r) => ({ coordinates: r.coordinates, band: r.classId, length: Math.round(r.length) })),
     };
   }
+}
+
+function tileXY(lon: number, lat: number): [number, number] {
+  const n = 2 ** NOISE_MAX_ZOOM;
+  const r = (lat * Math.PI) / 180;
+  return [Math.floor(((lon + 180) / 360) * n), Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n)];
+}
+
+/** Bounding box of the outer rings of all (multi)polygons, or null for no data. */
+function dataBbox(fc: GeoJSON.FeatureCollection): [number, number, number, number] | null {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const f of fc.features) {
+    const g = f.geometry;
+    const polys = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : [];
+    for (const p of polys)
+      for (const [x, y] of p[0] ?? []) {
+        if (x < w) w = x;
+        if (x > e) e = x;
+        if (y < s) s = y;
+        if (y > n) n = y;
+      }
+  }
+  return Number.isFinite(w) ? [w, s, e, n] : null;
 }
 
 export { NOISE_BANDS };

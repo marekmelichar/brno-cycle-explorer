@@ -1,4 +1,4 @@
-import type { AppConfig, GeocodeResult, InfrastructureResponse, RouteRequest, RouteResponse, StairsResponse, LngLat, NoiseProfile, WeatherResponse } from '@bce/shared';
+import type { AppConfig, GeocodeResult, InfrastructureResponse, RouteRequest, RouteResponse, StairsResponse, LngLat, NoiseProfile, TrafficResponse, WeatherResponse } from '@bce/shared';
 
 import type { TFunction } from 'i18next';
 import { currentLang } from '../i18n';
@@ -64,6 +64,7 @@ export const api = {
     }),
   /** Snapped to a ~5 km grid on the server, so nearby positions share one cached forecast. */
   weather: (lat: number, lon: number) => request<WeatherResponse>(`/api/weather?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`, { timeoutMs: 20000 }),
+  traffic: () => request<TrafficResponse>('/api/traffic', { timeoutMs: 30000 }),
   reverseGeocode: (lat: number, lon: number) =>
     request<{ label: string }>(`/api/geocode/reverse?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`, { timeoutMs: 20000 }),
   /** viewbox = [minLon, minLat, maxLon, maxLat] of the visible map: results nearby rank first (search is worldwide). */

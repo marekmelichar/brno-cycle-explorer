@@ -86,6 +86,8 @@ interface State {
   terrain3d: boolean;
   /** Traffic noise map (Lden 2022) under the streets. */
   showNoise: boolean;
+  /** Live traffic layer (jams, accidents, closures); polls only while on. */
+  showTraffic: boolean;
   showInfra: boolean;
   selectedFeatureId: number | null;
   hoverFeatureId: number | null;
@@ -160,6 +162,7 @@ export const useAppStore = create<State>()(
       hillshade: true,
       terrain3d: false,
       showNoise: false,
+      showTraffic: false,
       showInfra: true,
       selectedFeatureId: null,
       hoverFeatureId: null,
@@ -253,6 +256,7 @@ export const useAppStore = create<State>()(
         hillshade: s.hillshade,
         terrain3d: s.terrain3d,
         showNoise: s.showNoise,
+        showTraffic: s.showTraffic,
         matchOptions: s.matchOptions,
         rideType: s.rideType,
         preference: s.preference,
