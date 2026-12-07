@@ -1,5 +1,4 @@
 import type { Map as MlMap, StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
-import { FLOW_PHASES, flowLayerId, flowPhaseDash } from './flowAnimator';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, type InfraCategory } from '@bce/shared';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -78,7 +77,6 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   src('bce-route', data.route);
   src('bce-route-class', data.routeClasses);
   // own copy of the route for the direction animation (keeps it independent of the route layers)
-  src('bce-route-flow', data.route);
   src('bce-candidates', data.candidates);
   src('bce-manual', data.manual);
   src('bce-selected-section', data.selectedSection);
@@ -263,21 +261,6 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     'icon-ignore-placement': true,
     'icon-padding': 0,
   };
-  // one layer per dash phase; the animator only switches which one is opaque (see flowAnimator)
-  for (let i = 0; i < FLOW_PHASES; i++) {
-    add({
-      id: flowLayerId(i),
-      type: 'line',
-      source: 'bce-route-flow',
-      layout: { 'line-cap': 'butt', 'line-join': 'round' },
-      paint: {
-        'line-color': '#ffffff',
-        'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.4, 15, 2.6],
-        'line-opacity': 0,
-        'line-dasharray': flowPhaseDash(i),
-      },
-    });
-  }
   add({ id: 'bce-route-arrows', type: 'symbol', source: 'bce-route', layout: arrowLayout });
   add({
     id: 'bce-route-start',

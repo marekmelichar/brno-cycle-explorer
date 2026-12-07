@@ -7,12 +7,12 @@ npm workspaces monorepo: `apps/web` (React + MapLibre), `apps/api` (Fastify), `p
 
 Default path (do this on every change):
 
-1. **While building:** run `npm run typecheck`, `npm test` (vitest), and only the e2e tests that
-   cover what you touched, with `-g "<test name>"` and `--project=<project>`.
-2. **Last step before every commit/push:** run the **full** e2e suite once
-   (`npm run test:e2e`, about 7 min). Do not push UI-affecting changes without it.
-3. Changes to docs only, or to backend code that no browser test exercises: typecheck + vitest
-   are enough. Say in the summary that e2e was skipped and why.
+1. Run `npm run typecheck` and `npm test` (vitest) before every commit/push.
+2. **Do not run the e2e suite** (Playwright, ~5–7 min) unless the user asks for it. The owner
+   chose speed over the e2e safety net; neither CI nor the deploy runs it either. In the summary,
+   say that e2e was not run.
+3. When the user asks for e2e: run only the tests that cover the change (`-g "<test name>"`,
+   `--project=<project>`), or the full suite (`npm run test:e2e`) if they ask for it.
 
 Rules:
 
@@ -20,13 +20,13 @@ Rules:
 - The suite calls live services (OpenFreeMap, BRouter, Valhalla, city ArcGIS, MET Norway,
   AWS terrain tiles). If a test fails because a service is down or slow, re-run only that test.
   If it still fails, report it as an external failure with the error. Do not count it as a pass.
-- Add or extend an e2e test for every new user-visible feature (new `data-testid`s for new
+- Still add or extend an e2e test for every new user-visible feature (new `data-testid`s for new
   controls). Screenshots go to `tests/screenshots/` (gitignored). Look at the relevant ones
   before reporting UI work as done.
 - Report results plainly: counts passed/failed, and which tests ran.
-- CI (`.github/workflows/tests.yml`) does **not** run the e2e suite (too slow; manual runs only,
+- CI (`.github/workflows/tests.yml`) does **not** run the e2e suite (manual runs only,
   Actions → Tests → Run workflow). Pull requests and the deploy gate on typecheck, unit tests and
-  build, so the local full run above is the only e2e check: never skip it before pushing.
+  build.
 
 ## Running e2e in a cloud session
 

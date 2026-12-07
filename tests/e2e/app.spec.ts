@@ -24,7 +24,13 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     console.log('Rendered features:', JSON.stringify(counts));
     expect(counts['omt:transportation'] ?? 0, 'streets rendered').toBeGreaterThan(200);
     expect(counts['omt:water'] ?? 0, 'water (Svratka/Svitava) rendered').toBeGreaterThan(0);
-    expect((counts['omt:place'] ?? 0) + (counts['omt:transportation_name'] ?? 0), 'labels rendered').toBeGreaterThan(5);
+    // label glyphs (fonts) load separately from the tiles, so labels can appear a moment after "ready"
+    await expect
+      .poll(async () => {
+        const c = await renderedCounts(page);
+        return (c['omt:place'] ?? 0) + (c['omt:transportation_name'] ?? 0);
+      }, { message: 'labels rendered', timeout: 15_000 })
+      .toBeGreaterThan(5);
     const tileResponses = requests.filter((r) => r.url.includes('tiles.openfreemap.org') && /\/\d+\/\d+\/\d+\.pbf/.test(r.url));
     expect(tileResponses.length).toBeGreaterThan(3);
     expect(tileResponses.every((r) => r.status === 200 || r.status === 304)).toBe(true);
@@ -167,18 +173,6 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tests/screenshots/desktop-route-noise.png' });
 
-    // marching dashes in the direction of travel (on by default), switchable; one phase layer is opaque
-    const phase = () => page.evaluate(() => Array.from({ length: 8 }, (_, i) => (window as any).__bceMap.getPaintProperty(`bce-route-flow-${i}`, 'line-opacity')).findIndex((o: number) => o > 0));
-    await page.mouse.move(700, 400); // interaction keeps the animation awake
-    expect(await page.evaluate(() => (window as any).__bceFlow.running)).toBe(true);
-    const p1 = await phase();
-    expect(p1).toBeGreaterThanOrEqual(0);
-    await expect.poll(phase).not.toBe(p1);
-    await page.getByTestId('route-flow-switch').click();
-    await expect.poll(phase).toBe(-1);
-    await page.getByTestId('route-flow-switch').click();
-    await expect.poll(phase).toBeGreaterThanOrEqual(0);
-
     await page.getByTestId('route-color-smart').click();
     await expect.poll(() => paint('bce-route-matched', 'line-color')).toEqual(['get', 'color']);
     expect(await paint('bce-route-unmatched', 'line-dasharray')).toEqual([1.2, 1]);
@@ -287,46 +281,6 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBe(0);
     expect(await page.evaluate(() => (window as any).__bceMap.getTerrain())).toBeNull();
     expect(errors).toEqual([]);
-  });
-
-  test('direction animation saves battery: stops when idle, on low battery and with reduced motion', async ({ browser }) => {
-    const run = async (opts: { reducedMotion?: 'reduce'; lowBattery?: boolean }) => {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: opts.reducedMotion ?? 'no-preference', locale: 'cs-CZ' });
-      if (opts.lowBattery) {
-        await ctx.addInitScript(() => {
-          (navigator as any).getBattery = () => Promise.resolve({ charging: false, level: 0.1, addEventListener() {} });
-        });
-      }
-      const page = await ctx.newPage();
-      await page.goto('/');
-      await waitForMapReady(page);
-      await page.locator('input[type=file]').first().setInputFiles(GPX);
-      await expect.poll(() => page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-route-flow-0'))).toBe(true);
-      await page.mouse.move(700, 400);
-      await page.waitForTimeout(500);
-      const state = () =>
-        page.evaluate(() => ({
-          running: (window as any).__bceFlow.running,
-          shown: Array.from({ length: 8 }, (_, i) => (window as any).__bceMap.getPaintProperty(`bce-route-flow-${i}`, 'line-opacity')).filter((o: number) => o > 0).length,
-        }));
-      const s = await state();
-      return { s, page, ctx, state };
-    };
-
-    // normal: animates while used, freezes after the idle timeout, wakes on interaction
-    const normal = await run({});
-    expect(normal.s).toEqual({ running: true, shown: 1 });
-    await expect.poll(async () => (await normal.state()).running, { timeout: 15_000 }).toBe(false);
-    expect((await normal.state()).shown).toBe(1); // static dashes still show the direction
-    await normal.page.mouse.move(720, 420);
-    expect((await normal.state()).running).toBe(true);
-    await normal.ctx.close();
-
-    for (const opts of [{ reducedMotion: 'reduce' as const }, { lowBattery: true }]) {
-      const r = await run(opts);
-      expect(r.s, JSON.stringify(opts)).toEqual({ running: false, shown: 1 });
-      await r.ctx.close();
-    }
   });
 
   test('noise map layer and weather chip', async ({ page }) => {

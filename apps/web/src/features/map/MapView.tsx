@@ -8,7 +8,6 @@ import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/
 import { useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER } from '../../services/geometry';
 import { ROUTE_CLASS_LAYER } from './mapLayers';
-import { FLOW_LAYER_IDS, FlowAnimator } from './flowAnimator';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
 import { useRouteNoise } from '../../hooks/useRouteNoise';
 import { useTraffic } from '../../hooks/useTraffic';
@@ -60,7 +59,6 @@ export function MapView() {
   /** Infrastructure feature under the pointer; the focused one is hover ?? selected. */
   const hoverRef = useRef<number | null>(null);
   const focusRef = useRef<number | null>(null);
-  const flowRef = useRef<FlowAnimator | null>(null);
   const tileErrorsRef = useRef({ errors: 0, loaded: 0 });
   const [styleStatus, setStyleStatus] = useState<StyleStatus>({ status: 'idle' });
   const [tileWarning, setTileWarning] = useState(false);
@@ -80,7 +78,6 @@ export function MapView() {
   const opacity = useAppStore((s) => s.infraOpacity);
   const overlayOpacity = useAppStore((s) => s.overlayOpacity);
   const routeColorMode = useAppStore((s) => s.routeColorMode);
-  const routeFlow = useAppStore((s) => s.routeFlow);
   const slope = useRouteSlope();
   const noise = useRouteNoise();
   const showNoise = useAppStore((s) => s.showNoise);
@@ -211,9 +208,6 @@ export function MapView() {
     if (map.getLayer(NOISE_LAYER)) map.setLayoutProperty(NOISE_LAYER, 'visibility', s.showNoise ? 'visible' : 'none');
     for (const id of [TRAFFIC_JAMS_LAYER, TRAFFIC_INCIDENTS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', s.showTraffic ? 'visible' : 'none');
     map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
-    // white dashes already mean "unverified" in the infrastructure colours, so the flow is dark there
-    for (const id of FLOW_LAYER_IDS) map.setPaintProperty(id, 'line-color', s.routeColorMode === 'smart' ? '#0b1220' : '#ffffff');
-    flowRef.current?.setOpacity((s.routeColorMode === 'smart' ? 0.7 : 0.9) * k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     const simple = s.routeColorMode === 'simple';
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
@@ -379,7 +373,6 @@ export function MapView() {
     setSourceData(map, 'bce-selected-section', overlay.selectedSection);
     setSourceData(map, 'bce-route-start', overlay.routeStart);
     setSourceData(map, 'bce-route-class', overlay.routeClasses);
-    setSourceData(map, 'bce-route-flow', overlay.route);
   }, [overlay.route, overlay.candidates, overlay.manual, overlay.selectedSection, overlay.routeStart, overlay.routeClasses, mapReady]);
   useEffect(() => {
     const map = mapRef.current;
@@ -438,25 +431,7 @@ export function MapView() {
 
   useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
 
-  // ---------- direction of travel: dashes marching along the route (see FlowAnimator) ----------
   const hasRoute = !!analysis?.sections.length;
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
-    const a = (flowRef.current ??= new FlowAnimator(map));
-    (window as unknown as { __bceFlow?: FlowAnimator }).__bceFlow = a;
-    a.refresh();
-    applyLayerState(); // sets the flow colour/opacity for the current mode
-  }, [mapReady, styleGen, applyLayerState]);
-  useEffect(() => flowRef.current?.setEnabled(routeFlow && hasRoute), [routeFlow, hasRoute, mapReady, styleGen]);
-  useEffect(() => {
-    const lines = activeRoute?.lines ?? [];
-    let bbox: [number, number, number, number] | null = null;
-    for (const l of lines)
-      for (const [x, y] of l) bbox = bbox ? [Math.min(bbox[0], x), Math.min(bbox[1], y), Math.max(bbox[2], x), Math.max(bbox[3], y)] : [x, y, x, y];
-    flowRef.current?.setRoute(bbox);
-  }, [activeRoute, mapReady]);
-  useEffect(() => () => flowRef.current?.destroy(), []);
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
   useEffect(() => {
     if (mapReady) applyTerrainState(true);

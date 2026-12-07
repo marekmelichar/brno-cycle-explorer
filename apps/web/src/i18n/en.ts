@@ -580,7 +580,6 @@ export const en: Messages = {
       slope: "Gradient (uphill / downhill)",
       noise: "Traffic noise",
     },
-    flow: "Animated direction of travel",
   },
   traffic: {
     title: "Live traffic (Waze)",

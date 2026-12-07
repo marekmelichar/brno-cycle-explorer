@@ -578,7 +578,6 @@ export const cs = {
       slope: "Sklonu (stoupání / klesání)",
       noise: "Hluku z dopravy",
     },
-    flow: "Animovaný směr jízdy",
   },
   traffic: {
     title: "Živá doprava (Waze)",
