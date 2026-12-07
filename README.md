@@ -162,7 +162,9 @@ Production runs at **https://cyklo.nettio.eu** on the nettio.eu VPS:
 - `cyklo-web` joins the shared `edge` network. The platform's edge-nginx (separate repo) terminates TLS
   for `cyklo.nettio.eu` and proxies to it. The app sends its own Content-Security-Policy (see
   `apps/web/nginx.conf`).
-- Pull requests run the unit tests and the Playwright browser tests (`tests.yml`).
+- Pull requests run the typecheck, unit tests and build (`tests.yml`). The Playwright browser tests
+  run locally before each push (`npm run test:e2e`); in CI only when started by hand
+  (Actions → Tests → Run workflow).
 
 ## Configuration
 
