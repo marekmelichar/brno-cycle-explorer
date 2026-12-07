@@ -13,7 +13,7 @@ import {
 } from '@bce/shared';
 import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
-export type SidebarTab = 'map' | 'planner' | 'gpx' | 'stats' | 'stairs';
+export type SidebarTab = 'map' | 'planner' | 'gpx' | 'stats' | 'stairs' | 'game';
 
 export interface StairFilters {
   minSteps: number;

@@ -11,3 +11,4 @@ export * from './slope';
 export * from './noise';
 export * from './wind';
 export * from './incidents';
+export * from './game';

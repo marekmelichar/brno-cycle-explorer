@@ -21,6 +21,8 @@ export const STAIRS_COLOR = '#d21fd2';
 export const INFRA_HOVER_DIM = 0.35;
 export const INFRA_SELECT_DIM = 0.55;
 export const INFRA_FOCUS_LAYER = 'bce-infra-focus';
+/** Game mode: soft glow under discovered stretches (feature-state "found"). */
+export const GAME_GLOW_LAYER = 'bce-game-glow';
 
 export interface OverlayData {
   infra: GeoJSON.FeatureCollection;
@@ -101,6 +103,23 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     paint: { 'line-color': '#334155', 'line-width': 4, 'line-opacity': 0.55, 'line-dasharray': [1.5, 1.2] },
   });
 
+  const catColor = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].color]), UNMATCHED_COLOR] as unknown as ExpressionSpecification;
+  const catWidth = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].width]), 3] as unknown as ExpressionSpecification;
+
+  add({
+    id: GAME_GLOW_LAYER,
+    type: 'line',
+    source: 'bce-infra',
+    filter: ['!=', ['get', 'category'], 'not_infrastructure'],
+    layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+    paint: {
+      'line-color': catColor,
+      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 14, 14, 17, 26],
+      'line-blur': ['interpolate', ['linear'], ['zoom'], 11, 3, 14, 6, 17, 10],
+      'line-opacity': ['case', ['boolean', ['feature-state', 'found'], false], 0.7, 0],
+    },
+  });
+
   add({
     id: 'bce-infra-casing',
     type: 'line',
@@ -153,8 +172,6 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   });
   // Focus: the hovered/selected line redrawn on top at full strength while the rest dims
   // (feature-state "focus", so hovering never re-tiles the source).
-  const catColor = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].color]), UNMATCHED_COLOR] as unknown as ExpressionSpecification;
-  const catWidth = ['match', ['get', 'category'], ...CATEGORY_ORDER.flatMap((c) => [c, CATEGORIES[c].width]), 3] as unknown as ExpressionSpecification;
   add({
     id: INFRA_FOCUS_LAYER,
     type: 'line',

@@ -5,6 +5,7 @@ import RouteIcon from '@mui/icons-material/Route';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import StairsIcon from '@mui/icons-material/Stairs';
+import SportsEsportsIcon from '@mui/icons-material/SportsEsports';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { TopBar } from './components/TopBar';
@@ -16,6 +17,8 @@ import { GpxPanel } from './features/gpx/GpxPanel';
 import { AnalysisPanel } from './features/gpx/AnalysisPanel';
 import { StatsPanel } from './features/analytics/StatsPanel';
 import { StairsPanel } from './features/stairs/StairsPanel';
+import { GamePanel } from './features/game/GamePanel';
+import { useGameAutoCredit } from './hooks/useGame';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SourcesDialog } from './components/SourcesDialog';
 import { useAppStore, type SidebarTab } from './store/useAppStore';
@@ -31,6 +34,7 @@ const TABS: Array<{ id: SidebarTab; label: string; short: string; icon: ReactNod
   { id: 'gpx', label: 'tabs.gpx', short: 'tabs.gpxShort', icon: <TimelineIcon fontSize="small" /> },
   { id: 'stairs', label: 'tabs.stairs', short: 'tabs.stairsShort', icon: <StairsIcon fontSize="small" /> },
   { id: 'stats', label: 'tabs.stats', short: 'tabs.statsShort', icon: <BarChartIcon fontSize="small" /> },
+  { id: 'game', label: 'tabs.game', short: 'tabs.gameShort', icon: <SportsEsportsIcon fontSize="small" /> },
 ];
 
 function TabContent({ tab }: { tab: SidebarTab }) {
@@ -41,6 +45,7 @@ function TabContent({ tab }: { tab: SidebarTab }) {
       {tab === 'gpx' && <GpxPanel />}
       {tab === 'stats' && <StatsPanel />}
       {tab === 'stairs' && <StairsPanel />}
+      {tab === 'game' && <GamePanel />}
     </>
   );
 }
@@ -62,13 +67,13 @@ function SidebarTabs({ compact }: { compact?: boolean }) {
           key={t.id}
           value={t.id}
           icon={t.icon as React.ReactElement}
-          iconPosition={compact ? 'start' : 'top'}
+          iconPosition="top"
           label={tr(compact ? t.short : t.label)}
           id={`tab-${t.id}`}
           aria-controls="sidebar-panel"
           data-testid={`tab-${t.id}`}
-          // 5 tabs on a 360–412 px phone: drop MUI's 90 px minimum width
-          sx={compact ? { gap: 0.5, fontSize: 12, minHeight: 48, minWidth: 0, px: 0.5, "& .MuiTab-iconWrapper": { mr: 0 } } : { gap: 0.25, fontSize: 11.5, lineHeight: 1.2, minHeight: 58, py: 0.75, "& .MuiTab-iconWrapper": { mb: 0.25 } }}
+          // 6 tabs on a 360–412 px phone: icon above a short label, no MUI 90 px minimum width
+          sx={compact ? { gap: 0, fontSize: 10.5, lineHeight: 1.15, minHeight: 56, minWidth: 0, px: 0.25, py: 0.5, "& .MuiTab-iconWrapper": { mb: 0.25 } } : { gap: 0.25, fontSize: 11.5, lineHeight: 1.2, minHeight: 58, py: 0.75, "& .MuiTab-iconWrapper": { mb: 0.25 } }}
         />
       ))}
     </Tabs>
@@ -117,14 +122,15 @@ export function App() {
   const sidebarWidth = useAppStore((s) => s.sidebarWidth);
   const setSheet = (v: 'peek' | 'half' | 'full') => useAppStore.getState().set({ sheet: v });
   const hasSummary = !!useActiveAnalysis();
-  // collapsed sheet = handle (30) + tabs (48) [+ route summary (44)]
-  const peekHeight = hasSummary ? 122 : 78;
+  // collapsed sheet = handle (30) + tabs (56) [+ route summary (44)]
+  const peekHeight = hasSummary ? 130 : 86;
   useEffect(() => {
     // keep the map's bottom controls (scale, attribution) above the collapsed sheet
     document.documentElement.style.setProperty('--bce-sheet-peek', `${peekHeight}px`);
   }, [peekHeight]);
   const drop = useWindowDrop();
   useSharedPlanImport();
+  useGameAutoCredit();
 
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', overflow: 'hidden' }}>

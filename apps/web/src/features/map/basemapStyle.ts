@@ -76,8 +76,90 @@ export function applyCyclingVariant(style: StyleSpecification): StyleSpecificati
   return { ...style, layers: style.layers.map((l) => restyle(l) ?? l) };
 }
 
-export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
+export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle, game = false): StyleSpecification {
+  if (game) return applyGameVariant(style);
   return basemap.variant === 'cycling' ? applyCyclingVariant(style) : style;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Game look ("herní mapa"): an illustrated overworld map. Parchment land, saturated meadows and
+// forests, bright water, warm sandy roads with brown edges and brown hand-lettered-looking labels.
+// Works on any OpenMapTiles style (Liberty, Positron, Dark) because it repaints by source-layer;
+// the cycling network keeps its category colours on top, discovered stretches glowing.
+
+export const GAME_COLORS = {
+  land: '#efe2bb',
+  park: '#a9d673',
+  forest: '#6aad48',
+  grass: '#c2e38e',
+  residential: '#e8d3a2',
+  landuse: '#e4d3a6',
+  water: '#46a5df',
+  waterLine: '#3b95cf',
+  building: '#d6b68a',
+  buildingEdge: '#9c7a4b',
+  road: '#fff6dc',
+  roadCasing: '#a8875a',
+  minorRoad: '#fbf0d2',
+  minorCasing: '#cdb183',
+  rail: '#7d5f40',
+  footway: '#bf9c62',
+  text: '#4a3520',
+  halo: '#fff4d6',
+  /** Undiscovered cycling infrastructure ("fog"). */
+  fog: '#8f8676',
+} as const;
+
+function restyleGame(layer: LayerSpecification): LayerSpecification {
+  const id = layer.id;
+  const sl = 'source-layer' in layer ? layer['source-layer'] : undefined;
+  const paint = (p: Paint) => ({ ...layer, paint: { ...(layer.paint as Paint), ...p } }) as LayerSpecification;
+  const hide = () => ({ ...layer, layout: { ...(layer.layout as Paint), visibility: 'none' } }) as LayerSpecification;
+  const G = GAME_COLORS;
+
+  if (layer.type === 'background') return paint({ 'background-color': G.land });
+  if (layer.type === 'fill') {
+    if (sl === 'park') return paint({ 'fill-color': G.park, 'fill-opacity': 0.9, 'fill-outline-color': G.forest });
+    if (sl === 'landcover') {
+      if (/wood|forest/.test(id)) return paint({ 'fill-color': G.forest, 'fill-opacity': 0.85 });
+      if (/grass|farmland|scrub/.test(id)) return paint({ 'fill-color': G.grass, 'fill-opacity': 0.8 });
+      if (/sand/.test(id)) return paint({ 'fill-color': '#f2d98c', 'fill-opacity': 0.8 });
+      return paint({ 'fill-color': G.grass, 'fill-opacity': 0.6 });
+    }
+    if (sl === 'landuse') return paint({ 'fill-color': /residential/.test(id) ? G.residential : G.landuse, 'fill-opacity': 0.6 });
+    if (sl === 'water') return paint({ 'fill-color': G.water, 'fill-opacity': 1 });
+    if (sl === 'building') return paint({ 'fill-color': G.building, 'fill-outline-color': G.buildingEdge, 'fill-opacity': 0.95 });
+    if (sl === 'aeroway') return paint({ 'fill-color': '#e2cf9c' });
+    return layer;
+  }
+  if (layer.type === 'fill-extrusion') return hide();
+  if (layer.type === 'line') {
+    if (sl === 'park') return hide();
+    if (sl === 'waterway') return paint({ 'line-color': G.waterLine });
+    if (sl === 'boundary') return paint({ 'line-color': '#9c6b8a', 'line-opacity': 0.6 });
+    if (sl === 'transportation') {
+      if (/rail/.test(id)) return paint({ 'line-color': G.rail });
+      if (/path_pedestrian/.test(id)) return paint({ 'line-color': G.footway, 'line-opacity': 0.8 });
+      const minor = /minor|service_track|street|link/.test(id);
+      if (/casing/.test(id)) return paint({ 'line-color': minor ? G.minorCasing : G.roadCasing });
+      if (/motorway|trunk|primary|secondary|tertiary/.test(id)) return paint({ 'line-color': G.road });
+      if (minor) return paint({ 'line-color': G.minorRoad });
+      return layer;
+    }
+    return layer;
+  }
+  if (layer.type === 'symbol') {
+    if (sl === 'transportation' && /one_way|oneway/.test(id)) return hide();
+    if (sl === 'poi') return /transit|r1$/.test(id) ? paint({ 'icon-opacity': 0.8, 'text-color': G.text, 'text-halo-color': G.halo }) : hide();
+    if (sl === 'water_name') return paint({ 'text-color': '#1d5f8c', 'text-halo-color': 'rgba(255,255,255,0.7)' });
+    return paint({ 'text-color': G.text, 'text-halo-color': G.halo, 'text-halo-width': 1.6 });
+  }
+  if (layer.type === 'hillshade') return layer;
+  return layer;
+}
+
+export function applyGameVariant(style: StyleSpecification): StyleSpecification {
+  return { ...style, layers: style.layers.map(restyleGame) };
 }
 
 // ---------------------------------------------------------------------------------------------

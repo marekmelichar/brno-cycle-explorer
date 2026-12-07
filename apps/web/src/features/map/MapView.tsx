@@ -7,14 +7,17 @@ import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraC
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER } from '../../services/geometry';
-import { ROUTE_CLASS_LAYER } from './mapLayers';
+import { GAME_GLOW_LAYER, ROUTE_CLASS_LAYER } from './mapLayers';
+import { useGameStore } from '../../store/useGameStore';
+import { GameHud } from '../game/GameHud';
+import { isDiscovered } from '@bce/geo';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
 import { useRouteNoise } from '../../hooks/useRouteNoise';
 import { useTraffic } from '../../hooks/useTraffic';
 import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend, TrafficLegend, trafficLabel } from './MapLegends';
 import { WeatherChip } from './WeatherChip';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
-import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, styleForBasemap, terrainSpec } from './basemapStyle';
+import { GAME_COLORS, HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, styleForBasemap, terrainSpec } from './basemapStyle';
 import { TerrainButton } from './TerrainButton';
 import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
@@ -100,6 +103,12 @@ export function MapView() {
   const stairsView = useStairs();
   const selectedStairId = useAppStore((s) => s.selectedStairId);
   const stepsLabel = useStepsLabel();
+  const gameMode = useGameStore((s) => s.gameMode);
+  const ridden = useGameStore((s) => s.ridden);
+  const gameRef = useRef(gameMode);
+  gameRef.current = gameMode;
+  /** Ids currently marked "found" on the infra source (feature-state), to clear them again. */
+  const foundRef = useRef(new Set<number>());
 
   const basemap = useMemo(() => {
     if (!config) return null;
@@ -189,10 +198,17 @@ export function MapView() {
     const infraOpacity = s.infraOpacity * k;
     // While one line is in focus (hover/selection) the others step back; the focus layer redraws it.
     const dim = focusRef.current === null ? 1 : hoverRef.current !== null ? INFRA_HOVER_DIM : INFRA_SELECT_DIM;
+    // Game mode: discovered stretches keep their category colour (and glow), the rest is "fog".
+    const game = useGameStore.getState().gameMode;
     for (const c of CATEGORY_ORDER) {
       const id = infraLayerId(c);
       map.setLayoutProperty(id, 'visibility', s.showInfra && s.visibleCategories[c] ? 'visible' : 'none');
-      map.setPaintProperty(id, 'line-opacity', infraOpacity * dim);
+      map.setPaintProperty(id, 'line-opacity', game ? ['case', ['boolean', ['feature-state', 'found'], false], infraOpacity * dim, 0.6 * infraOpacity * dim] : infraOpacity * dim);
+      map.setPaintProperty(id, 'line-color', game ? ['case', ['boolean', ['feature-state', 'found'], false], CATEGORIES[c].color, GAME_COLORS.fog] : CATEGORIES[c].color);
+    }
+    if (map.getLayer(GAME_GLOW_LAYER)) {
+      map.setLayoutProperty(GAME_GLOW_LAYER, 'visibility', game && s.showInfra ? 'visible' : 'none');
+      map.setPaintProperty(GAME_GLOW_LAYER, 'line-opacity', ['case', ['boolean', ['feature-state', 'found'], false], 0.7 * k * dim, 0]);
     }
     map.setLayoutProperty('bce-infra-focus', 'visibility', s.showInfra ? 'visible' : 'none');
     map.setPaintProperty('bce-infra-focus', 'line-opacity', ['case', ['boolean', ['feature-state', 'focus'], false], infraOpacity, 0]);
@@ -265,14 +281,15 @@ export function MapView() {
     setTileWarning(false);
     tileErrorsRef.current = { errors: 0, loaded: 0 };
     try {
-      const style = styleForBasemap(await fetchStyle(basemap.url), basemap);
+      const style = styleForBasemap(await fetchStyle(basemap.url), basemap, gameMode);
       map.setStyle(style, { diff: false });
       map.getContainer().dataset.basemap = basemap.id;
+      map.getContainer().dataset.game = gameMode ? 'on' : 'off';
       setStyleStatus({ status: 'ready' });
     } catch (e) {
       setStyleStatus({ status: 'error', message: (e as Error).message });
     }
-  }, [basemap]);
+  }, [basemap, gameMode]);
 
   // init map once
   useEffect(() => {
@@ -310,15 +327,18 @@ export function MapView() {
 
     map.on('style.load', () => {
       const terrain = terrainRef.current;
-      if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark);
+      // the game look is always light, whatever the basemap
+      const dark = !!basemapRef.current?.dark && !gameRef.current;
+      if (terrain) addTerrainLayers(map, terrain, dark);
       const noiseCfg = noiseCfgRef.current;
-      if (noiseCfg?.available) addNoiseLayer(map, noiseCfg.attribution, !!basemapRef.current?.dark);
+      if (noiseCfg?.available) addNoiseLayer(map, noiseCfg.attribution, dark);
       const trafficCfg = trafficCfgRef.current;
       if (trafficCfg?.available) addTrafficJamLayer(map, trafficCfg.attribution); // under the cycling overlays
       addOverlays(map, overlayRef.current);
       if (trafficCfg?.available) addTrafficIncidentLayer(map); // above the cycling lines, below labels
-      // a new style has fresh feature-state: focus must be set again
+      // a new style has fresh feature-state: focus and discovered marks must be set again
       focusRef.current = null;
+      foundRef.current = new Set();
       hoverRef.current = null;
       updateFocus();
       applyLayerState();
@@ -357,6 +377,25 @@ export function MapView() {
   useEffect(() => {
     if (basemap) loadBasemap();
   }, [basemap, loadBasemap]);
+
+  // ---------- game mode: mark discovered infrastructure (feature-state "found") ----------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getSource('bce-infra')) return;
+    const next = new Set<number>();
+    if (gameMode && infra) {
+      for (const f of infra.data.features) {
+        const id = f.properties.id;
+        if (isDiscovered(ridden[String(id)], f.properties.geodesicLength)) next.add(id);
+      }
+    }
+    const prev = foundRef.current;
+    for (const id of prev) if (!next.has(id)) map.setFeatureState({ source: 'bce-infra', id }, { found: false });
+    for (const id of next) if (!prev.has(id)) map.setFeatureState({ source: 'bce-infra', id }, { found: true });
+    foundRef.current = next;
+    map.getContainer().dataset.discovered = String(next.size);
+    applyLayerState();
+  }, [gameMode, ridden, infra, mapReady, styleGen, applyLayerState]);
 
   // ---------- sync overlay data ----------
   useEffect(() => {
@@ -678,6 +717,7 @@ export function MapView() {
       <TerrainButton />
       {config?.weather.available && <WeatherChip center={weatherAt} />}
       <LegendStack>
+        {gameMode && <GameHud />}
         {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
         {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}

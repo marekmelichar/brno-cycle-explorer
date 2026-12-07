@@ -31,6 +31,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   feeds, as a switchable layer refreshed every 2 minutes. Implausible reports (short delays on
   quiet streets, parking lots, repeated reports of the same spot) are filtered out on the server;
   no requests are made while the layer is off or the tab is hidden.
+- **Game map** (tab "Hra"): an illustrated, game-world look of the basemap, with the official
+  network as a world to explore. Stretches you have ridden glow in their category colour, the rest
+  stays in the "fog". Imported GPX tracks (or a route marked "Projel(a) jsem tuto trasu") are matched
+  to the network; a stretch is discovered once half of it is ridden and repeated laps add nothing.
+  Progress shows XP, levels, coverage by category, badges and an "expedition" to the nearest long
+  undiscovered path (`packages/geo/src/game.ts`). It is stored in the browser only.
 - **Weather and wind**: a chip on the map with the temperature, wind and rain from MET Norway,
   the next 12 hours on click, and how many km of the active route go into, across or with the wind.
 - **GPX analysis**: drag-and-drop or a file picker. Handles tracks and routes with several
