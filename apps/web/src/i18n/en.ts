@@ -19,6 +19,8 @@ export const en: Messages = {
     dropGpx: "Drop a GPX file to import and analyse it",
     collapsePanel: "Collapse panel",
     expandPanel: "Expand panel",
+    resizePanel: "Side panel width",
+    resizePanelTip: "Drag to resize the panel (double-click resets it)",
   },
   top: {
     basemap: "Basemap",

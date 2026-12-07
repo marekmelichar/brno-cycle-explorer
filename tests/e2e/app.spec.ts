@@ -455,6 +455,9 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // default engine BRouter: unverified sections are described with OSM data, clearly labelled
     if (cfg.routing.defaultEngine === 'brouter') {
       await expect(page.getByTestId('osm-breakdown')).toContainText('podle OpenStreetMap');
+      // a planned route starts with the section table collapsed
+      await expect(page.locator('[data-testid="analysis-panel"] [aria-expanded="false"]')).toBeVisible();
+      await page.getByRole('button', { name: 'Rozbalit analýzu', exact: true }).click();
       const osmRow = page.locator('[data-testid="analysis-panel"] tbody tr', { hasText: 'OSM:' }).first();
       await expect(osmRow).toBeVisible();
       await osmRow.click();
@@ -505,4 +508,29 @@ test('loop of a chosen length: one start point + target km → loops in several 
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'tests/screenshots/desktop-loops.png' });
   expect(errors).toEqual([]);
+});
+
+test('side panel can be resized by dragging or the keyboard; the width is remembered', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const sidebar = page.getByTestId('sidebar');
+  const width = async () => Math.round((await sidebar.boundingBox())!.width);
+  const canvas = () => page.evaluate(() => (window as any).__bceMap.getCanvas().clientWidth);
+  expect(await width()).toBe(400);
+  const canvasBefore = await canvas();
+  const handle = (await page.getByTestId('sidebar-resizer').boundingBox())!;
+  await page.mouse.move(handle.x + 4, 400);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 154, 400, { steps: 5 });
+  await page.mouse.up();
+  expect(await width()).toBe(550);
+  await expect.poll(canvas).toBe(canvasBefore - 150); // the map follows
+  await page.getByTestId('sidebar-resizer').focus();
+  await page.keyboard.press('ArrowLeft');
+  expect(await width()).toBe(530);
+  await page.reload();
+  await waitForMapReady(page);
+  expect(await width()).toBe(530);
+  await page.getByTestId('sidebar-resizer').dblclick();
+  expect(await width()).toBe(400);
 });

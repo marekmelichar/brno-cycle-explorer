@@ -22,6 +22,7 @@ import { useAppStore, type SidebarTab } from './store/useAppStore';
 import { useGpxImport } from './hooks/useRouteActions';
 import { useActiveAnalysis } from './hooks/data';
 import { RouteSummaryBar } from './components/RouteSummaryBar';
+import { SidebarResizer } from './components/SidebarResizer';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
 const TABS: Array<{ id: SidebarTab; label: string; short: string; icon: ReactNode }> = [
@@ -113,6 +114,7 @@ export function App() {
   const desktop = useMediaQuery('(min-width:900px)');
   const tab = useAppStore((s) => s.tab);
   const sheet = useAppStore((s) => s.sheet);
+  const sidebarWidth = useAppStore((s) => s.sidebarWidth);
   const setSheet = (v: 'peek' | 'half' | 'full') => useAppStore.getState().set({ sheet: v });
   const hasSummary = !!useActiveAnalysis();
   // collapsed sheet = handle (30) + tabs (48) [+ route summary (44)]
@@ -129,11 +131,12 @@ export function App() {
       <TopBar />
       {desktop ? (
         <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
-          <Box component="aside" sx={{ width: 400, flexShrink: 0, borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
+          <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
             <SidebarTabs />
             <Box id="sidebar-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} sx={{ flex: 1, overflow: 'auto' }}>
               <TabContent tab={tab} />
             </Box>
+            <SidebarResizer />
           </Box>
           <Box component="main" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <Box sx={{ flex: 1, position: 'relative', minHeight: 0 }} {...drop.handlers}>
