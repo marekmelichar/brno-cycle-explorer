@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, ButtonBase, ClickAwayListener, FormControlLabel, Paper, Radio, RadioGroup, Switch, Typography } from '@mui/material';
+import { Box, ButtonBase, ClickAwayListener, FormControlLabel, Paper, Radio, RadioGroup, Typography } from '@mui/material';
 import PaletteIcon from '@mui/icons-material/Palette';
 import { useAppStore, type RouteColorMode } from '../../store/useAppStore';
 import { useAppConfig } from '../../hooks/data';
@@ -17,12 +17,11 @@ const BUTTON_BG: Record<RouteColorMode, string> = {
 
 /**
  * Map control (only with a route on the map): how the route is coloured (by infrastructure, one
- * plain colour, by gradient or by traffic noise) and whether dashes march along it in the direction of travel.
+ * plain colour, by gradient or by traffic noise).
  */
 export function RouteColorButton() {
   const hasRoute = useAppStore((s) => !!s.activeRoute);
   const mode = useAppStore((s) => s.routeColorMode);
-  const flow = useAppStore((s) => s.routeFlow);
   const set = useAppStore((s) => s.set);
   const { data: config } = useAppConfig();
   const [open, setOpen] = useState(false);
@@ -68,11 +67,6 @@ export function RouteColorButton() {
                 />
               ))}
             </RadioGroup>
-            <FormControlLabel
-              sx={{ mt: 0.5 }}
-              control={<Switch size="small" checked={flow} onChange={(e) => set({ routeFlow: e.target.checked })} data-testid="route-flow-switch" />}
-              label={<Typography variant="body2">{t('routeColor.flow')}</Typography>}
-            />
           </Paper>
         )}
       </Box>

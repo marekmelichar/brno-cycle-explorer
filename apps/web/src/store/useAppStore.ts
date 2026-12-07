@@ -78,8 +78,6 @@ interface State {
   overlayOpacity: number;
   /** How the analysed route is drawn: coloured by matched infrastructure, or one plain colour. */
   routeColorMode: RouteColorMode;
-  /** Animated dashes moving along the route in the direction of travel. */
-  routeFlow: boolean;
   /** Relief shading under the streets (needs terrain tiles in the server config). */
   hillshade: boolean;
   /** 3D terrain with a tilted camera. */
@@ -158,7 +156,6 @@ export const useAppStore = create<State>()(
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'smart',
-      routeFlow: false,
       hillshade: false,
       terrain3d: false,
       showNoise: false,
@@ -244,13 +241,14 @@ export const useAppStore = create<State>()(
       name: 'bce-settings-v1',
       version: 4,
       // v2 changed the default matching tolerance – drop old matching options, keep the rest.
-      // v4 turned relief shading and the direction animation off by default: saved values from
-      // before were mostly the old defaults, so they are reset to the new ones.
+      // v4 turned relief shading off by default (saved values were mostly the old default) and
+      // removed the direction animation (its saved flag is dropped).
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
           ...(version < 2 ? { matchOptions: undefined } : {}),
-          ...(version < 4 ? { routeFlow: false, hillshade: false } : {}),
+          ...(version < 4 ? { hillshade: false } : {}),
+          routeFlow: undefined,
           seeThrough: undefined,
         }) as unknown as State,
       partialize: (s) => ({
@@ -259,7 +257,6 @@ export const useAppStore = create<State>()(
         infraOpacity: s.infraOpacity,
         overlayOpacity: s.overlayOpacity,
         routeColorMode: s.routeColorMode,
-        routeFlow: s.routeFlow,
         hillshade: s.hillshade,
         terrain3d: s.terrain3d,
         showNoise: s.showNoise,
