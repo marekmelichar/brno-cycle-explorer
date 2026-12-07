@@ -376,6 +376,13 @@ export const cs = {
     close: "Zavřít",
   },
   planner: {
+    trafficOnRoute: "Na trase: {{list}}",
+    trafficItem: "{{kind}} · {{place}} ({{km}})",
+    trafficNoStreet: "bez názvu",
+    trafficMore_one: "a {{count}} další",
+    trafficMore_few: "a {{count}} další",
+    trafficMore_many: "a {{count}} dalších",
+    trafficMore_other: "a {{count}} dalších",
     quietest: "Nejtišší",
     noise: "Ticho (pod 55 dB) {{quiet}} · hlučné úseky (65 dB a víc) {{loud}}",
     ride: {

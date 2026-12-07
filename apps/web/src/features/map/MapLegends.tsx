@@ -192,6 +192,7 @@ export function RouteNoiseLegend({ query }: { query: UseQueryResult<RouteClasses
 /** Legend of the noise map layer: a compact colour scale. */
 export function NoiseMapLegend({ zoomedOut }: { zoomedOut: boolean }) {
   const { t } = useI18n();
+  const mobile = useMobile();
   const bands = NOISE_BANDS.filter((b) => b.id !== 'quiet');
   return (
     <Paper elevation={3} data-testid="noise-legend" sx={{ px: 1.25, py: 0.75 }}>
@@ -208,14 +209,17 @@ export function NoiseMapLegend({ zoomedOut }: { zoomedOut: boolean }) {
           </Box>
         ))}
       </Box>
-      <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5 }}>
-        {zoomedOut ? t('noise.zoomIn') : t('noise.mapHint')}
-      </Typography>
+      {/* phones: the description would cover too much map; the zoom hint is still needed */}
+      {(zoomedOut || !mobile) && (
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5 }}>
+          {zoomedOut ? t('noise.zoomIn') : t('noise.mapHint')}
+        </Typography>
+      )}
     </Paper>
   );
 }
 
-const roadName = (street: unknown) => {
+export const roadName = (street: unknown) => {
   const s = typeof street === 'string' ? street.trim() : '';
   return /^\d+$/.test(s) ? i18n.t('traffic.road', { n: s }) : s; // Waze gives route numbers for unnamed roads
 };
@@ -239,6 +243,7 @@ export function trafficLabel(p: Record<string, unknown>): string {
 /** Live traffic: status (time, counts) and the colour key. */
 export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse> }) {
   const { t, lang } = useI18n();
+  const mobile = useMobile();
   const d = query.data;
   const time = d ? new Date(d.updatedAt).toLocaleTimeString(lang === 'cs' ? 'cs-CZ' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
   const hidden = d ? d.skipped.local + d.skipped.noDelay + d.skipped.offRoad : 0;
@@ -284,7 +289,7 @@ export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse
               </Box>
             ))}
           </Box>
-          {hidden > 0 && (
+          {hidden > 0 && !mobile && (
             <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5, mt: 0.25 }}>
               {t('traffic.hidden', { count: hidden })}
             </Typography>

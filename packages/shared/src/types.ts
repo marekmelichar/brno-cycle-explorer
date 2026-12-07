@@ -233,6 +233,8 @@ export interface HealthResponse {
   version: string;
   dataset: { featureCount: number; lastRefreshed: string | null; lastError: string | null };
   routing: { provider: string; available: boolean };
+  /** Process memory in MB (rss = what the container limit counts; heap = JS objects). */
+  memory: { rssMb: number; heapUsedMb: number; heapTotalMb: number };
 }
 
 /** A staircase from OpenStreetMap (highway=steps), possibly joined from several connected flights. */
