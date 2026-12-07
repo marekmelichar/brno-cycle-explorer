@@ -216,8 +216,11 @@ export function addTrafficJamLayer(map: MlMap, attribution: string) {
     layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
     paint: {
       'line-color': ['step', ['get', 'level'], TRAFFIC_LEVEL_COLORS[0][1], ...TRAFFIC_LEVEL_COLORS.slice(1).flat()] as unknown as ExpressionSpecification,
-      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 7, 18, 12],
-      'line-opacity': 0.75,
+      // a wide, soft, translucent band: reads as "the road is congested" behind the crisp cycling
+      // lines, which use the same orange/red hues for lanes
+      'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7, 14, 14, 17, 28],
+      'line-blur': ['interpolate', ['linear'], ['zoom'], 11, 2, 15, 5, 17, 9],
+      'line-opacity': 0.4,
     },
   }, firstLabel(map));
 }

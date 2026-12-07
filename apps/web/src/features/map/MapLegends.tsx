@@ -269,7 +269,7 @@ export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse
           <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.25, mt: 0.5 }} aria-hidden="true">
             {levels.map(([l, c]) => (
               <Box key={l} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <Box sx={{ width: 14, height: 5, borderRadius: 3, bgcolor: c }} />
+                <Box sx={{ width: 16, height: 9, borderRadius: 5, bgcolor: c, opacity: 0.55, filter: 'blur(0.8px)' }} />
                 <Typography variant="caption" sx={{ fontSize: 10.5 }}>
                   {t(`traffic.level.${l}`)}
                 </Typography>
