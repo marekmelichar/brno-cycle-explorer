@@ -7,6 +7,7 @@ import { WEATHER_ATTRIBUTION } from '../services/weather-service';
 import { TRAFFIC_ATTRIBUTION } from '../services/traffic-service';
 
 const started = Date.now();
+const mb = (bytes: number) => Math.round(bytes / 1048576);
 
 export function registerHealthRoutes(app: FastifyInstance, { config, infrastructure, routing, geocoder, stairs, noise, weather, traffic }: AppDeps) {
   app.get('/api/health', async (): Promise<HealthResponse> => {
@@ -17,6 +18,7 @@ export function registerHealthRoutes(app: FastifyInstance, { config, infrastruct
       version: config.version,
       dataset: { featureCount: meta.featureCount, lastRefreshed: meta.lastRefreshed, lastError: meta.lastError?.message ?? null },
       routing: { provider: routing.id, available: routing.available },
+      memory: (({ rss, heapUsed, heapTotal }) => ({ rssMb: mb(rss), heapUsedMb: mb(heapUsed), heapTotalMb: mb(heapTotal) }))(process.memoryUsage()),
     };
   });
 

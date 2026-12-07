@@ -385,6 +385,42 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect((await renderedCounts(page))['omt:transportation'] ?? 0).toBeGreaterThan(100);
   });
 
+  test('planner warns about a closure or accident reported on a route variant', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    // two straight variants east of the centre: the first passes a reported closure, the second does not
+    const line = (lat: number) => Array.from({ length: 21 }, (_, i) => [16.6 + i * 0.001, lat]);
+    const cand = (id: string, lat: number) => ({ id, variant: 'test', variantCode: 'brouter.pleasant', coordinates: line(lat), elevation: null, elevationInterval: null, distance: 1460, duration: 300, provider: 'brouter' });
+    await page.route('**/api/route', (r) => r.fulfill({ json: { provider: 'brouter', attribution: '', candidates: [cand('a', 49.19), cand('b', 49.2)], warnings: [] } }));
+    const at = new Date().toISOString();
+    await page.route('**/api/traffic', (r) =>
+      r.fulfill({
+        json: {
+          updatedAt: at,
+          jams: [],
+          incidents: [
+            { id: 'c1', kind: 'closure', subtype: '', street: 'Křenová', at, position: [16.6138, 49.19008] }, // ~9 m from variant a, 1 km in
+            { id: 'h1', kind: 'hazard', subtype: 'HAZARD_ON_ROAD_OBJECT', street: 'Cejl', at, position: [16.605, 49.1903] }, // ~33 m: outside
+          ],
+          skipped: { local: 0, noDelay: 0, offRoad: 0, duplicate: 0 },
+          attribution: '',
+        },
+      }),
+    );
+    await page.goto('/');
+    await waitForMapReady(page);
+    await page.getByTestId('tab-planner').click();
+    const map = page.getByTestId('map-container');
+    await map.click({ position: { x: 500, y: 400 } });
+    await map.click({ position: { x: 700, y: 420 } });
+    const cards = page.getByTestId('candidates').locator('.MuiCard-root');
+    await expect(cards).toHaveCount(2, { timeout: 30_000 });
+    const warnings = page.getByTestId('candidate-traffic');
+    await expect(warnings).toHaveCount(1);
+    await expect(warnings).toHaveText('Na trase: Uzavírka · Křenová (1,0 km)');
+    await page.screenshot({ path: 'tests/screenshots/desktop-planner-traffic.png' });
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
+
   test('example route: waypoints are geocoded positions; routing engine (BRouter by default) follows real roads', async ({ page }) => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');

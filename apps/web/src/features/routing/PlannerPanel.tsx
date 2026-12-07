@@ -53,6 +53,8 @@ import { useCanSharePlan, useLocationStart, useSharePlan } from '../../hooks/use
 import { fmtDistance, fmtDuration, fmtKm, fmtPct } from '../../services/format';
 import { unverifiedOsmBreakdown } from '../../services/osm';
 import { linesBounds } from '../../services/geometry';
+import { useTraffic } from '../../hooks/useTraffic';
+import { RouteTrafficWarning } from './RouteTrafficWarning';
 
 const RIDE_TYPES: Array<{ id: RideType; label: string }> = [
   { id: 'leisure', label: 'planner.ride.leisure' },
@@ -83,6 +85,7 @@ export function PlannerPanel() {
   const canShare = useCanSharePlan();
   const locationStart = useLocationStart();
   const { data: config } = useAppConfig();
+  const { data: traffic } = useTraffic();
   const index = useInfraIndex();
   const routingAvailable = !!config?.routing.available;
   const engines = config?.routing.engines ?? [];
@@ -441,6 +444,7 @@ export function PlannerPanel() {
                           </Typography>
                         </>
                       )}
+                      {traffic && <RouteTrafficWarning lines={[c.coordinates]} incidents={traffic.incidents} />}
                     </CardActionArea>
                   </Card>
                 ))}

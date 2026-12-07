@@ -378,6 +378,13 @@ export const en: Messages = {
     close: "Close",
   },
   planner: {
+    trafficOnRoute: "On the route: {{list}}",
+    trafficItem: "{{kind}} · {{place}} ({{km}})",
+    trafficNoStreet: "unnamed road",
+    trafficMore_one: "and {{count}} more",
+    trafficMore_few: "and {{count}} more",
+    trafficMore_many: "and {{count}} more",
+    trafficMore_other: "and {{count}} more",
     quietest: "Quietest",
     noise: "Quiet (below 55 dB) {{quiet}} · loud parts (65 dB and above) {{loud}}",
     ride: {

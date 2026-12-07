@@ -198,7 +198,7 @@ export const TRAFFIC_LEVEL_COLORS: Array<[number, string]> = [
 ];
 export const TRAFFIC_KIND_COLORS: Record<'accident' | 'closure' | 'hazard', string> = {
   accident: '#dc2626',
-  closure: '#111827',
+  closure: '#2563eb', // distinct from the red/orange jams and the purple cycling categories; readable on dark too
   hazard: '#f59e0b',
 };
 

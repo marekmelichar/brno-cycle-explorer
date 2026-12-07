@@ -50,6 +50,7 @@ describe('REST API', () => {
     expect(r.json().meta.featureCount).toBe(25);
     r = await server.inject('/api/health');
     expect(r.json()).toMatchObject({ status: 'ok', dataset: { featureCount: 25 } });
+    expect(r.json().memory.rssMb).toBeGreaterThan(0);
   });
 
   it('config exposes basemaps and routing availability', async () => {
