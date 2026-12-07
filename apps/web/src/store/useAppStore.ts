@@ -158,8 +158,8 @@ export const useAppStore = create<State>()(
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'smart',
-      routeFlow: true,
-      hillshade: true,
+      routeFlow: false,
+      hillshade: false,
       terrain3d: false,
       showNoise: false,
       showTraffic: false,
@@ -242,10 +242,17 @@ export const useAppStore = create<State>()(
     }),
     {
       name: 'bce-settings-v1',
-      version: 3,
-      // v2 changed the default matching tolerance – drop old matching options, keep the rest
+      version: 4,
+      // v2 changed the default matching tolerance – drop old matching options, keep the rest.
+      // v4 turned relief shading and the direction animation off by default: saved values from
+      // before were mostly the old defaults, so they are reset to the new ones.
       migrate: (persisted, version) =>
-        ({ ...(persisted as object), ...(version < 2 ? { matchOptions: undefined } : {}), seeThrough: undefined }) as unknown as State,
+        ({
+          ...(persisted as object),
+          ...(version < 2 ? { matchOptions: undefined } : {}),
+          ...(version < 4 ? { routeFlow: false, hillshade: false } : {}),
+          seeThrough: undefined,
+        }) as unknown as State,
       partialize: (s) => ({
         basemapId: s.basemapId,
         visibleCategories: s.visibleCategories,

@@ -24,7 +24,13 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     console.log('Rendered features:', JSON.stringify(counts));
     expect(counts['omt:transportation'] ?? 0, 'streets rendered').toBeGreaterThan(200);
     expect(counts['omt:water'] ?? 0, 'water (Svratka/Svitava) rendered').toBeGreaterThan(0);
-    expect((counts['omt:place'] ?? 0) + (counts['omt:transportation_name'] ?? 0), 'labels rendered').toBeGreaterThan(5);
+    // label glyphs (fonts) load separately from the tiles, so labels can appear a moment after "ready"
+    await expect
+      .poll(async () => {
+        const c = await renderedCounts(page);
+        return (c['omt:place'] ?? 0) + (c['omt:transportation_name'] ?? 0);
+      }, { message: 'labels rendered', timeout: 15_000 })
+      .toBeGreaterThan(5);
     const tileResponses = requests.filter((r) => r.url.includes('tiles.openfreemap.org') && /\/\d+\/\d+\/\d+\.pbf/.test(r.url));
     expect(tileResponses.length).toBeGreaterThan(3);
     expect(tileResponses.every((r) => r.status === 200 || r.status === 304)).toBe(true);
@@ -167,17 +173,17 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tests/screenshots/desktop-route-noise.png' });
 
-    // marching dashes in the direction of travel (on by default), switchable; one phase layer is opaque
+    // marching dashes in the direction of travel: off by default, switchable; one phase layer is opaque
     const phase = () => page.evaluate(() => Array.from({ length: 8 }, (_, i) => (window as any).__bceMap.getPaintProperty(`bce-route-flow-${i}`, 'line-opacity')).findIndex((o: number) => o > 0));
+    expect(await phase()).toBe(-1);
+    await page.getByTestId('route-flow-switch').click();
     await page.mouse.move(700, 400); // interaction keeps the animation awake
+    await expect.poll(phase).toBeGreaterThanOrEqual(0);
     expect(await page.evaluate(() => (window as any).__bceFlow.running)).toBe(true);
     const p1 = await phase();
-    expect(p1).toBeGreaterThanOrEqual(0);
     await expect.poll(phase).not.toBe(p1);
     await page.getByTestId('route-flow-switch').click();
     await expect.poll(phase).toBe(-1);
-    await page.getByTestId('route-flow-switch').click();
-    await expect.poll(phase).toBeGreaterThanOrEqual(0);
 
     await page.getByTestId('route-color-smart').click();
     await expect.poll(() => paint('bce-route-matched', 'line-color')).toEqual(['get', 'color']);
@@ -297,6 +303,10 @@ test.describe('Brno Cycle Explorer – desktop', () => {
           (navigator as any).getBattery = () => Promise.resolve({ charging: false, level: 0.1, addEventListener() {} });
         });
       }
+      // the animation is off by default: start with it switched on (as a saved setting)
+      await ctx.addInitScript(() => {
+        if (!localStorage.getItem('bce-settings-v1')) localStorage.setItem('bce-settings-v1', JSON.stringify({ state: { routeFlow: true }, version: 4 }));
+      });
       const page = await ctx.newPage();
       await page.goto('/');
       await waitForMapReady(page);
