@@ -15,6 +15,8 @@ services:
       LOG_LEVEL: info
       CORS_ORIGIN: https://cyklo.nettio.eu
       GEOCODER_USER_AGENT: "BrnoCycleExplorer/1.0 (+https://cyklo.nettio.eu)"
+      BROUTER_URL: http://cyklo-brouter:17777
+      BROUTER_FALLBACK_URL: https://brouter.de
     volumes:
       - cyklo_cache:/data
     healthcheck:
@@ -26,6 +28,68 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
+
+  # Own BRouter: the public server needs 4-18 s per request, a route takes 4-6 of them.
+  brouter:
+    image: ghcr.io/abrensch/brouter:v1.7.11@sha256:6e069a87b82d51d464538a048e3e9228a3b028f9e28b7d4332212db425319720
+    container_name: cyklo-brouter
+    restart: always
+    environment:
+      # BRouter resolves this path from the folder of its profiles (/profiles2)
+      CUSTOMPROFILESPATH: ../customprofiles
+      MAXTHREADS: "4"
+      JAVA_OPTS: -Xmx256M -Xms64M -DmaxRunningTime=30 -DuseRFCMimeType=false
+    volumes:
+      - cyklo_segments:/segments4:ro
+    healthcheck:
+      # a real short route: checks the server, the profiles and the map data together
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/17777;
+          printf 'GET /brouter?lonlats=16.6081,49.2003%%7C16.6100,49.2010&profile=trekking&alternativeidx=0&format=geojson HTTP/1.0\r\n\r\n' >&3;
+          grep -q track-length <&3
+      interval: 60s
+      timeout: 10s
+      start_period: 5m
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Map data for BRouter (15-20 E, 45-50 N, ~130 MB), renewed once a week. A new file replaces the
+  # old one only when it is complete; until the first one is there, the api uses the backup.
+  brouter-data:
+    image: ghcr.io/marekmelichar/brno-cycle-explorer/api:${IMAGE_TAG:?set IMAGE_TAG}
+    container_name: cyklo-brouter-data
+    restart: always
+    init: true
+    user: "0:0"
+    command:
+      - sh
+      - -c
+      - |
+        cd /segments || exit 1
+        while true; do
+          if [ -z "$$(find . -name E15_N45.rd5 -mtime -7)" ]; then
+            if wget -q -T 60 -O new.tmp https://brouter.de/brouter/segments4/E15_N45.rd5 && [ "$$(stat -c %s new.tmp)" -gt 50000000 ]; then
+              touch new.tmp && chmod 644 new.tmp && mv new.tmp E15_N45.rd5 && echo "map data renewed"
+            else
+              rm -f new.tmp; echo "map data download failed, next try in an hour"
+            fi
+          fi
+          sleep 3600
+        done
+    volumes:
+      - cyklo_segments:/segments
+    healthcheck:
+      disable: true
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }
 
   web:
     image: ghcr.io/marekmelichar/brno-cycle-explorer/web:${IMAGE_TAG:?set IMAGE_TAG}
@@ -47,6 +111,8 @@ services:
 volumes:
   cyklo_cache:
     name: cyklo_cache_data
+  cyklo_segments:
+    name: cyklo_brouter_segments
 
 networks:
   edge:

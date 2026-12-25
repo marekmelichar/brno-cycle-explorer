@@ -119,6 +119,9 @@ function similar(a: LngLat[], b: LngLat[], da: number, db: number): boolean {
   return true;
 }
 
+/** The shared public server; every other address is taken as our own one. */
+export const isPublicBrouter = (url: string) => /(^|\.)brouter\.de$/i.test(new URL(url).hostname);
+
 export class BrouterProvider implements RoutingProvider {
   readonly id = 'brouter';
   readonly available = true;
@@ -127,6 +130,8 @@ export class BrouterProvider implements RoutingProvider {
   private readonly profileIds = new Map<string, { id: string; at: number }>();
   private queue: Promise<unknown> = Promise.resolve();
   private last = 0;
+  /** Uploads go one by one: the server names a profile by the current millisecond. */
+  private uploads: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly baseUrl: string,
@@ -134,34 +139,49 @@ export class BrouterProvider implements RoutingProvider {
     fetchFn?: FetchLike,
     /** Minimum gap between requests to the server (ms): the public brouter.de has limited capacity. */
     private readonly spacingMs = 1100,
+    /** Own server: requests run side by side, without the spacing. */
+    private readonly own = false,
   ) {
     this.fetchFn = fetchFn ?? ((i, init) => fetch(i, init));
   }
 
   get description() {
-    return `BRouter – cyklistické profily nad OSM, server ${this.baseUrl}`;
+    return `BRouter – cyklistické profily nad OSM, ${this.own ? 'vlastní server' : `server ${this.baseUrl}`}`;
   }
 
-  /** Serialises requests with a minimum spacing. */
+  private async send(url: string, init?: RequestInit): Promise<Response> {
+    try {
+      return await this.fetchFn(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
+    } catch (e) {
+      throw new RoutingError(`Směrovač BRouter není dostupný: ${e instanceof Error ? e.message : e}`, 502, e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Public server: one request at a time with a minimum spacing. */
   private request(url: string, init?: RequestInit): Promise<Response> {
+    if (this.own) return this.send(url, init);
     const task = this.queue.then(async () => {
       const wait = Math.max(0, this.last + this.spacingMs - Date.now());
       if (wait) await new Promise((r) => setTimeout(r, wait));
       this.last = Date.now();
-      try {
-        return await this.fetchFn(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
-      } catch (e) {
-        throw new RoutingError(`Směrovač BRouter není dostupný: ${e instanceof Error ? e.message : e}`, 502, e instanceof Error ? e.message : String(e));
-      }
+      return this.send(url, init);
     });
     this.queue = task.catch(() => undefined);
     return task;
   }
 
-  private async uploadProfile(text: string, force = false): Promise<string> {
+  /** Id of the uploaded profile; `expired` is an id the server no longer knows. */
+  private uploadProfile(text: string, expired?: string): Promise<string> {
+    const task = this.uploads.then(() => this.uploadNow(text, expired));
+    this.uploads = task.catch(() => undefined);
+    return task;
+  }
+
+  private async uploadNow(text: string, expired?: string): Promise<string> {
     const key = createHash('sha256').update(text).digest('hex');
     const cached = this.profileIds.get(key);
-    if (cached && !force && Date.now() - cached.at < 30 * 60 * 1000) return cached.id;
+    // our own server keeps the profiles until it is replaced
+    if (cached && cached.id !== expired && (this.own || Date.now() - cached.at < 30 * 60 * 1000)) return cached.id;
     const res = await this.request(`${this.baseUrl}/brouter/profile`, { method: 'POST', body: text, headers: { 'Content-Type': 'text/plain' } });
     const body = (await res.json().catch(() => ({}))) as { profileid?: string; error?: string };
     if (!res.ok || !body.profileid || !/^custom_\d+$/.test(body.profileid)) {
@@ -196,7 +216,7 @@ export class BrouterProvider implements RoutingProvider {
       return await this.track(points, id, alt);
     } catch (e) {
       // Uploaded profiles expire on the server; upload again once.
-      if (e instanceof RoutingError && e.statusCode !== 422) return this.track(points, await this.uploadProfile(text, true), alt);
+      if (e instanceof RoutingError && e.statusCode !== 422) return this.track(points, await this.uploadProfile(text, id), alt);
       throw e;
     }
   }
@@ -227,29 +247,32 @@ export class BrouterProvider implements RoutingProvider {
     const candidates: RouteCandidate[] = [];
     const warnings: string[] = [];
     const variants = brouterVariants(req.preference, req.rideType);
-    for (let i = 0; i < variants.length; i++) {
-      const v = variants[i];
-      for (let alt = 0; alt <= (v.alternatives ?? 0); alt++) {
-        try {
-          const t = await this.runVariant(pts, v, alt);
-          if (candidates.some((c) => similar(c.coordinates, t.coords, c.distance, t.distance))) continue;
-          candidates.push({
-            id: `b${i}-${alt}`,
-            variant: alt === 0 ? v.label : `${v.label} – alternativa ${alt}`,
-            variantCode: v.code,
-            alternative: alt,
-            coordinates: t.coords,
-            elevation: t.ele,
-            elevationInterval: null,
-            distance: t.distance,
-            duration: t.duration,
-            provider: this.id,
-            osm: t.osm,
-          });
-        } catch (e) {
-          if (i === 0 && alt === 0) throw e; // primary variant failed → report, never fabricate
-          warnings.push(`Varianta „${v.label}${alt ? ` (alternativa ${alt})` : ''}“ selhala: ${e instanceof Error ? e.message : e}`);
-        }
+    const jobs = variants.flatMap((v, i) => Array.from({ length: (v.alternatives ?? 0) + 1 }, (_, alt) => ({ v, i, alt })));
+    const run = (j: (typeof jobs)[number]) => this.runVariant(pts, j.v, j.alt);
+    // own server: everything at once, evaluated in the order of the variants below
+    const started = this.own ? jobs.map((j) => run(j)) : null;
+    started?.forEach((p) => p.catch(() => undefined)); // a failure is handled when its turn comes
+    for (const [n, job] of jobs.entries()) {
+      const { v, i, alt } = job;
+      try {
+        const t = await (started?.[n] ?? run(job));
+        if (candidates.some((c) => similar(c.coordinates, t.coords, c.distance, t.distance))) continue;
+        candidates.push({
+          id: `b${i}-${alt}`,
+          variant: alt === 0 ? v.label : `${v.label} – alternativa ${alt}`,
+          variantCode: v.code,
+          alternative: alt,
+          coordinates: t.coords,
+          elevation: t.ele,
+          elevationInterval: null,
+          distance: t.distance,
+          duration: t.duration,
+          provider: this.id,
+          osm: t.osm,
+        });
+      } catch (e) {
+        if (i === 0 && alt === 0) throw e; // primary variant failed → report, never fabricate
+        warnings.push(`Varianta „${v.label}${alt ? ` (alternativa ${alt})` : ''}“ selhala: ${e instanceof Error ? e.message : e}`);
       }
     }
     return { provider: this.id, attribution: this.attribution, candidates, warnings };

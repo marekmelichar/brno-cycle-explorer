@@ -5,7 +5,8 @@ import { FileCache } from './cache/file-cache';
 import { InfrastructureService } from './services/infrastructure-service';
 import { NoRoutingProvider, type RoutingProvider } from './adapters/routing/types';
 import { ValhallaProvider } from './adapters/routing/valhalla';
-import { BrouterProvider } from './adapters/routing/brouter';
+import { BrouterProvider, isPublicBrouter } from './adapters/routing/brouter';
+import { FallbackRoutingProvider } from './adapters/routing/fallback';
 import { MultiRoutingProvider } from './adapters/routing/multi';
 import { NominatimGeocoder } from './adapters/geocoding/nominatim';
 import { OverpassClient } from './adapters/osm/overpass-client';
@@ -26,8 +27,13 @@ const client = new ArcGisClient({
   log,
 });
 const infrastructure = new InfrastructureService(client, new FileCache(config.cacheDir, 'infrastructure'), config.arcgisLayerUrl, log);
+const brouterAt = (url: string) => new BrouterProvider(url, config.routingTimeoutMs, undefined, undefined, !isPublicBrouter(url));
+const brouter = (): RoutingProvider =>
+  config.brouterFallbackUrl
+    ? new FallbackRoutingProvider(brouterAt(config.brouterUrl), brouterAt(config.brouterFallbackUrl), (reason) => log.warn({ reason }, 'own BRouter did not answer, using the backup'))
+    : brouterAt(config.brouterUrl);
 const engines = config.routingEngines.map((e) =>
-  e === 'brouter' ? new BrouterProvider(config.brouterUrl, config.routingTimeoutMs) : new ValhallaProvider(config.valhallaUrl, config.routingTimeoutMs),
+  e === 'brouter' ? brouter() : new ValhallaProvider(config.valhallaUrl, config.routingTimeoutMs),
 );
 const routing: RoutingProvider = engines.length ? new MultiRoutingProvider(engines) : new NoRoutingProvider();
 const geocoder = config.geocoderEnabled ? new NominatimGeocoder(config.geocoderUrl, config.geocoderUserAgent) : null;
