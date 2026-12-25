@@ -20,7 +20,7 @@ import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_D
 import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, lineHalo, styleForBasemap, terrainSpec } from './basemapStyle';
 import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
 import { CycleInspector } from './CycleInspector';
-import { CycleLegend } from './CycleLegend';
+import { CycleNotice } from './CycleNotice';
 import { resolveBasemap } from './basemaps';
 import { MenuButton } from './MenuButton';
 import { nearestOnRoute, samplePoints, stairsFromTiles, type TileStepFeature } from '@bce/geo';
@@ -796,10 +796,9 @@ export function MapView() {
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
         {showTraffic && config?.traffic.available && <TrafficLegend query={traffic} />}
         {config?.cycle.available && (
-          <CycleLegend
+          <CycleNotice
             cfg={config.cycle}
             zoom={zoom}
-            dark={!!basemap?.dark}
             failed={cycleFailed}
             onRetry={() => mapRef.current && retryCycleTiles(mapRef.current)}
           />

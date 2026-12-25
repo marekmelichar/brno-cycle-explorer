@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectConsoleErrors, waitForMapReady } from './helpers';
+import { collectConsoleErrors, openLayers, openMenu, waitForMapReady } from './helpers';
 
 /**
  * Cycling overlay from OSM. Uses the real archive of the running API, so it needs the release
@@ -10,7 +10,7 @@ const visibility = (page: Page, id: string) => page.evaluate((l) => ((window as 
 const jump = (page: Page, center: [number, number], zoom: number) => page.evaluate(([c, z]) => (window as any).__bceMap.jumpTo({ center: c, zoom: z }), [center, zoom] as const);
 
 async function toggle(page: Page, id: 'routes' | 'surface' | 'poi') {
-  await page.getByTestId('menu-button').click();
+  await openLayers(page);
   await page.getByTestId(`cycle-${id}-switch`).click();
   await page.getByTestId('menu-button').click();
 }
@@ -43,7 +43,7 @@ test.describe('cycling overlay (OSM)', () => {
     await page.waitForTimeout(1000);
     expect(requests).toEqual([]);
     expect(await visibility(page, 'bce-cycle-routes')).toBe('absent');
-    await expect(page.getByTestId('cycle-legend')).toHaveCount(0);
+    await expect(page.getByTestId('cycle-zoom-hint')).toHaveCount(0);
   });
 
   test('cycle routes: numbers, detail, basemap switch, saved choice', async ({ page }) => {
@@ -53,7 +53,10 @@ test.describe('cycling overlay (OSM)', () => {
     await toggle(page, 'routes');
     await jump(page, [16.62, 49.185], 13);
     await expect.poll(() => layer(page, 'bce-cycle-routes'), { timeout: 30_000 }).toBeGreaterThan(0);
+    await openMenu(page);
+    await expect(page.getByTestId('map-legend')).toContainText('Značená cyklotrasa');
     await expect(page.getByTestId('cycle-data-date')).toContainText('OpenStreetMap');
+    await page.getByTestId('menu-button').click();
     await clickFeature(page, 'bce-cycle-routes');
     await expect(page.getByTestId('cycle-detail-routes')).toContainText('Cyklotras');
     await page.screenshot({ path: 'tests/screenshots/desktop-cycle-routes.png' });
@@ -81,7 +84,9 @@ test.describe('cycling overlay (OSM)', () => {
     await toggle(page, 'surface');
     await jump(page, [16.58, 49.205], 15);
     await expect.poll(() => layer(page, 'bce-cycle-surface-paved'), { timeout: 30_000 }).toBeGreaterThan(0);
-    await expect(page.getByTestId('cycle-legend')).toContainText('není v OSM');
+    await openMenu(page);
+    await expect(page.getByTestId('map-legend')).toContainText('není v OSM');
+    await page.getByTestId('menu-button').click();
     await clickFeature(page, 'bce-cycle-surface-paved');
     await expect(page.getByTestId('cycle-detail-surface')).toContainText('Povrch');
     await page.screenshot({ path: 'tests/screenshots/desktop-cycle-surface.png' });
@@ -92,8 +97,9 @@ test.describe('cycling overlay (OSM)', () => {
     await waitForMapReady(page);
     await jump(page, [16.608, 49.195], 11);
     await toggle(page, 'poi');
-    await expect(page.getByTestId('cycle-legend')).toContainText('po přiblížení');
+    await expect(page.getByTestId('cycle-zoom-hint')).toContainText('po přiblížení');
     await jump(page, [16.608, 49.195], 16.5);
+    await expect(page.getByTestId('cycle-zoom-hint')).toHaveCount(0);
     await expect.poll(() => layer(page, 'bce-cycle-poi'), { timeout: 30_000 }).toBeGreaterThan(5);
 
     await page.getByTestId('menu-button').click();
@@ -123,17 +129,33 @@ test.describe('cycling overlay (OSM)', () => {
     await expect(page.getByTestId('cycle-status')).toHaveCount(0);
   });
 
+  test('the legend in the menu follows the map mode', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await openMenu(page);
+    const legend = page.getByTestId('map-legend');
+    await expect(legend.getByRole('listitem')).toHaveCount(5);
+    await expect(legend).toContainText('Oddělená cyklostezka');
+    await page.getByTestId('mode-trip').click();
+    await expect(legend.getByRole('listitem')).toHaveText(['Značená cyklotrasa']);
+    await expect(page.getByTestId('cycle-poi-filter')).toBeVisible();
+    await page.getByTestId('mode-gravel').click();
+    await expect(legend.getByRole('listitem')).toHaveCount(4);
+    await expect(legend).toContainText('Šotolina');
+    await expect(page.getByTestId('cycle-poi-filter')).toHaveCount(0);
+  });
+
   test('phone: switches and legend fit the screen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('menu-button').click();
+    await openLayers(page);
     await page.getByTestId('cycle-poi-switch').click();
     await expect(page.getByTestId('cycle-poi-filter')).toBeVisible();
     await page.getByTestId('cycle-poi-station').scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'tests/screenshots/mobile-cycle-panel.png' });
     await page.getByTestId('menu-button').click();
-    const box = (await page.getByTestId('cycle-legend').boundingBox())!;
+    const box = (await page.getByTestId('cycle-zoom-hint').boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   });
 });

@@ -3,32 +3,29 @@ import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Card,
-  CardActionArea,
-  Chip,
   CircularProgress,
-  Divider,
-  FormControlLabel,
   IconButton,
   Link,
   Slider,
   Stack,
-  Switch,
   Table,
   TableBody,
   TableCell,
   TableRow,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import type { Stair } from '@bce/shared';
 import { surfaceLabel } from '@bce/geo';
+import { Fold } from '../../components/Fold';
+import { SwitchRow } from '../../components/SwitchRow';
+import { FONT, FONT_HEAD } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
 import { usePlanToStair, useStairs, useStepsLabel } from '../../hooks/useStairs';
@@ -50,6 +47,7 @@ export function StairsPanel() {
   const fitTo = useAppStore((s) => s.fitTo);
   const stepsLabel = useStepsLabel();
   const [locating, setLocating] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const selected = view.all.find((s) => s.id === selectedId) ?? null;
 
   const setFilters = (p: Partial<typeof filters>) => set({ stairFilters: { ...filters, ...p } });
@@ -78,101 +76,60 @@ export function StairsPanel() {
   const select = (s: Stair) => {
     // phone: lower the sheet so the stairs are visible on the map, then show the detail
     set({ selectedStairId: s.id, ...(window.matchMedia?.('(max-width:899px)').matches ? { sheet: 'half' as const } : {}) });
-    requestAnimationFrame(() => document.querySelector('[data-testid="stair-detail"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    requestAnimationFrame(() => document.querySelector('[data-testid="stair-detail"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     const b = linesBounds(s.lines);
     if (b) fitTo(b);
   };
 
   const meta = view.data?.meta;
   return (
-    <Stack spacing={1.5} sx={{ p: 2 }} data-testid="stairs-panel">
-      <Box>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-          {t('stairs.title')}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t('stairs.intro')}
-        </Typography>
-      </Box>
-      <Alert severity="info" variant="outlined" icon={<WarningAmberIcon fontSize="small" />} sx={{ py: 0, '& .MuiAlert-message': { fontSize: 12.5 } }}>
-        {t('stairs.safety')}
-      </Alert>
-
-      <Box data-testid="stairs-source">
-        {view.mode === 'osm' && meta ? (
-          <Typography variant="caption" color="text.secondary" component="div">
-            {t('stairs.sourceOsm', { count: meta.count, date: fmtDate(meta.osmTimestamp ?? meta.lastRefreshed) })}
-          </Typography>
-        ) : view.pending ? (
-          <Alert severity="info" icon={<CircularProgress size={16} />} sx={{ '& .MuiAlert-message': { fontSize: 12.5 } }}>
-            {t('stairs.sourcePending')}
-          </Alert>
-        ) : (
-          <Alert severity="warning" sx={{ '& .MuiAlert-message': { fontSize: 12.5 } }} data-testid="stairs-fallback">
-            {t('stairs.sourceTiles')}
-          </Alert>
-        )}
-      </Box>
-
-      {selected && (
+    <Stack spacing={1.5} sx={{ px: 2, pb: 2 }} data-testid="stairs-panel">
+      {selected ? (
         <StairDetail
           stair={selected}
           distance={origin ? view.list.find((x) => x.stair.id === selected.id)?.distance ?? null : null}
           tileData={view.mode === 'tiles'}
           onClose={() => set({ selectedStairId: null })}
         />
+      ) : (
+        <Typography>{t('stairs.intro')} {t('stairs.safety')}</Typography>
+      )}
+      {view.mode !== 'osm' && (
+        <Box data-testid="stairs-source">
+          {view.pending ? (
+            <Alert severity="info" icon={<CircularProgress size={16} />}>{t('stairs.sourcePending')}</Alert>
+          ) : (
+            <Alert severity="warning" data-testid="stairs-fallback">{t('stairs.sourceTiles')}</Alert>
+          )}
+        </Box>
       )}
 
-      <Box>
-        <Typography variant="body2" id="stairs-min-label" color={view.mode === 'osm' ? 'text.primary' : 'text.disabled'}>
-          {filters.minSteps > 0 ? t('stairs.minSteps', { n: filters.minSteps }) : t('stairs.minStepsAny')}
-        </Typography>
-        <Slider
-          size="small"
-          min={0}
-          max={80}
-          step={5}
-          value={filters.minSteps}
-          disabled={view.mode !== 'osm'}
-          onChange={(_, v) => setFilters({ minSteps: v as number })}
-          aria-labelledby="stairs-min-label"
-        />
-        {view.mode !== 'osm' && (
-          <Typography variant="caption" color="text.secondary">
-            {t('stairs.minStepsTilesOff')}
-          </Typography>
-        )}
-      </Box>
-      <FormControlLabel
-        control={<Switch size="small" checked={filters.outdoorOnly} onChange={(e) => setFilters({ outdoorOnly: e.target.checked })} />}
-        label={<Typography variant="body2">{t('stairs.outdoorOnly')}</Typography>}
-      />
-      <FormControlLabel
-        control={<Switch size="small" checked={filters.hideNoBicycle} onChange={(e) => setFilters({ hideNoBicycle: e.target.checked })} />}
-        label={<Typography variant="body2">{t('stairs.hideNoBicycle')}</Typography>}
-      />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={sort}
-          onChange={(_, v) => (v === 'distance' ? sortByDistance() : v && set({ stairSort: v }))}
-          aria-label={t('stairs.sortLabel')}
-        >
+        <ToggleButtonGroup exclusive fullWidth value={sort} onChange={(_, v) => (v === 'distance' ? sortByDistance() : v && set({ stairSort: v }))} aria-label={t('stairs.sortLabel')} sx={{ '& .MuiToggleButton-root': { minHeight: 48 } }}>
           <ToggleButton value="size">{t('stairs.sortSize')}</ToggleButton>
-          <ToggleButton value="distance" data-testid="stairs-sort-distance">
-            {t('stairs.sortDistance')}
-          </ToggleButton>
+          <ToggleButton value="distance" data-testid="stairs-sort-distance">{t('stairs.sortDistance')}</ToggleButton>
         </ToggleButtonGroup>
         {locating && <CircularProgress size={18} />}
       </Box>
       {sort === 'distance' && origin && (
-        <Typography variant="caption" color="text.secondary">
-          {origin.fromLocation ? t('stairs.originLocation') : t('stairs.originMap')}
-        </Typography>
+        <Typography variant="caption" color="text.secondary">{origin.fromLocation ? t('stairs.originLocation') : t('stairs.originMap')}</Typography>
       )}
 
-      <Divider />
+      <Box sx={{ mx: '-16px !important', borderBottom: '1px solid', borderColor: 'divider' }}>
+        <Fold id="stairs-filters" title={t('stairs.filters')} open={filtersOpen} onToggle={() => setFiltersOpen(!filtersOpen)} testid="stairs-filters-toggle">
+          <Box sx={{ px: 2, pb: 1 }}>
+            <Typography id="stairs-min-label" color={view.mode === 'osm' ? 'text.primary' : 'text.disabled'}>
+              {filters.minSteps > 0 ? t('stairs.minSteps', { n: filters.minSteps }) : t('stairs.minStepsAny')}
+            </Typography>
+            <Box sx={{ px: 1 }}>
+              <Slider min={0} max={80} step={5} value={filters.minSteps} disabled={view.mode !== 'osm'} onChange={(_, v) => setFilters({ minSteps: v as number })} aria-labelledby="stairs-min-label" />
+            </Box>
+            {view.mode !== 'osm' && <Typography variant="caption" color="text.secondary">{t('stairs.minStepsTilesOff')}</Typography>}
+            <SwitchRow label={t('stairs.outdoorOnly')} checked={filters.outdoorOnly} onChange={(v) => setFilters({ outdoorOnly: v })} />
+            <SwitchRow label={t('stairs.hideNoBicycle')} checked={filters.hideNoBicycle} onChange={(v) => setFilters({ hideNoBicycle: v })} />
+          </Box>
+        </Fold>
+      </Box>
       <Typography variant="overline" color="text.secondary" data-testid="stairs-count">
         {t('stairs.count', { shown: Math.min(view.list.length, LIST_LIMIT), total: view.list.length })}
       </Typography>
@@ -181,35 +138,33 @@ export function StairsPanel() {
           {view.mode === 'tiles' ? t('stairs.emptyTiles') : t('stairs.empty')}
         </Typography>
       )}
-      <Stack spacing={1} data-testid="stairs-list">
+      <Box data-testid="stairs-list" sx={{ mx: '-16px !important' }}>
         {view.list.slice(0, LIST_LIMIT).map(({ stair: s, distance }) => (
-          <Card key={s.id} variant="outlined" sx={{ borderColor: s.id === selectedId ? STAIR_COLOR : 'divider' }}>
-            <CardActionArea onClick={() => select(s)} sx={{ p: 1.25 }} data-testid="stair-item">
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-                <Typography variant="subtitle2" noWrap sx={{ flex: 1, minWidth: 0 }}>
-                  {s.name ?? t('stairs.unnamed')}
-                  {stepsLabel(s) && <b> · {stepsLabel(s)}</b>}
-                </Typography>
-                {distance !== null && (
-                  <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {fmtDistance(distance)}
-                  </Typography>
-                )}
+          <ButtonBase
+            key={s.id}
+            onClick={() => select(s)}
+            aria-pressed={s.id === selectedId}
+            data-testid="stair-item"
+            sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 60, px: 2, py: 0.75, gap: 1.5, textAlign: 'left', borderTop: '1px solid', borderColor: 'divider', bgcolor: s.id === selectedId ? 'var(--bce-tint)' : 'transparent', '&:hover': { bgcolor: s.id === selectedId ? 'var(--bce-tint)' : 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}
+          >
+            <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+              <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 700, lineHeight: 1.25 }}>
+                {s.name ?? t('stairs.unnamed')}
+                {stepsLabel(s) && ` · ${stepsLabel(s)}`}
               </Box>
-              <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" sx={{ mt: 0.5 }}>
-                {s.drop !== null && (
-                  <Tooltip title={t('stairs.dropTip')}>
-                    <Chip size="small" label={t('stairs.drop', { m: s.drop.toLocaleString() })} />
-                  </Tooltip>
-                )}
-                <Chip size="small" variant="outlined" label={t('stairs.length', { d: fmtDistance(s.length) })} />
-                {s.surface && <Chip size="small" variant="outlined" label={surfaceLabel(s.surface, lang)} />}
-                {s.bicycle === 'no' && <Chip size="small" color="warning" variant="outlined" label={t('stairs.noBicycle')} />}
-              </Stack>
-            </CardActionArea>
-          </Card>
+              <Box component="span" sx={{ display: 'block', fontSize: 15, lineHeight: 1.3, color: 'text.secondary' }}>
+                {[s.drop !== null && t('stairs.drop', { m: s.drop.toLocaleString() }), t('stairs.length', { d: fmtDistance(s.length) }), s.surface && surfaceLabel(s.surface, lang), s.bicycle === 'no' && t('stairs.noBicycle')].filter(Boolean).join(', ')}
+              </Box>
+            </Box>
+            {distance !== null && <Box component="span" sx={{ fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' }}>{fmtDistance(distance)}</Box>}
+          </ButtonBase>
         ))}
-      </Stack>
+      </Box>
+      {view.mode === 'osm' && meta && (
+        <Typography variant="caption" color="text.secondary" component="p" data-testid="stairs-source">
+          {t('stairs.sourceOsm', { count: meta.count, date: fmtDate(meta.osmTimestamp ?? meta.lastRefreshed) })}. {t('stairs.dropTip')}
+        </Typography>
+      )}
       {view.data?.meta.lastError && view.mode === 'tiles' && !view.pending && (
         <Typography variant="caption" color="text.secondary">
           {t('stairs.error', { msg: view.data.meta.lastError.message })}
@@ -240,8 +195,8 @@ function StairDetail({ stair: s, distance, tileData, onClose }: { stair: Stair; 
   ];
   return (
     <Card variant="outlined" sx={{ borderColor: STAIR_COLOR }} data-testid="stair-detail" aria-label={t('stairs.details')}>
-      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, pt: 1 }}>
-        <Typography variant="subtitle2" sx={{ flex: 1, fontWeight: 700 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', pl: 1.5 }}>
+        <Typography variant="subtitle1" component="h2" sx={{ flex: 1 }}>
           {s.name ?? t('stairs.unnamed')}
           {distance !== null && (
             <Typography component="span" variant="caption" color="text.secondary">
@@ -250,9 +205,14 @@ function StairDetail({ stair: s, distance, tileData, onClose }: { stair: Stair; 
             </Typography>
           )}
         </Typography>
-        <IconButton size="small" aria-label={t('stairs.close')} onClick={onClose}>
-          <CloseIcon fontSize="small" />
+        <IconButton aria-label={t('stairs.close')} onClick={onClose} sx={{ width: 48, height: 48 }}>
+          <CloseIcon />
         </IconButton>
+      </Box>
+      <Box sx={{ px: 1.5, pb: 1 }}>
+        <Button fullWidth variant="contained" title={t('stairs.planHereTip')} startIcon={locating ? <CircularProgress size={18} /> : <DirectionsBikeIcon />} onClick={() => plan(s)} disabled={locating} data-testid="stair-plan" sx={{ minHeight: 56, fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 24 }}>
+          {t('stairs.planHere')}
+        </Button>
       </Box>
       <Table size="small">
         <TableBody>
@@ -276,15 +236,8 @@ function StairDetail({ stair: s, distance, tileData, onClose }: { stair: Stair; 
           </Typography>
         )}
         <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
-          <Tooltip title={t('stairs.planHereTip')}>
-            <span>
-              <Button size="small" variant="contained" startIcon={locating ? <CircularProgress size={14} /> : <DirectionsBikeIcon />} onClick={() => plan(s)} disabled={locating} data-testid="stair-plan">
-                {t('stairs.planHere')}
-              </Button>
-            </span>
-          </Tooltip>
           {s.osmIds[0] !== undefined && (
-            <Button size="small" component={Link} href={`https://www.openstreetmap.org/way/${s.osmIds[0]}`} target="_blank" rel="noopener noreferrer" endIcon={<OpenInNewIcon fontSize="small" />}>
+            <Button component={Link} href={`https://www.openstreetmap.org/way/${s.osmIds[0]}`} target="_blank" rel="noopener noreferrer" endIcon={<OpenInNewIcon fontSize="small" />}>
               {t('stairs.openOsm')}
             </Button>
           )}

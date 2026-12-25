@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { useMemo, useRef } from 'react';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -14,42 +14,17 @@ import { RouteStats } from '../../components/RouteStats';
 import { linesBounds } from '../../services/geometry';
 import { useI18n } from '../../i18n';
 import { gpxWarningText } from '../../i18n/format';
+import { FONT_HEAD } from '../../theme';
 
-export function GpxDropZone() {
+/** File picker; before the first file also a place to drop one (the whole map takes dropped files as well). */
+function GpxPicker({ another }: { another: boolean }) {
   const { t } = useI18n();
   const importGpx = useGpxImport();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
   return (
-    <Box
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setOver(false);
-        const f = e.dataTransfer.files?.[0];
-        if (f) importGpx(f);
-      }}
-      sx={{
-        border: '2px dashed',
-        borderColor: over ? 'primary.main' : 'divider',
-        bgcolor: over ? 'action.selected' : 'transparent',
-        borderRadius: 2,
-        p: 2,
-        textAlign: 'center',
-        transition: 'all .15s',
-      }}
-    >
-      <UploadFileIcon color="primary" />
-      <Typography variant="body2" sx={{ my: 0.5 }}>
-        {t('gpxPanel.drop')} <b>.gpx</b>
-      </Typography>
-      <Button variant="contained" size="small" onClick={() => inputRef.current?.click()} data-testid="gpx-pick">
-        {t('gpxPanel.pick')}
+    <Box>
+      <Button variant={another ? 'outlined' : 'contained'} fullWidth startIcon={<UploadFileIcon />} onClick={() => inputRef.current?.click()} data-testid="gpx-pick" sx={{ minHeight: another ? 48 : 56, fontSize: 16 }}>
+        {t(another ? 'gpxPanel.pickAnother' : 'gpxPanel.pick')}
       </Button>
       <input
         ref={inputRef}
@@ -88,84 +63,57 @@ export function GpxPanel() {
     set({ plannerMode: 'manual', manualLine: simplified, tab: 'planner', candidates: [], selectedCandidateId: null });
   };
 
+  const showOnMap = () =>
+    gpx &&
+    set({
+      activeRoute: {
+        kind: 'gpx',
+        name: gpx.name ?? gpx.fileName,
+        lines: gpx.segments.map((s) => s.map((p) => [p.lon, p.lat] as [number, number])),
+        elevations: gpx.segments.flat().map((p) => p.ele),
+      },
+      selectedSectionId: null,
+    });
+  const big = { minHeight: 56, fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 24 } as const;
+
   return (
-    <Stack spacing={1.5} sx={{ p: 2 }}>
-      <GpxDropZone />
+    <Stack spacing={1.5} sx={{ px: 2, pb: 2 }}>
       {!gpx && (
-        <Typography variant="body2" color="text.secondary">
-          {t('gpxPanel.intro')}
-        </Typography>
+        <>
+          <GpxPicker another={false} />
+          <Typography color="text.secondary">{t('gpxPanel.intro')}</Typography>
+        </>
       )}
-      {infra && infra.data.features.length === 0 && (
-        <Alert severity="warning">{t('gpxPanel.noData')}</Alert>
-      )}
+      {infra && infra.data.features.length === 0 && <Alert severity="warning">{t('gpxPanel.noData')}</Alert>}
       {gpx && (
         <>
           <Box>
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }} data-testid="gpx-name">
-                {gpx.name ?? gpx.fileName}
-              </Typography>
-              <Chip size="small" label={t('gpxPanel.userTrack')} variant="outlined" />
-              {!isGpx && <Chip size="small" color="warning" label={t('gpxPanel.otherOnMap')} />}
-            </Box>
+            <Typography variant="h5" component="h2" data-testid="gpx-name" sx={{ overflowWrap: 'anywhere' }}>{gpx.name ?? gpx.fileName}</Typography>
             <Typography variant="caption" color="text.secondary">
               {t('gpxPanel.info', { file: gpx.fileName, valid: gpx.stats.validPointCount, segments: gpx.stats.segmentCount })}
               {gpx.stats.invalidPointCount > 0 && t('gpxPanel.skipped', { count: gpx.stats.invalidPointCount })}
             </Typography>
           </Box>
           {gpx.warnings.length > 0 && (
-            <Alert severity="warning" variant="outlined" sx={{ '& .MuiAlert-message': { fontSize: 12 } }}>
-              {gpx.warnings.map((w) => (
-                <div key={w.code}>{gpxWarningText(w, t)}</div>
-              ))}
+            <Alert severity="warning" variant="outlined">
+              {gpx.warnings.map((w) => <div key={w.code}>{gpxWarningText(w, t)}</div>)}
             </Alert>
           )}
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            {isGpx && (
-              <Button size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={openTrip} data-testid="gpx-trip">
-                {t('trip.show')}
-              </Button>
-            )}
-            {!isGpx && (
-              <Button
-                size="small"
-                variant="contained"
-                onClick={() =>
-                  set({
-                    activeRoute: {
-                      kind: 'gpx',
-                      name: gpx.name ?? gpx.fileName,
-                      lines: gpx.segments.map((s) => s.map((p) => [p.lon, p.lat] as [number, number])),
-                      elevations: gpx.segments.flat().map((p) => p.ele),
-                    },
-                    selectedSectionId: null,
-                  })
-                }
-              >
-                {t('gpxPanel.show')}
-              </Button>
-            )}
-            <Button size="small" startIcon={<CenterFocusStrongIcon />} onClick={() => { const b = active && linesBounds(active.lines); if (b) fitTo(b); }}>
-              {t('gpxPanel.zoom')}
-            </Button>
-            <Button size="small" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="gpx-export">
-              {t('gpxPanel.export')}
-            </Button>
-            <Button size="small" startIcon={<EditRoadIcon />} onClick={useInPlanner}>
-              {t('gpxPanel.usePlanner')}
-            </Button>
-            <Button
-              size="small"
-              color="error"
-              startIcon={<DeleteOutlineIcon />}
-              onClick={() => set({ gpx: null, activeRoute: isGpx ? null : active, selectedSectionId: null })}
-            >
-              {t('gpxPanel.remove')}
-            </Button>
-          </Stack>
+          {!isGpx && <Typography color="text.secondary">{t('gpxPanel.otherOnMap')}</Typography>}
+          {isGpx ? (
+            <Button variant="contained" fullWidth endIcon={<ArrowForwardIcon />} onClick={openTrip} data-testid="gpx-trip" sx={big}>{t('planner.openTrip')}</Button>
+          ) : (
+            <Button variant="contained" fullWidth onClick={showOnMap} sx={big}>{t('gpxPanel.show')}</Button>
+          )}
           {isGpx && analysis && <RouteStats analysis={analysis} elevation={elev} />}
           {isGpx && !elev && <Typography variant="caption" color="text.secondary">{t('gpxPanel.noElevation')}</Typography>}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', mx: '-8px !important', '& .MuiButton-root': { px: 1, minHeight: 48 } }}>
+            {isGpx && <Button startIcon={<CenterFocusStrongIcon />} onClick={() => { const b = linesBounds(active.lines); if (b) fitTo(b); }}>{t('gpxPanel.zoom')}</Button>}
+            {isGpx && <Button startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="gpx-export">{t('gpxPanel.export')}</Button>}
+            <Button startIcon={<EditRoadIcon />} onClick={useInPlanner}>{t('gpxPanel.usePlanner')}</Button>
+            <Button startIcon={<DeleteOutlineIcon />} onClick={() => set({ gpx: null, activeRoute: isGpx ? null : active, selectedSectionId: null })}>{t('gpxPanel.remove')}</Button>
+          </Box>
+          <GpxPicker another />
         </>
       )}
     </Stack>

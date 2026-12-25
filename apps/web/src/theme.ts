@@ -33,6 +33,8 @@ export function createAppTheme(night: boolean): Theme {
       h6: { ...head, fontSize: 24 },
       subtitle1: { ...head, fontSize: 21 },
       subtitle2: { ...head, fontSize: 19 },
+      body2: { fontSize: 15 },
+      caption: { fontSize: 14, lineHeight: 1.4 },
       button: { textTransform: 'none', fontWeight: 600 },
       overline: { ...head, textTransform: 'none', letterSpacing: 0, fontSize: 17 },
     },
@@ -52,14 +54,15 @@ export function createAppTheme(night: boolean): Theme {
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
+          root: { minHeight: 44 },
           containedPrimary: { backgroundColor: c.red, color: c.onRed, '&:hover': { backgroundColor: c.redHover } },
         },
       },
-      MuiAccordion: { styleOverrides: { root: { border: 0 } } },
+      // the default thumb is white: lost on the day paper when off
+      MuiSwitch: { styleOverrides: { switchBase: { color: c.soft } } },
+      MuiToggleButton: { styleOverrides: { root: { minHeight: 44, fontSize: 15, color: c.ink, '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: c.ink, color: c.paper } } } },
       MuiTooltip: { styleOverrides: { tooltip: { fontSize: 13, backgroundColor: c.ink, color: c.paper } } },
-      MuiTab: { styleOverrides: { root: { ...head, minHeight: 44, fontSize: 18, padding: '6px 10px', minWidth: 0 } } },
-      MuiTabs: { styleOverrides: { root: { minHeight: 44 }, indicator: { height: 4 } } },
-      MuiTableCell: { styleOverrides: { root: { borderColor: c.line } } },
+      MuiTableCell: { styleOverrides: { root: { borderColor: c.line, fontSize: 15 } } },
     },
   });
 }

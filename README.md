@@ -15,7 +15,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Cyklo and Topo basemaps, day and night**: both are OpenFreeMap restyled in the browser. *Cyklo*
   (default) is a quiet neutral map on which only the cycling layers carry strong colours. *Topo* is
   a hiking map with green woods, relief and contour lines, computed in the browser from the same
-  elevation tiles as the relief. The app starts in the night sheet; "Denní list / Noční list" in the
+  elevation tiles as the relief. The app starts in the night sheet; "Den / Noc" in the
   menu switches the whole interface and the map, and the choice is remembered.
 - **Two main screens, no tabs**: *Kam* (where to) and *Trasa* (route). Everything else is behind one
   "Mapa" (Map) button on the map.
@@ -30,8 +30,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     match with the city records, noise, OSM classes and the score. Taps on the map add points only
     while planning, so a stray tap never changes a finished route.
   - **Mapa a nástroje** (map and tools): three map modes, *Do práce* (city infrastructure), *Výlet*
-    (marked routes and stops) and *Šotolina* (surface); GPX analysis, stairs, statistics, settings;
-    legend, basemap, map layers and their transparency, single city layers and the data status.
+    (marked routes and stops) and *Šotolina* (surface), with a legend of just what the mode shows;
+    every layer one by one, transparency and the data status folded under "Další vrstvy"; the tools
+    (GPX analysis, stairs, statistics, settings); day or night, basemap and place search.
 - **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
   marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
   the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. Works for planned,
@@ -52,7 +53,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
   share; a clearly quieter variant is called "Nejtišší".
-- **Cycling layer from OpenStreetMap**: three separate switches under "Vrstvy mapy" (Map layers), all
+- **Cycling layer from OpenStreetMap**: three separate switches under "Další vrstvy" (More layers), all
   off by default: **Cyklotrasy** (marked cycle and MTB routes with all their numbers), **Povrch**
   (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
   water, restaurants, cafés, pubs, bike shops, self-service repair, bike parking, train stations;
@@ -262,7 +263,7 @@ size, SHA-256) to the release with the fixed tag `cycle-tiles`. Pull requests th
 only build it and keep the result as a workflow artifact. Neither tiles nor OSM extracts are committed.
 **The first release needs one manual run after the workflow is on `main`**; until then the app says
 that the data is not available. GitHub pauses scheduled workflows in a public repository after 60 days
-without activity; the layer then keeps its last data, and the legend shows their date.
+without activity; the layer then keeps its last data, and the legend in the menu shows their date.
 
 **Area.** `bbox` in `tiles/config.json` (now 16.0,48.75,17.2,49.6) is the only place to change. The
 extract already covers the whole country. Every build prints what it holds at `samplePlaces` and fails

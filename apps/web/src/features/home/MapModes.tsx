@@ -1,6 +1,4 @@
-import { Box, ButtonBase, Typography } from '@mui/material';
-import { CATEGORY_ORDER, categoryLabel } from '@bce/shared';
-import { LineSwatch } from '../../components/LineSwatch';
+import { Box, ButtonBase } from '@mui/material';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 import { MAP_MODES, currentMode, type MapMode } from '../../services/mapModes';
@@ -49,25 +47,6 @@ export function MapModes() {
           </ButtonBase>
         );
       })}
-    </Box>
-  );
-}
-
-/** Line styles of the city's cycling infrastructure that are switched on. */
-export function InfraLegend() {
-  const { lang } = useI18n();
-  const showInfra = useAppStore((s) => s.showInfra);
-  const visible = useAppStore((s) => s.visibleCategories);
-  const shown = CATEGORY_ORDER.filter((c) => visible[c]);
-  if (!showInfra || !shown.length) return null;
-  return (
-    <Box data-testid="infra-legend" sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.25 }}>
-      {shown.map((c) => (
-        <Box key={c} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <LineSwatch category={c} width={24} />
-          <Typography variant="caption">{categoryLabel(c, lang)}</Typography>
-        </Box>
-      ))}
     </Box>
   );
 }

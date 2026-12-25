@@ -78,6 +78,14 @@ export async function openMenu(page: Page) {
   await expect(page.getByTestId('menu-panel')).toBeVisible();
 }
 
+/** The menu with the switches of single layers unfolded. */
+export async function openLayers(page: Page) {
+  await openMenu(page);
+  const fold = page.getByTestId('layers-toggle');
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+  await expect(page.getByTestId('map-layers')).toBeVisible();
+}
+
 export async function openTool(page: Page, id: 'gpx' | 'stairs' | 'stats' | 'settings') {
   await openMenu(page);
   await page.getByTestId(`tool-${id}`).click();

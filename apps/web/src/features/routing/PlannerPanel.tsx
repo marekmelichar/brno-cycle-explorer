@@ -1,16 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Box, Button, ButtonBase, CircularProgress, Collapse, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CloseIcon from '@mui/icons-material/Close';
 import DownloadIcon from '@mui/icons-material/Download';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SaveIcon from '@mui/icons-material/SaveOutlined';
 import ShareIcon from '@mui/icons-material/Share';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
 import type { RouteCandidate } from '@bce/shared';
 import { analyzeRoute, elevationStats, scoreRoute, type RouteAnalysis, type RouteScore } from '@bce/geo';
+import { Fold } from '../../components/Fold';
 import { RouteStats } from '../../components/RouteStats';
 import { useActiveAnalysis, useAppConfig, useInfraIndex } from '../../hooks/data';
 import { useRoutePlanner } from '../../hooks/routePlanner';
@@ -140,40 +139,34 @@ function Details({ selected }: { selected?: Scored }) {
   const elevation = useMemo(() => (active?.elevations ? elevationStats(active.elevations) : null), [active?.elevations]);
   const osm = useMemo(() => (open && active?.kind === 'calculated' ? unverifiedOsmBreakdown(active, analysis) : null), [open, active, analysis]);
   return (
-    <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
-      <ButtonBase onClick={() => set(open ? { planDetails: false } : { planDetails: true, sheet: 'full' })} aria-expanded={open} aria-controls="plan-details" data-testid="plan-details-toggle" sx={{ display: 'flex', width: '100%', minHeight: 52, px: 2, justifyContent: 'space-between', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}>
-        <Typography variant="subtitle1" component="span">{t('planner.details')}</Typography>
-        {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-      </ButtonBase>
-      <Collapse in={open} id="plan-details" unmountOnExit>
-        <Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-          {analysis && <RouteStats analysis={analysis} elevation={elevation} compact />}
-          {selected && (
-            <Box>
-              <Typography variant="body2">{t('planner.withRecord', { pct: fmtPct(selected.score?.infraShare ?? 0), variant: variantLabel(selected.c, t) })}</Typography>
-              {selected.c.noise && <Typography variant="body2" data-testid="candidate-noise">{t('planner.noise', { quiet: fmtPct(selected.c.noise.quietShare), loud: fmtPct(selected.c.noise.loudShare) })}</Typography>}
-            </Box>
-          )}
-          {selected?.score && (
-            <Typography variant="body2" color="text.secondary">
-              {t('planner.score', { v: Math.round(selected.score.score) })}. {t(`score.${selected.score.explanation}`)}{t('planner.scoreNote')}
-            </Typography>
-          )}
-          {osm && osm.length > 0 && (
-            <Box data-testid="osm-breakdown">
-              <Typography variant="overline" color="text.secondary" component="h2">{t('planner.osmTitle')}</Typography>
-              {osm.map((b) => (
-                <Box key={b.cls} sx={{ display: 'flex' }}>
-                  <Typography variant="body2" sx={{ flex: 1 }}>{b.label}</Typography>
-                  <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>{fmtDistance(b.length)}</Typography>
-                </Box>
-              ))}
-              <Typography variant="body2" color="text.secondary">{t('planner.osmNote')}</Typography>
-            </Box>
-          )}
-        </Box>
-      </Collapse>
-    </Box>
+    <Fold id="plan-details" title={t('planner.details')} open={open} onToggle={() => set(open ? { planDetails: false } : { planDetails: true, sheet: 'full' })} testid="plan-details-toggle">
+      <Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        {analysis && <RouteStats analysis={analysis} elevation={elevation} compact />}
+        {selected && (
+          <Box>
+            <Typography variant="body2">{t('planner.withRecord', { pct: fmtPct(selected.score?.infraShare ?? 0), variant: variantLabel(selected.c, t) })}</Typography>
+            {selected.c.noise && <Typography variant="body2" data-testid="candidate-noise">{t('planner.noise', { quiet: fmtPct(selected.c.noise.quietShare), loud: fmtPct(selected.c.noise.loudShare) })}</Typography>}
+          </Box>
+        )}
+        {selected?.score && (
+          <Typography variant="body2" color="text.secondary">
+            {t('planner.score', { v: Math.round(selected.score.score) })}. {t(`score.${selected.score.explanation}`)}{t('planner.scoreNote')}
+          </Typography>
+        )}
+        {osm && osm.length > 0 && (
+          <Box data-testid="osm-breakdown">
+            <Typography variant="overline" color="text.secondary" component="h2">{t('planner.osmTitle')}</Typography>
+            {osm.map((b) => (
+              <Box key={b.cls} sx={{ display: 'flex' }}>
+                <Typography variant="body2" sx={{ flex: 1 }}>{b.label}</Typography>
+                <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>{fmtDistance(b.length)}</Typography>
+              </Box>
+            ))}
+            <Typography variant="body2" color="text.secondary">{t('planner.osmNote')}</Typography>
+          </Box>
+        )}
+      </Box>
+    </Fold>
   );
 }
 

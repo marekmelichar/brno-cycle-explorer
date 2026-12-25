@@ -63,7 +63,7 @@ export function SectionDetail() {
         {sec.maxAngle !== null && t('section.maxAngle', { v: sec.maxAngle.toFixed(0) })}
         {sec.featureIds.length > 0 && t('section.records', { ids: sec.featureIds.slice(0, 6).join(', #') })}
       </Typography>
-      <Typography variant="body2" sx={{ mt: 0.5, fontSize: 12.5 }}>
+      <Typography variant="body2" sx={{ mt: 0.5 }}>
         {t('section.why', { text: reasonText(sec.reasons[0], t, lang) })}
       </Typography>
       {osm && (
@@ -145,7 +145,7 @@ export function AnalysisPanel() {
           </Typography>
         )}
         <Tooltip title={open ? t('analysis.collapse') : t('analysis.expandTip')}>
-          <IconButton size="small" onClick={() => set({ analysisOpen: !open })} aria-label={open ? t('analysis.collapse') : t('analysis.expand')} aria-expanded={open}>
+          <IconButton sx={{ width: 44, height: 44 }} onClick={() => set({ analysisOpen: !open })} aria-label={open ? t('analysis.collapse') : t('analysis.expand')} aria-expanded={open}>
             {open ? <ExpandMoreIcon /> : <ExpandLessIcon />}
           </IconButton>
         </Tooltip>

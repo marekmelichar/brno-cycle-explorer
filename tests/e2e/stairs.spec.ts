@@ -75,6 +75,7 @@ test.describe('stairs finder', () => {
     await expect(page.getByTestId('stair-item').nth(1)).toContainText('8 schodů');
     await expect(page.getByTestId('stair-item').nth(1)).toContainText('zákaz kol');
     // minimum 10 steps → the small one goes
+    await page.getByTestId('stairs-filters-toggle').click();
     await page.getByRole('slider').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');

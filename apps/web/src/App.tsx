@@ -81,7 +81,8 @@ function useWindowDrop() {
         }
       },
       onDragLeave: (e: React.DragEvent) => {
-        if (e.currentTarget === e.target) setDragging(false);
+        // moving between elements of the app is a leave, too; null = out of the window
+        if (!e.relatedTarget) setDragging(false);
       },
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
@@ -147,7 +148,8 @@ export function App() {
   );
 
   return (
-    <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', overflow: 'hidden' }}>
+    <Box sx={{ position: 'relative', height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', overflow: 'hidden' }} {...drop.handlers}>
+      {drop.dragging && <DropOverlay />}
       {desktop ? (
         <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
           <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
@@ -158,17 +160,15 @@ export function App() {
             <SidebarResizer />
           </Box>
           <Box component="main" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <Box sx={{ flex: 1, position: 'relative', minHeight: 0 }} {...drop.handlers}>
+            <Box sx={{ flex: 1, position: 'relative', minHeight: 0 }}>
               <MapView />
-              {drop.dragging && <DropOverlay />}
             </Box>
             {trip ? <TripProfilePanel /> : sections && <AnalysisPanel />}
           </Box>
         </Box>
       ) : (
-        <Box component="main" sx={{ flex: 1, position: 'relative', minHeight: 0 }} {...drop.handlers}>
+        <Box component="main" sx={{ flex: 1, position: 'relative', minHeight: 0 }}>
           <MapView />
-          {drop.dragging && <DropOverlay />}
           <Paper
             elevation={12}
             data-testid="bottom-sheet"
@@ -177,7 +177,7 @@ export function App() {
               left: 0,
               right: 0,
               bottom: 0,
-              height: sheet === 'peek' ? peekHeight : sheet === 'half' ? '52%' : '88%',
+              height: sheet === 'peek' ? peekHeight : sheet === 'half' ? (tab === 'menu' && !trip ? '64%' : '52%') : '88%',
               transition: 'height .25s ease',
               // not 0: with a fully square sheet Chromium without a GPU drops the map canvas above it
               borderRadius: '2px 2px 0 0',

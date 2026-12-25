@@ -204,7 +204,7 @@ export function NoiseMapLegend({ zoomedOut }: { zoomedOut: boolean }) {
         {bands.map((b) => (
           <Box key={b.id} sx={{ flex: 1, minWidth: 22 }}>
             <Box sx={{ height: 8, bgcolor: b.color, opacity: 0.8 }} />
-            <Typography variant="caption" sx={{ fontSize: 10, color: 'text.secondary' }}>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {b.min}
             </Typography>
           </Box>
@@ -212,7 +212,7 @@ export function NoiseMapLegend({ zoomedOut }: { zoomedOut: boolean }) {
       </Box>
       {/* phones: the description would cover too much map; the zoom hint is still needed */}
       {(zoomedOut || !mobile) && (
-        <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5 }}>
+        <Typography variant="caption" color="text.secondary" component="div">
           {zoomedOut ? t('noise.zoomIn') : t('noise.mapHint')}
         </Typography>
       )}
@@ -276,7 +276,7 @@ export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse
             {levels.map(([l, c]) => (
               <Box key={l} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box sx={{ width: 16, height: 9, borderRadius: 5, bgcolor: c, opacity: 0.55, filter: 'blur(0.8px)' }} />
-                <Typography variant="caption" sx={{ fontSize: 10.5 }}>
+                <Typography variant="caption">
                   {t(`traffic.level.${l}`)}
                 </Typography>
               </Box>
@@ -284,14 +284,14 @@ export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse
             {(Object.keys(TRAFFIC_KIND_COLORS) as Array<keyof typeof TRAFFIC_KIND_COLORS>).map((k) => (
               <Box key={k} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: TRAFFIC_KIND_COLORS[k], border: '1.5px solid #fff', boxShadow: '0 0 0 1px rgba(0,0,0,0.25)' }} />
-                <Typography variant="caption" sx={{ fontSize: 10.5 }}>
+                <Typography variant="caption">
                   {t(`traffic.kind.${k}`)}
                 </Typography>
               </Box>
             ))}
           </Box>
           {hidden > 0 && !mobile && (
-            <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 10.5, mt: 0.25 }}>
+            <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.25 }}>
               {t('traffic.hidden', { count: hidden })}
             </Typography>
           )}
