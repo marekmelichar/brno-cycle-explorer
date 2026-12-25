@@ -22,6 +22,8 @@ body { overscroll-behavior: none; }
 .maplibregl-map .maplibregl-ctrl-scale { background: color-mix(in srgb, var(--bce-paper) 85%, transparent); color: var(--bce-ink); border-color: var(--bce-ink); }
 .maplibregl-map .maplibregl-ctrl-attrib { font-size: 11px; }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--bce-paper); color: var(--bce-soft); }
+/* phones: small print, folded into its button after a while */
+@media (max-width: 899px) { .maplibregl-map .maplibregl-ctrl-attrib { font-size: 9.5px; line-height: 1.35; } }
 .maplibregl-map .maplibregl-ctrl-attrib a { color: inherit; }
 .maplibregl-map .maplibregl-ctrl-attrib-button { filter: var(--bce-icon-filter); }
 @media (max-width: 899px) {

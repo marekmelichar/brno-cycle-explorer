@@ -46,3 +46,38 @@ test('home: set a place, ride to it, switch the map mode', async ({ page }) => {
   await expect(page.getByTestId('place-work')).toContainText(/~\d+,\d km/);
   expect(errors).toEqual([]);
 });
+
+test('home: advice from the forecast, a loop for the time there is, more saved routes', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  const noon = new Date();
+  noon.setHours(12, 5, 0, 0);
+  await page.clock.setFixedTime(noon);
+  const start = new Date(noon);
+  start.setMinutes(0, 0, 0);
+  const hours = Array.from({ length: 24 }, (_, i) => ({ time: new Date(start.getTime() + i * 3_600_000).toISOString(), temperature: 12, windSpeed: 2, windFrom: 0, precipitation: i === 3 || i === 4 ? 2 : 0, symbol: 'cloudy' }));
+  await page.route('**/api/weather**', (r) => r.fulfill({ json: { location: [16.6, 49.2], updatedAt: null, attribution: '', hours } }));
+  let asked: any = null;
+  const line = [[16.6081, 49.2003], [16.62, 49.21], [16.63, 49.2], [16.6081, 49.2003]];
+  await page.route('**/api/route', (r) => {
+    asked = r.request().postDataJSON();
+    return r.fulfill({ json: { provider: 'brouter', attribution: '', warnings: [], candidates: [{ id: 'loop-n', variant: 'n', variantCode: 'loop.n', coordinates: line, elevation: null, elevationInterval: null, distance: 15800, targetDistance: 16000, duration: 3000, provider: 'brouter' }] } });
+  });
+  await page.addInitScript((l) => {
+    const savedRoutes = ['A', 'B', 'C', 'D'].map((name) => ({ id: name, name: `Trasa ${name}`, savedAt: '', kind: 'calculated', lines: [l], waypoints: [], distance: 5000 }));
+    if (!localStorage.getItem('bce-settings-v1')) localStorage.setItem('bce-settings-v1', JSON.stringify({ state: { savedRoutes }, version: 8 }));
+  }, line);
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.getByTestId('ride-advice')).toHaveText('Ano, do 15:00. Pak déšť.');
+  await expect(page.getByTestId('saved-trip')).toContainText('Trasa A');
+  await expect(page.getByTestId('saved-other')).toHaveCount(2);
+  await page.screenshot({ path: 'tests/screenshots/home-advice.png' });
+  await page.getByTestId('loop-60').click();
+  await expect(page.getByTestId('candidate')).toHaveCount(1, { timeout: 20_000 });
+  expect(asked).toMatchObject({ roundTrip: true, targetDistance: 16000 });
+  expect(asked.waypoints).toHaveLength(1);
+  await page.getByTestId('panel-back').click();
+  await page.getByTestId('saved-other').first().click();
+  await expect(page.getByTestId('trip-panel')).toBeVisible();
+  expect(errors).toEqual([]);
+});

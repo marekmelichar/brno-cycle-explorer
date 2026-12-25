@@ -12,7 +12,9 @@ import { App } from './App';
 import './i18n';
 import { NotifierProvider } from './components/Notifier';
 import { RoutePlannerProvider } from './hooks/routePlanner';
+import { listenForInstall } from './services/install';
 
+listenForInstall();
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 
 createRoot(document.getElementById('root')!).render(

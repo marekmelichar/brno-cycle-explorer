@@ -173,6 +173,10 @@ export class BrouterProvider implements RoutingProvider {
     this.fetchFn = fetchFn ?? ((i, init) => fetch(i, init));
   }
 
+  get parallel() {
+    return this.own;
+  }
+
   get description() {
     return `BRouter – cyklistické profily nad OSM, ${this.own ? 'vlastní server' : `server ${this.baseUrl}`}`;
   }

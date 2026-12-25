@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Box, Button, ButtonBase, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
+import InstallIcon from '@mui/icons-material/AddToHomeScreen';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
@@ -11,6 +12,8 @@ import { CATEGORY_ORDER } from '@bce/shared';
 import { Fold } from '../../components/Fold';
 import { SearchBox } from '../../components/SearchBox';
 import { useAppConfig, useInfraProblem } from '../../hooks/data';
+import { useNotify } from '../../components/Notifier';
+import { useInstall } from '../../services/install';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT } from '../../theme';
@@ -85,6 +88,8 @@ function Look() {
 
 /** What the map shows and what the lines mean, then the tools used once in a while. Opened by "Mapa" on the map. */
 export function MenuPanel() {
+  const app = useInstall();
+  const notify = useNotify();
   const { t } = useI18n();
   const { data: config } = useAppConfig();
   const set = useAppStore((s) => s.set);
@@ -105,6 +110,7 @@ export function MenuPanel() {
           <Tool icon={<StairsIcon />} label={t('tabs.stairs')} testid="tool-stairs" onClick={() => setTab('stairs')} />
           <Tool icon={<BarChartIcon />} label={t('tabs.stats')} testid="tool-stats" onClick={() => setTab('stats')} />
           <Tool icon={<SettingsIcon />} label={t('top.settings')} testid="tool-settings" onClick={() => set({ settingsOpen: true })} />
+          {app && <Tool icon={<InstallIcon />} label={t('menu.install')} testid="tool-install" onClick={() => (app.by === 'share' ? notify(t('menu.installShare'), 'info') : app.install())} />}
         </Box>
       </Section>
       <Look />

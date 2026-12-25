@@ -22,12 +22,12 @@ export async function planLoops(engine: RoutingProvider, req: RouteRequest): Pro
   const warnings: string[] = [];
   let lastError: unknown;
 
-  for (const dir of LOOP_DIRECTIONS) {
+  const plan = async (bearing: number): Promise<RouteCandidate | null> => {
     let radius = loopRadius(target);
     let best: RouteCandidate | null = null;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const c = await engine.routeOnce([start, ...loopWaypoints(start, dir.bearing, radius), start], req);
+        const c = await engine.routeOnce!([start, ...loopWaypoints(start, bearing, radius), start], req);
         if (!best || Math.abs(c.distance - target) < Math.abs(best.distance - target)) best = c;
         if (Math.abs(c.distance / target - 1) <= LOOP_TOLERANCE) break;
         radius = rescaleRadius(radius, target, c.distance);
@@ -36,6 +36,12 @@ export async function planLoops(engine: RoutingProvider, req: RouteRequest): Pro
         break; // e.g. a helper point in a place without roads: skip this direction
       }
     }
+    return best;
+  };
+  // our own server takes the directions side by side; a public one gets them one by one
+  const started = engine.parallel ? LOOP_DIRECTIONS.map((d) => plan(d.bearing)) : null;
+  for (const [i, dir] of LOOP_DIRECTIONS.entries()) {
+    const best = await (started?.[i] ?? plan(dir.bearing));
     if (best) {
       candidates.push({ ...best, id: `loop-${dir.code}`, variant: `Okruh – směr ${dir.code}`, variantCode: `loop.${dir.code}`, alternative: 0, targetDistance: target });
     } else {
