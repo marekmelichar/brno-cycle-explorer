@@ -1,5 +1,6 @@
 import type { Map as MlMap, StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, type InfraCategory } from '@bce/shared';
+import { overlayAnchor } from './basemapStyle';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -88,7 +89,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
 
   // Insert every overlay BELOW the basemap's first label layer, so street names, road numbers and
   // place labels stay readable on top of the cycling lines.
-  const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+  const firstLabel = overlayAnchor(map.getStyle().layers);
   const add = (layer: Parameters<MlMap['addLayer']>[0]) => {
     if (!map.getLayer(layer.id)) map.addLayer(layer, firstLabel);
   };

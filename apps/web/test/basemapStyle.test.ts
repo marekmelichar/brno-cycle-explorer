@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StyleSpecification } from 'maplibre-gl';
-import { applyCyclingVariant, styleForBasemap } from '../src/features/map/basemapStyle';
+import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { applyCyclingVariant, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
 
 const base: StyleSpecification = {
   version: 8,
@@ -44,5 +44,21 @@ describe('cycling basemap variant', () => {
     const plain = { id: 'x', label: 'x', url: 'u', dark: false };
     expect(styleForBasemap(base, plain)).toBe(base);
     expect(styleForBasemap(base, { ...plain, variant: 'cycling' })).not.toBe(base);
+  });
+});
+
+describe('overlayAnchor', () => {
+  const label = (id: string) => ({ id, type: 'symbol', source: 'o' }) as unknown as LayerSpecification;
+  const road = (id: string) => ({ id, type: 'line', source: 'o', 'source-layer': 'transportation' }) as unknown as LayerSpecification;
+  it('is the first label when roads lie below it, even with bridges above', () => {
+    expect(overlayAnchor([road('road'), label('one_way'), road('bridge'), label('street')])).toBe('one_way');
+  });
+  it('skips labels that lie below all roads (OpenFreeMap Dark)', () => {
+    expect(overlayAnchor([label('water_name'), road('minor'), label('one_way'), road('major'), label('street')])).toBe('street');
+  });
+  it('copes with styles without roads or labels', () => {
+    expect(overlayAnchor([label('a')])).toBe('a');
+    expect(overlayAnchor([road('r')])).toBeUndefined();
+    expect(overlayAnchor([label('a'), road('r')])).toBeUndefined();
   });
 });

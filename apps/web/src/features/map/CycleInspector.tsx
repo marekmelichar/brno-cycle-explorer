@@ -3,7 +3,7 @@ import { Box, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from
 import CloseIcon from '@mui/icons-material/Close';
 import { surfaceLabel } from '@bce/geo';
 import { useI18n } from '../../i18n';
-import { useInfrastructure } from '../../hooks/data';
+import { useAppConfig, useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { POI_ICONS, googleMapsUrl, osmUrl, type CycleDetail, type CyclePoiInfo, type CycleRouteInfo, type CycleWayInfo } from './cycleLayers';
 
@@ -112,7 +112,7 @@ export function CycleDetailBody() {
   );
 }
 
-/** The OSM part under the attributes of a city record. */
+/** The OSM part inside the detail of a city record, above its raw attributes. */
 export function CycleDetailSection() {
   const d = useCycleDetail();
   if (!d) return null;
@@ -120,6 +120,7 @@ export function CycleDetailSection() {
     <>
       <Divider sx={{ my: 1 }} />
       <CycleDetailBody />
+      <Divider sx={{ my: 1 }} />
     </>
   );
 }
@@ -131,12 +132,13 @@ export function CycleInspector() {
   const set = useAppStore((s) => s.set);
   const selected = useAppStore((s) => s.selectedFeatureId);
   const { data } = useInfrastructure();
+  const weather = useAppConfig().data?.weather.available; // its chip has the corner
   if (!d || data?.data.features.some((f) => f.properties.id === selected)) return null;
   return (
     <Paper
       data-testid="cycle-inspector"
       elevation={6}
-      sx={{ position: 'absolute', top: 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5, pr: 5 }}
+      sx={{ position: 'absolute', top: weather ? 56 : 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5, pr: 5 }}
     >
       <IconButton size="small" aria-label={t('feature.close')} onClick={() => set({ cycleDetail: null })} sx={{ position: 'absolute', top: 6, right: 6 }}>
         <CloseIcon fontSize="small" />

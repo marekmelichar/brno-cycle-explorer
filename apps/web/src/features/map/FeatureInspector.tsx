@@ -4,7 +4,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import { CATEGORIES, categoryDescription, categoryLabel } from '@bce/shared';
 import { useI18n } from '../../i18n';
-import { useInfrastructure } from '../../hooks/data';
+import { useAppConfig, useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { fmtDistance } from '../../services/format';
 import { linesBounds } from '../../services/geometry';
@@ -17,6 +17,7 @@ export function FeatureInspector() {
   const fitTo = useAppStore((s) => s.fitTo);
   const { t, lang } = useI18n();
   const { data } = useInfrastructure();
+  const weather = useAppConfig().data?.weather.available; // its chip has the corner
   const feature = useMemo(() => data?.data.features.find((f) => f.properties.id === id) ?? null, [data, id]);
   if (!feature) return null;
   const p = feature.properties;
@@ -26,7 +27,7 @@ export function FeatureInspector() {
     <Paper
       data-testid="feature-inspector"
       elevation={6}
-      sx={{ position: 'absolute', top: 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5 }}
+      sx={{ position: 'absolute', top: weather ? 56 : 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5 }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <LineSwatch category={p.category} />
@@ -49,6 +50,7 @@ export function FeatureInspector() {
         <Chip size="small" label={p.source === 'official' ? t('feature.official') : t('feature.imported')} color={p.source === 'official' ? 'success' : 'warning'} variant="outlined" />
         <Chip size="small" label={cat.physicallySeparated ? t('feature.offRoad') : t('feature.onRoad')} variant="outlined" />
       </Box>
+      <CycleDetailSection />
       <Typography variant="overline" color="text.secondary">
         {t('feature.attributes')}
       </Typography>
@@ -66,7 +68,6 @@ export function FeatureInspector() {
           </TableRow>
         </TableBody>
       </Table>
-      <CycleDetailSection />
     </Paper>
   );
 }

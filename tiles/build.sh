@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# rides out short outages, refused connections included (the default --retry gives up on those)
+fetch() { curl --fail --location --silent --show-error --retry 8 --retry-all-errors --retry-delay "${RETRY_DELAY:-60}" "$@"; }
 conf() { node -p "const c = require('./tiles/config.json'); [c['$1']].flat().join(',')"; }
 out=tiles/build
 mkdir -p "$out"
@@ -12,7 +14,7 @@ rm -f "$out"/*.pmtiles "$out"/cycle.json
 jar="$out/planetiler.jar"
 check_jar() { echo "$(conf planetilerSha256)  $jar" | sha256sum --check --status; }
 if ! { [ -f "$jar" ] && check_jar; }; then
-  curl --fail --location --silent --show-error --retry 3 --output "$jar" "$(conf planetilerUrl)"
+  fetch --output "$jar" "$(conf planetilerUrl)"
   check_jar || { echo "Planetiler: checksum mismatch" >&2; exit 1; }
 fi
 
@@ -23,8 +25,8 @@ if [ -n "${OSM_PBF:-}" ]; then
   cp "$OSM_PBF" "$pbf"
 else
   url="$(conf extractUrl)"
-  curl --fail --location --silent --show-error --retry 3 --output "$pbf" "$url"
-  expected="$(curl --fail --location --silent --show-error --retry 3 "$url.md5" | cut -d' ' -f1)"
+  fetch --output "$pbf" "$url"
+  expected="$(fetch "$url.md5" | cut -d' ' -f1)"
   echo "$expected  $pbf" | md5sum --check --status || { echo "OSM extract: checksum mismatch" >&2; exit 1; }
 fi
 
