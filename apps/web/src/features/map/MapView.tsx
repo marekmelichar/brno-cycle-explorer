@@ -562,8 +562,8 @@ export function MapView() {
     map.resize(); // a panel under the map may have just changed its height
     const mobile = window.innerWidth < 900;
     // room for the times of the variants, which stand at the outer edges of a loop
-    const { candidates, tab, tripOpen: trip } = useAppStore.getState();
-    const variants = candidates.length > 1 && tab === 'planner' && !trip;
+    const { candidates, loops, tab, tripOpen: trip } = useAppStore.getState();
+    const variants = (candidates.length > 1 || loops === 'coming') && tab === 'planner' && !trip;
     // a single point (e.g. "my location" alone): street level, but keep the neighbourhood in view
     const single = a === c && b === d;
     map.fitBounds(

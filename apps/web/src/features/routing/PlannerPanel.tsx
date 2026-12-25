@@ -214,6 +214,7 @@ export function PlannerPanel() {
   const { calculate } = useRoutePlanner();
   const { busy, own } = usePlanStatus();
   const variants = useVariants();
+  const more = useAppStore((s) => s.loops === 'coming');
   const selected = variants.find((x) => x.c.id === selectedId);
   const ready = !!own && !busy;
   const canRide = useCanRide();
@@ -231,6 +232,12 @@ export function PlannerPanel() {
       ) : (
         <>
           {variants.length > 0 && <Variants variants={variants} />}
+          {more && (
+            <Box role="status" data-testid="more-loops" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, minHeight: 52, borderTop: '1px solid', borderColor: 'divider', fontSize: 16 }}>
+              <CircularProgress size={18} />
+              {t('planner.st.moreLoops')}
+            </Box>
+          )}
           {own && <Profile elevations={own.elevations} />}
         </>
       )}

@@ -1,6 +1,6 @@
 import type { RouteCandidate, RouteRequest, RouteResponse } from '@bce/shared';
 import { LOOP_DIRECTIONS, loopRadius, loopWaypoints, rescaleRadius } from '@bce/geo';
-import { RoutingError, type RoutingProvider } from './types';
+import { RoutingError, type LoopProgress, type RoutingProvider } from './types';
 
 /** Loops within ±10 % of the requested length are accepted without another attempt. */
 export const LOOP_TOLERANCE = 0.1;
@@ -18,7 +18,7 @@ const TURNS = [0, 20, -20, 35];
  * variant); if the loop misses the target by more than 10 %, the ring is resized, and if it cannot be
  * routed, it is turned a little. The closest loop wins. Directions that fail are reported as warnings; nothing is ever invented.
  */
-export async function planLoops(engine: RoutingProvider, req: RouteRequest): Promise<RouteResponse> {
+export async function planLoops(engine: RoutingProvider, req: RouteRequest, { onCandidate, signal }: LoopProgress = {}): Promise<RouteResponse> {
   if (!engine.routeOnce) throw new RoutingError('Tento směrovač neumí plánovat okruhy.', 400);
   const target = req.targetDistance!;
   if (!(target >= MIN_LOOP && target <= MAX_LOOP)) throw new RoutingError(`Délka okruhu musí být ${MIN_LOOP / 1000}–${MAX_LOOP / 1000} km.`, 400);
@@ -28,13 +28,13 @@ export async function planLoops(engine: RoutingProvider, req: RouteRequest): Pro
   let lastError: unknown;
   const attempts = engine.parallel ? MAX_ATTEMPTS_OWN : MAX_ATTEMPTS;
 
-  const plan = async (bearing: number): Promise<RouteCandidate | null> => {
+  const plan = async ({ code, bearing }: (typeof LOOP_DIRECTIONS)[number]): Promise<RouteCandidate | null> => {
     let radius = loopRadius(target);
     let turned = 0;
     let short = 0;
     let long = 0;
     let best: RouteCandidate | null = null;
-    for (let attempt = 0; attempt < attempts; attempt++) {
+    for (let attempt = 0; attempt < attempts && !signal?.aborted; attempt++) {
       try {
         const c = await engine.routeOnce!([start, ...loopWaypoints(start, (bearing + (TURNS[turned] ?? 0) + 360) % 360, radius), start], req);
         if (!best || Math.abs(c.distance - target) < Math.abs(best.distance - target)) best = c;
@@ -49,14 +49,17 @@ export async function planLoops(engine: RoutingProvider, req: RouteRequest): Pro
         if (!(e instanceof RoutingError && e.statusCode === 422) || ++turned >= TURNS.length) break;
       }
     }
-    return best;
+    if (!best) return null;
+    const loop: RouteCandidate = { ...best, id: `loop-${code}`, variant: `Okruh – směr ${code}`, variantCode: `loop.${code}`, alternative: 0, targetDistance: target };
+    onCandidate?.(loop);
+    return loop;
   };
   // our own server takes the directions side by side; a public one gets them one by one
-  const started = engine.parallel ? LOOP_DIRECTIONS.map((d) => plan(d.bearing)) : null;
+  const started = engine.parallel ? LOOP_DIRECTIONS.map(plan) : null;
   for (const [i, dir] of LOOP_DIRECTIONS.entries()) {
-    const best = await (started?.[i] ?? plan(dir.bearing));
-    if (best) {
-      candidates.push({ ...best, id: `loop-${dir.code}`, variant: `Okruh – směr ${dir.code}`, variantCode: `loop.${dir.code}`, alternative: 0, targetDistance: target });
+    const loop = await (started?.[i] ?? plan(dir));
+    if (loop) {
+      candidates.push(loop);
     } else {
       warnings.push(`Okruh směrem ${dir.code} se nepodařilo naplánovat.`);
     }

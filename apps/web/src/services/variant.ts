@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { haversine, interpolate, type ExposureClass } from '@bce/geo';
+import { destination, haversine, interpolate, loopRadius, type ExposureClass } from '@bce/geo';
 import type { AppConfig, LngLat, RouteCandidate } from '@bce/shared';
 import type { ActiveRoute } from '../store/useAppStore';
 import { fmtDistance } from './format';
@@ -129,6 +129,13 @@ export function labelPoints(lines: LngLat[][]): LngLat[] {
     }
     return best;
   });
+}
+
+/** The area where loops of a length lie: their rings reach about a third of the length from the start. */
+export function loopsArea(start: LngLat, length: number): [number, number, number, number] {
+  const r = 2 * loopRadius(length);
+  const [w, s, e, n] = [destination(start, 270, r)[0], destination(start, 180, r)[1], destination(start, 90, r)[0], destination(start, 0, r)[1]];
+  return [w, s, e, n];
 }
 
 /** The calculated variant as the route shown on the map. */

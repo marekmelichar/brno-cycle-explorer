@@ -1,5 +1,11 @@
 import type { LngLat, RouteCandidate, RouteRequest, RouteResponse } from '@bce/shared';
 
+/** Loops take long: each one is handed over when it is ready, and the rest stops when nobody waits any more. */
+export interface LoopProgress {
+  onCandidate?: (c: RouteCandidate) => void;
+  signal?: AbortSignal;
+}
+
 export interface RoutingProvider {
   readonly id: string;
   readonly available: boolean;
@@ -7,7 +13,7 @@ export interface RoutingProvider {
   readonly attribution: string;
   /** Requests may run side by side: our own server, not a shared public one. */
   readonly parallel?: boolean;
-  route(req: RouteRequest): Promise<RouteResponse>;
+  route(req: RouteRequest, progress?: LoopProgress): Promise<RouteResponse>;
   /** One route through `points` with the engine's primary variant for these options (used by the loop planner). */
   routeOnce?(points: LngLat[], req: Pick<RouteRequest, 'rideType' | 'preference'>): Promise<RouteCandidate>;
 }

@@ -7,7 +7,8 @@ import { loadConfig } from '../src/config';
 import { ArcGisClient } from '../src/adapters/brno-gis/arcgis-client';
 import { FileCache } from '../src/cache/file-cache';
 import { InfrastructureService } from '../src/services/infrastructure-service';
-import { NoRoutingProvider } from '../src/adapters/routing/types';
+import { MultiRoutingProvider } from '../src/adapters/routing/multi';
+import { NoRoutingProvider, RoutingError, type RoutingProvider } from '../src/adapters/routing/types';
 import { ValhallaProvider, variantsFor } from '../src/adapters/routing/valhalla';
 import { NominatimGeocoder } from '../src/adapters/geocoding/nominatim';
 import { mockArcGis, silentLog } from './mock-arcgis';
@@ -20,7 +21,7 @@ import { TrafficService } from '../src/services/traffic-service';
 import { fakeNoiseFetch } from './mock-noise';
 
 
-async function app(opts: { routing?: 'none' | 'valhalla'; valhallaFetch?: typeof fetch; noiseFetch?: typeof fetch; weatherFetch?: typeof fetch } = {}) {
+async function app(opts: { routing?: 'none' | 'valhalla' | RoutingProvider; valhallaFetch?: typeof fetch; noiseFetch?: typeof fetch; weatherFetch?: typeof fetch } = {}) {
   const config = loadConfig({ CACHE_DIR: await mkdtemp(path.join(os.tmpdir(), 'bce-')) } as NodeJS.ProcessEnv);
   const infrastructure = new InfrastructureService(
     new ArcGisClient({ layerUrl: config.arcgisLayerUrl, timeoutMs: 1000, batchSize: 500, retries: 0, fetch: mockArcGis({ count: 25 }).fetchFn }),
@@ -28,7 +29,7 @@ async function app(opts: { routing?: 'none' | 'valhalla'; valhallaFetch?: typeof
     config.arcgisLayerUrl,
     silentLog,
   );
-  const routing = opts.routing === 'valhalla' ? new ValhallaProvider('https://valhalla.test', 1000, opts.valhallaFetch) : new NoRoutingProvider();
+  const routing = typeof opts.routing === 'object' ? opts.routing : opts.routing === 'valhalla' ? new ValhallaProvider('https://valhalla.test', 1000, opts.valhallaFetch) : new NoRoutingProvider();
   const geocoder = new NominatimGeocoder('https://nominatim.test', 'test', async (url: string) =>
     url.includes('/reverse?')
       ? new Response(JSON.stringify({ display_name: 'Karlova, Maloměřice, Brno', address: { road: 'Karlova', suburb: 'Maloměřice', city: 'Brno' } }))
@@ -138,6 +139,36 @@ describe('REST API', () => {
     expect(tooShort.statusCode).toBe(400);
     const loop = await server.inject({ method: 'POST', url: '/api/route', payload: { waypoints: [[16.6, 49.2]], rideType: 'ebike', preference: 'max_paths', roundTrip: true, targetDistance: 20000 } });
     expect(loop.statusCode).toBe(503); // routing not configured in this test app, but the request itself is valid
+  });
+
+  it('sends loops one by one to who asks for it, everything at once to the others', async () => {
+    let n = 0;
+    const engine = (fail: (i: number) => boolean): RoutingProvider => ({
+      id: 'brouter', available: true, description: '', attribution: 'a', parallel: true,
+      route: async () => ({ provider: '', attribution: '', candidates: [], warnings: [] }),
+      routeOnce: async (coordinates) => {
+        const i = n++;
+        await new Promise((r) => setTimeout(r, 40 - i * 10)); // the last direction is the first one ready
+        if (fail(i)) throw new RoutingError('down', 502);
+        return { id: 'x', variant: 'v', coordinates, elevation: null, elevationInterval: null, distance: 20000, duration: 1, provider: 'brouter' };
+      },
+    });
+    const ask = async (fail: (i: number) => boolean, accept?: string) => {
+      n = 0;
+      const { server } = await app({ routing: new MultiRoutingProvider([engine(fail)]) });
+      return server.inject({ method: 'POST', url: '/api/route', headers: accept ? { accept } : {}, payload: { waypoints: [[16.6, 49.2]], rideType: 'ebike', preference: 'max_paths', roundTrip: true, targetDistance: 20000 } });
+    };
+    const stream = await ask((i) => i === 0, 'application/x-ndjson');
+    expect(stream.headers).toMatchObject({ 'content-type': expect.stringContaining('application/x-ndjson'), 'x-accel-buffering': 'no' });
+    const lines = stream.body.trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines.slice(0, 3).map((l) => l.candidate.variantCode)).toEqual(['loop.w', 'loop.s', 'loop.e']);
+    expect(lines[3].done).toMatchObject({ provider: 'brouter', warnings: [expect.any(String)] });
+    expect(lines).toHaveLength(4);
+    const whole = await ask(() => false);
+    expect(whole.json().candidates).toHaveLength(4);
+    const none = await ask(() => true, 'application/x-ndjson');
+    expect(none.statusCode).toBe(502);
+    expect(none.json()).toMatchObject({ error: 'down' });
   });
 
   it('import endpoint rejects invalid payloads', async () => {
