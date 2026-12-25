@@ -39,6 +39,14 @@ describe('BRouter profile handling', () => {
   });
 });
 
+describe('BRouter built-in profiles', () => {
+  it('uses only profiles that the official image has (profiles2 of BRouter 1.7.11)', () => {
+    const inImage = ['all', 'car-vario', 'car-vario-nocost', 'dummy', 'fastbike', 'fastbike-verylowtraffic', 'gravel', 'hiking-mountain', 'moped', 'mtb', 'rail', 'river', 'shortest', 'skating', 'softaccess', 'trekking', 'vm-forum-liegerad-schnell', 'vm-forum-velomobil-schnell'];
+    for (const pref of ['max_paths', 'min_roads', 'min_climb', 'shortest'] as const)
+      for (const v of brouterVariants(pref, 'urban')) if (v.builtin) expect(inImage).toContain(v.builtin);
+  });
+});
+
 describe('BRouter response parsing', () => {
   it('turns messages into OSM distance intervals', () => {
     expect(messagesToIntervals(MESSAGES)).toEqual([
@@ -91,8 +99,8 @@ describe('BrouterProvider', () => {
     expect(r.candidates.length).toBe(4); // variant 1 + its alternative, variant 2, safety
     expect(r.candidates[0].osm?.[1].tags.highway).toBe('cycleway');
     expect(r.candidates[0].elevation).toEqual([200, 201, 202]);
-    expect(s.calls.some((c) => c.includes('profile=safety'))).toBe(true);
-    expect(s.uploads()).toBe(2); // two different custom variants; the alternative reuses its profile
+    expect(s.calls.some((c) => c.includes('profile=safety'))).toBe(false); // not in the official image
+    expect(s.uploads()).toBe(3); // three different custom variants; the alternative reuses its profile
   });
 
   it('re-uploads an expired custom profile once', async () => {
@@ -100,7 +108,7 @@ describe('BrouterProvider', () => {
     const p = new BrouterProvider('https://br.test', 1000, s.fetchFn, 0);
     const r = await p.route({ waypoints: [[16.6, 49.19], [16.59, 49.192]], rideType: 'urban', preference: 'min_roads' });
     expect(r.candidates.length).toBeGreaterThan(0);
-    expect(s.uploads()).toBe(2);
+    expect(s.uploads()).toBe(3); // two variants + the one uploaded again
   });
 
   it('reports server errors and never fabricates a route', async () => {
@@ -170,7 +178,7 @@ describe('own BRouter', () => {
       await new Promise((r) => setTimeout(r, 30 - alt * 20));
       running--;
       if (profile.startsWith('custom_') && !known.has(profile)) return new Response('', { status: 500 });
-      const n = profile === 'safety' ? 5 : Number(profile.slice(7)) + alt * 10;
+      const n = Number(profile.slice(7)) + alt * 10;
       return new Response(JSON.stringify(track(n * 0.01, 350 + n * 50)));
     };
     return { fetchFn, seen, forget: () => (known = new Set()) };
@@ -182,13 +190,13 @@ describe('own BRouter', () => {
     const r = await p.route(REQ);
     expect(r.candidates.map((c) => c.id)).toEqual(['b0-0', 'b0-1', 'b1-0', 'b2-0']);
     expect(s.seen.most).toBeGreaterThan(1);
-    expect(s.seen).toMatchObject({ uploads: 2, uploadsAtOnce: 1 });
+    expect(s.seen).toMatchObject({ uploads: 3, uploadsAtOnce: 1 });
     await p.route(REQ);
-    expect(s.seen.uploads).toBe(2);
+    expect(s.seen.uploads).toBe(3);
     // the container was replaced: every profile is uploaded again, once
     s.forget();
     expect((await p.route(REQ)).candidates).toHaveLength(4);
-    expect(s.seen.uploads).toBe(4);
+    expect(s.seen.uploads).toBe(6);
     expect(p.description).not.toContain('own:17777');
   });
 
