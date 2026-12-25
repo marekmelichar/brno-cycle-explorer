@@ -85,7 +85,7 @@ export function overlayAnchor(layers: LayerSpecification[]): string | undefined 
   const first = layers.findIndex((l) => l.type === 'symbol');
   const isRoad = (l: LayerSpecification) => l.type === 'line' && l['source-layer'] === 'transportation';
   if (first < 0 || layers.slice(0, first).some(isRoad) || !layers.some(isRoad)) return layers[first]?.id;
-  const lastRoad = layers.findLastIndex(isRoad);
+  const lastRoad = layers.map(isRoad).lastIndexOf(true);
   return layers.find((l, i) => i > lastRoad && l.type === 'symbol')?.id;
 }
 
