@@ -21,6 +21,8 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await openMenu(page); // opens the collapsed sheet, too
   await page.getByTestId('layers-toggle').click();
   await expect(page.getByTestId('route-colour-note')).toContainText('Neověřeno');
+  await page.getByRole('button', { name: 'Vysvětlení: Oddělená cyklostezka' }).click(); // no hover on phones
+  await expect(page.getByTestId('category-explanation')).toBeVisible();
   await openTool(page, 'gpx');
   await page.getByTestId('gpx-input').setInputFiles('tests/fixtures/rullerovo-riviera.gpx');
   // Sonner toast confirms the import, below the buttons at the top of the map (not covering them)
@@ -167,4 +169,5 @@ test('mobile: big targets on the home screen and in the menu; picking a staircas
   const sheet = (await page.getByTestId('bottom-sheet').boundingBox())!;
   expect(sheet.height).toBeLessThan(page.viewportSize()!.height * 0.6); // half, not full
   await expect(page.getByTestId('stair-detail')).toBeInViewport();
+  await expect(page.getByTestId('stair-plan')).toBeInViewport({ ratio: 1 }); // the main action, not the end of the table
 });

@@ -1,53 +1,33 @@
-import { Box, FormControlLabel, Switch, Typography } from '@mui/material';
-import { useAppStore } from '../../store/useAppStore';
+import { Box, Typography } from '@mui/material';
+import { SwitchRow } from '../../components/SwitchRow';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
-import { CycleSwitches } from './CycleSwitches';
+import { useAppStore } from '../../store/useAppStore';
 
-/** Switches of the map layers: relief shading, 3D terrain (tilted camera), traffic noise, live traffic and the OSM cycling overlay. */
+/** Map layers one by one: the OSM cycling overlay, relief, 3D terrain, traffic noise and live traffic. */
 export function MapLayers() {
-  const { data: config } = useAppConfig();
-  const hillshade = useAppStore((s) => s.hillshade);
-  const terrain3d = useAppStore((s) => s.terrain3d);
-  const showNoise = useAppStore((s) => s.showNoise);
-  const showTraffic = useAppStore((s) => s.showTraffic);
-  const set = useAppStore((s) => s.set);
   const { t } = useI18n();
-  const terrain = !!config?.terrain;
-  const noise = !!config?.noise.available;
-  const traffic = !!config?.traffic.available;
-  const cycle = !!config?.cycle.available;
-  if (!terrain && !noise && !traffic && !cycle) return null;
+  const { data: config } = useAppConfig();
+  const s = useAppStore();
+  if (!config) return null;
   return (
-    <Box data-testid="map-layers" sx={{ '& .MuiFormControlLabel-root': { display: 'flex', minHeight: 44, mr: 0 } }}>
-      {terrain && (
+    <Box data-testid="map-layers">
+      {config.cycle.available && (
         <>
-          <FormControlLabel
-            control={<Switch size="small" checked={hillshade} onChange={(e) => set({ hillshade: e.target.checked })} />}
-            label={<Typography variant="body2">{t('terrain.hillshade')}</Typography>}
-          />
-          <FormControlLabel
-            control={<Switch size="small" checked={terrain3d} onChange={(e) => set({ terrain3d: e.target.checked })} data-testid="terrain-3d-switch" />}
-            label={<Typography variant="body2">{t('terrain.threeD')}</Typography>}
-          />
+          <SwitchRow label={t('cycle.switch.routes')} checked={s.showCycleRoutes} onChange={(v) => s.set({ showCycleRoutes: v })} testid="cycle-routes-switch" />
+          <SwitchRow label={t('cycle.switch.surface')} checked={s.showCycleSurface} onChange={(v) => s.set({ showCycleSurface: v })} testid="cycle-surface-switch" />
+          <SwitchRow label={t('cycle.switch.poi')} checked={s.showCyclePoi} onChange={(v) => s.set({ showCyclePoi: v })} testid="cycle-poi-switch" />
         </>
       )}
-      {noise && (
-        <FormControlLabel
-          control={<Switch size="small" checked={showNoise} onChange={(e) => set({ showNoise: e.target.checked })} data-testid="noise-switch" />}
-          label={<Typography variant="body2">{t('terrain.noise')}</Typography>}
-        />
+      {config.traffic.available && <SwitchRow label={t('terrain.traffic')} checked={s.showTraffic} onChange={(v) => s.set({ showTraffic: v })} testid="traffic-switch" />}
+      {config.noise.available && <SwitchRow label={t('terrain.noise')} checked={s.showNoise} onChange={(v) => s.set({ showNoise: v })} testid="noise-switch" />}
+      {config.terrain && (
+        <>
+          <SwitchRow label={t('terrain.hillshade')} checked={s.hillshade} onChange={(v) => s.set({ hillshade: v })} />
+          <SwitchRow label={t('terrain.threeD')} checked={s.terrain3d} onChange={(v) => s.set({ terrain3d: v })} testid="terrain-3d-switch" />
+          {s.terrain3d && <Typography variant="caption" color="text.secondary" component="p">{t('terrain.hint')}</Typography>}
+        </>
       )}
-      {traffic && (
-        <FormControlLabel
-          control={<Switch size="small" checked={showTraffic} onChange={(e) => set({ showTraffic: e.target.checked })} data-testid="traffic-switch" />}
-          label={<Typography variant="body2">{t('terrain.traffic')}</Typography>}
-        />
-      )}
-      {cycle && <CycleSwitches ready={config.cycle.ready} />}
-      <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-        {terrain ? t('terrain.hint') : t('noise.mapHint')}
-      </Typography>
     </Box>
   );
 }

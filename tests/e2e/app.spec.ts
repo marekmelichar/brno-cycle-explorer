@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { DOMParser } from '@xmldom/xmldom';
-import { analysePixels, collectConsoleErrors, expectNoAccessBlocked, goHome, openMenu, openTool, renderedCounts, trackRequests, waitForMapReady } from './helpers';
+import { analysePixels, collectConsoleErrors, expectNoAccessBlocked, goHome, openLayers, openMenu, openTool, renderedCounts, trackRequests, waitForMapReady } from './helpers';
 
 const GPX = 'tests/fixtures/rullerovo-riviera.gpx';
 
@@ -252,7 +252,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await waitForMapReady(page);
     await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
     await page.screenshot({ path: 'tests/screenshots/desktop-night.png' });
-    await page.getByTestId('night-toggle').click();
+    await page.getByTestId('look-day').click();
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
     await expect.poll(land).toBe('#fbfbf8');
     await waitForMapReady(page);
@@ -273,7 +273,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(await page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'))).toBe('#1a1c1f');
     await page.screenshot({ path: 'tests/screenshots/desktop-cycling-night.png' });
     await openMenu(page);
-    await page.getByTestId('night-toggle').click();
+    await page.getByTestId('look-day').click();
     await page.getByTestId('panel-back').click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
     await waitForMapReady(page);
@@ -312,7 +312,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect.poll(opacity).toBe(before);
 
     // 3D terrain on: tilted camera, off: flat again (persisted setting, so switch back)
-    await page.getByTestId('menu-button').click();
+    await openLayers(page);
     await page.getByTestId('terrain-3d-switch').click();
     await expect.poll(() => page.evaluate(() => !!(window as any).__bceMap.getTerrain())).toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBeGreaterThan(50);
@@ -321,6 +321,19 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBe(0);
     expect(await page.evaluate(() => (window as any).__bceMap.getTerrain())).toBeNull();
     expect(errors).toEqual([]);
+  });
+
+  test('a GPX file dropped on the side panel is loaded', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await openTool(page, 'gpx');
+    await page.evaluate((text) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([text], 'dropped.gpx'));
+      const el = document.querySelector('[data-testid="gpx-pick"]')!;
+      for (const type of ['dragover', 'drop']) el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
+    }, readFileSync(GPX, 'utf8'));
+    await expect(page.getByTestId('gpx-name')).toHaveText('Rullerovo nábřeží – Riviéra');
   });
 
   test('noise map layer and weather chip', async ({ page }) => {
@@ -336,7 +349,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
 
     // noise map: off by default, switch in the map layers panel; tiles from our API render polygons
     expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-noise-fill', 'visibility'))).toBe('none');
-    await page.getByTestId('menu-button').click();
+    await openLayers(page);
     await page.getByTestId('noise-switch').click();
     await page.getByTestId('menu-button').click();
     await expect(page.getByTestId('noise-legend')).toBeVisible();
@@ -376,7 +389,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.waitForTimeout(1500);
     expect(trafficCalls).toBe(0); // the layer is off by default: no polling
 
-    await page.getByTestId('menu-button').click();
+    await openLayers(page);
     await page.getByTestId('traffic-switch').click();
     await page.getByTestId('menu-button').click();
     await expect(page.getByTestId('traffic-status')).toContainText('2 kolony');
@@ -406,7 +419,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-traffic.png' });
 
     // switching off hides both layers
-    await page.getByTestId('menu-button').click();
+    await openLayers(page);
     await page.getByTestId('traffic-switch').click();
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-jams', 'visibility'))).toBe('none');
     expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-incidents', 'visibility'))).toBe('none');

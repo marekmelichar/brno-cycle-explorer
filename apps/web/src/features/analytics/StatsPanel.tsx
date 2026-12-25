@@ -18,23 +18,17 @@ import { useI18n } from '../../i18n';
 import { dataWarningText } from '../../i18n/format';
 import { useDatasetStats, useInfrastructure } from '../../hooks/data';
 import { fmtDate, fmtDateTime, fmtInt, fmtKm } from '../../services/format';
+import { FONT_HEAD } from '../../theme';
 import { useChartStyle } from '../../components/chartStyle';
+import { Fold } from '../../components/Fold';
 import { LineSwatch } from '../../components/LineSwatch';
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider', minWidth: 0 }}>
-      <Typography variant="caption" color="text.secondary" component="div" noWrap>
-        {label}
-      </Typography>
-      <Typography variant="h6" component="div" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
-        {value}
-      </Typography>
-      {sub && (
-        <Typography variant="caption" color="text.secondary">
-          {sub}
-        </Typography>
-      )}
+    <Box sx={{ minWidth: 0 }}>
+      <Typography component="div" sx={{ fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 34, lineHeight: 1, whiteSpace: 'nowrap' }}>{value}</Typography>
+      <Typography component="div" sx={{ mt: 0.5, lineHeight: 1.25 }}>{label}</Typography>
+      {sub && <Typography variant="caption" color="text.secondary">{sub}</Typography>}
     </Box>
   );
 }
@@ -45,6 +39,7 @@ export function StatsPanel() {
   const { data } = useInfrastructure();
   const stats = useDatasetStats();
   const [view, setView] = useState<'chart' | 'table'>('chart');
+  const [method, setMethod] = useState(false);
   if (!data || !stats) {
     return (
       <Box sx={{ p: 2 }}>
@@ -63,35 +58,30 @@ export function StatsPanel() {
   }));
 
   return (
-    <Stack spacing={2} sx={{ p: 2 }} data-testid="stats-panel">
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
-        <Tile label={t('stats.recorded')} value={fmtKm(stats.geodesicLength)} sub={t('stats.recordedSub')} />
+    <Stack spacing={2} sx={{ px: 2, pb: 2 }} data-testid="stats-panel">
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
         <Tile label={t('stats.dedup')} value={fmtKm(stats.dedupLength)} sub={t('stats.dedupSub', { v: fmtKm(stats.overlapLength) })} />
+        <Tile label={t('stats.recorded')} value={fmtKm(stats.geodesicLength)} sub={t('stats.recordedSub')} />
         <Tile label={t('stats.count')} value={fmtInt(stats.featureCount)} sub={meta.expectedCount ? t('stats.countSub', { v: fmtInt(meta.expectedCount) }) : undefined} />
         <Tile label={t('stats.export')} value={fmtDate(meta.latestExportDate)} sub={t('stats.exportSub', { v: fmtDateTime(meta.lastRefreshed) })} />
       </Box>
-      <Typography variant="caption" color="text.secondary">
-        {t('stats.explainA')}
-        <code>delka</code>
-        {t('stats.explainB', { v: fmtKm(stats.recordedLength) })}
-      </Typography>
 
       <Box>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          <Typography variant="subtitle2" sx={{ flex: 1 }}>
+          <Typography variant="subtitle1" component="h2" sx={{ flex: 1 }}>
             {t('stats.byCategory')}
           </Typography>
-          <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && setView(v)} aria-label={t('stats.view')}>
+          <ToggleButtonGroup exclusive value={view} onChange={(_, v) => v && setView(v)} aria-label={t('stats.view')}>
             <ToggleButton value="chart">{t('stats.chart')}</ToggleButton>
             <ToggleButton value="table">{t('stats.table')}</ToggleButton>
           </ToggleButtonGroup>
         </Box>
         {view === 'chart' ? (
-          <Box sx={{ height: catData.length * 30 + 20, mt: 1 }}>
+          <Box sx={{ height: catData.length * 36 + 20, mt: 1 }}>
             <ResponsiveContainer>
               <BarChart data={catData} layout="vertical" margin={{ left: 0, right: 16, top: 0, bottom: 0 }} barCategoryGap={2}>
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={155} tick={{ fill: chart.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={165} tick={{ fill: chart.axis, fontSize: 13 }} axisLine={false} tickLine={false} />
                 <Tooltip
                   {...chart.tooltip}
                   formatter={(_v: number, _n: string, item: { payload?: { km: number; dedup: number; count: number } }) => [
@@ -108,7 +98,7 @@ export function StatsPanel() {
             </ResponsiveContainer>
           </Box>
         ) : (
-          <Table size="small" sx={{ mt: 1 }} aria-label={t('stats.byCategory')}>
+          <Table size="small" sx={{ mt: 1, '& th, & td': { px: 0.5 }, '& th:first-of-type, & td:first-of-type': { pl: 0 }, '& th:last-of-type, & td:last-of-type': { pr: 0 }, '& td:not(:first-of-type)': { whiteSpace: 'nowrap' } }} aria-label={t('stats.byCategory')}>
             <TableHead>
               <TableRow>
                 <TableCell>{t('stats.col.category')}</TableCell>
@@ -120,15 +110,15 @@ export function StatsPanel() {
             <TableBody>
               {stats.byCategory.map((c) => (
                 <TableRow key={c.category}>
-                  <TableCell sx={{ fontSize: 12 }}>
+                  <TableCell>
                     <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                       <LineSwatch category={c.category} width={20} />
                       {categoryLabel(c.category, lang)}
                     </Box>
                   </TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12 }}>{c.count}</TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12 }}>{fmtKm(c.geodesicLength)}</TableCell>
-                  <TableCell align="right" sx={{ fontSize: 12 }}>{c.category === 'not_infrastructure' ? '—' : fmtKm(c.dedupLength)}</TableCell>
+                  <TableCell align="right">{c.count}</TableCell>
+                  <TableCell align="right">{fmtKm(c.geodesicLength)}</TableCell>
+                  <TableCell align="right">{c.category === 'not_infrastructure' ? '—' : fmtKm(c.dedupLength)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -136,27 +126,27 @@ export function StatsPanel() {
         )}
       </Box>
 
-      {yearData.length > 0 && (
+      {yearData.length> 0 && (
         <Box>
-          <Typography variant="subtitle2">{t('stats.byYear')}</Typography>
-          <Box sx={{ height: 230, mt: 1 }}>
+          <Typography variant="subtitle1" component="h2">{t('stats.byYear')}</Typography>
+          <Box sx={{ height: 300, mt: 1 }}>
             <ResponsiveContainer>
               <BarChart data={yearData} margin={{ left: -18, right: 4, top: 4, bottom: 0 }} barCategoryGap={2}>
                 <CartesianGrid vertical={false} stroke={chart.line} />
-                <XAxis dataKey="year" tick={{ fill: chart.axis, fontSize: 10 }} tickLine={false} axisLine={{ stroke: chart.line }} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: chart.axis, fontSize: 10 }} tickLine={false} axisLine={false} />
+                <XAxis dataKey="year" tick={{ fill: chart.axis, fontSize: 12 }} tickLine={false} axisLine={{ stroke: chart.line }} interval="preserveStartEnd" />
+                <YAxis tick={{ fill: chart.axis, fontSize: 12 }} tickLine={false} axisLine={false} />
                 <Tooltip
                   {...chart.tooltip}
                   formatter={(v: number, name: string) => [fmtKm(v * 1000), CATEGORIES[name as InfraCategory] ? categoryLabel(name as InfraCategory, lang) : name]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10.5 }} formatter={(v: string) => <span style={{ color: chart.axis }}>{CATEGORIES[v as InfraCategory] ? categoryLabel(v as InfraCategory, lang) : v}</span>} />
+                <Legend wrapperStyle={{ fontSize: 13 }} formatter={(v: string) => <span style={{ color: chart.axis }}>{CATEGORIES[v as InfraCategory] ? categoryLabel(v as InfraCategory, lang) : v}</span>} />
                 {yearCats.map((c) => (
                   <Bar key={c} dataKey={c} stackId="y" fill={CATEGORIES[c][chart.dark ? 'colorDark' : 'color']} stroke={chart.paper} strokeWidth={1} isAnimationActive={false} />
                 ))}
               </BarChart>
             </ResponsiveContainer>
           </Box>
-          {stats.missingYearCount > 0 && (
+          {stats.missingYearCount> 0 && (
             <Typography variant="caption" color="text.secondary">
               {t('stats.missingYear', { count: stats.missingYearCount })}
             </Typography>
@@ -164,11 +154,15 @@ export function StatsPanel() {
         </Box>
       )}
 
-      <Alert severity="info" variant="outlined" sx={{ '& .MuiAlert-message': { fontSize: 12 } }}>
-        <b>{t('stats.coverageTitle')}</b> {t('stats.coverage')}
-        <code>typ_opatreni</code>.
-        {meta.schemaWarnings.length > 0 && <div>{t('stats.schemaWarnings', { list: meta.schemaWarnings.map((w) => dataWarningText(w, t)).join(' ') })}</div>}
-      </Alert>
+      <Box sx={{ mx: '-16px !important' }}>
+        <Fold id="stats-method" title={t('stats.method')} open={method} onToggle={() => setMethod(!method)} testid="stats-method-toggle">
+          <Stack spacing={1.5} sx={{ px: 2, pb: 1 }}>
+            <Typography variant="body2">{t('stats.explainA')}<code>delka</code>{t('stats.explainB', { v: fmtKm(stats.recordedLength) })}</Typography>
+            <Typography variant="body2"><b>{t('stats.coverageTitle')}</b> {t('stats.coverage')}<code>typ_opatreni</code>.</Typography>
+            {meta.schemaWarnings.length> 0 && <Typography variant="body2">{t('stats.schemaWarnings', { list: meta.schemaWarnings.map((w) => dataWarningText(w, t)).join(' ') })}</Typography>}
+          </Stack>
+        </Fold>
+      </Box>
     </Stack>
   );
 }

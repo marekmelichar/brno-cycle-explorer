@@ -1,0 +1,78 @@
+import type { ReactNode } from 'react';
+import { Box, Chip, SvgIcon, Typography } from '@mui/material';
+import { SURFACE_CLASSES } from '@bce/geo';
+import { categoryLabel } from '@bce/shared';
+import { LineSwatch } from '../../components/LineSwatch';
+import { useAppConfig } from '../../hooks/data';
+import { useI18n } from '../../i18n';
+import { fmtDate } from '../../services/format';
+import { legendParts } from '../../services/mapModes';
+import { useAppStore } from '../../store/useAppStore';
+import { resolveBasemap } from '../map/basemaps';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, POI_ICONS, SURFACE_DASH, SURFACE_WIDTH } from '../map/cycleLayers';
+
+/** Sample of a map line on the colour of the map, so light lines of the dark map stay visible. */
+function Sample({ color, width, dash, opacity = 0.9, dark }: { color: string; width: number; dash?: [number, number] | null; opacity?: number; dark: boolean }) {
+  return (
+    <svg width={34} height={14} aria-hidden="true" style={{ flexShrink: 0, background: dark ? '#232726' : '#fbfbf8', borderRadius: 2 }}>
+      <line x1={2} y1={7} x2={32} y2={7} stroke={color} strokeOpacity={opacity} strokeWidth={width} strokeDasharray={dash?.map((d) => d * width).join(' ')} />
+    </svg>
+  );
+}
+
+const Item = ({ sample, children }: { sample: ReactNode; children: ReactNode }) => (
+  <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 28, lineHeight: 1.2 }}>{sample}{children}</Box>
+);
+
+/** Types of stops: what the icons mean, and which of them to show. */
+function Stops() {
+  const { t } = useI18n();
+  const types = useAppStore((s) => s.cyclePoiTypes);
+  const set = useAppStore((s) => s.set);
+  return (
+    <Box role="group" aria-label={t('cycle.filter')} data-testid="cycle-poi-filter" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+      {CYCLE_POI_TYPES.map((type) => {
+        const on = types[type] !== false;
+        return (
+          <Chip
+            key={type}
+            icon={<SvgIcon><path d={POI_ICONS[type]} /></SvgIcon>}
+            label={t(`cycle.poi.${type}`)}
+            color={on ? 'primary' : 'default'}
+            variant={on ? 'filled' : 'outlined'}
+            aria-pressed={on}
+            onClick={() => set({ cyclePoiTypes: { ...types, [type]: !on } })}
+            data-testid={`cycle-poi-${type}`}
+            sx={{ height: 40, borderRadius: '2px', fontSize: 15 }}
+          />
+        );
+      })}
+    </Box>
+  );
+}
+
+/** What the lines on the map mean, only for what is switched on. */
+export function MapLegend() {
+  const { t, lang } = useI18n();
+  const { data: config } = useAppConfig();
+  const state = useAppStore();
+  const basemap = config ? resolveBasemap(config.basemaps, state.basemapId, config.defaultBasemap, state.night) : null;
+  const dark = !!basemap?.dark;
+  const colors = CYCLE_COLORS[dark ? 'dark' : 'light'];
+  const { city, routes, surface, stops } = legendParts(state, !!config?.cycle.available && config.cycle.ready);
+  const osm = routes || surface || stops;
+  if (!city.length && !osm) return <Typography color="text.secondary">{t('menu.nothingShown')}</Typography>;
+  return (
+    <Box data-testid="map-legend">
+      <Box component="ul" aria-label={t('menu.legend')} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {city.map((c) => <Item key={c} sample={<LineSwatch category={c} width={34} />}>{categoryLabel(c, lang)}</Item>)}
+        {routes && <Item sample={<Sample color={colors.route} width={8} opacity={0.55} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
+        {surface && SURFACE_CLASSES.map((c) => (
+          <Item key={c} sample={<Sample color={colors[c]} width={SURFACE_WIDTH[c] * 1.4} dash={SURFACE_DASH[c]} dark={dark} />}>{t(`cycle.surfaceClass.${c}`)}</Item>
+        ))}
+      </Box>
+      {stops && <Stops />}
+      {config && osm && <Typography variant="caption" color="text.secondary" component="p" data-testid="cycle-data-date" sx={{ mt: 0.75 }}>{t('cycle.dataDate', { date: fmtDate(config.cycle.dataDate) })}</Typography>}
+    </Box>
+  );
+}

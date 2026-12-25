@@ -102,7 +102,7 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
       <GroupBar analysis={analysis} />
       <Stack spacing={0.25} sx={{ mt: 1 }} data-testid="group-table">
         {analysis.byGroup.map((g) => (
-          <Box key={g.key} sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13 }}>
+          <Box key={g.key} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: ROUTE_GROUPS[g.key].color, flexShrink: 0 }} />
             <Typography variant="body2" sx={{ flex: 1, color: 'text.primary' }}>
               {groupLabel(g.key, lang)}
@@ -126,7 +126,7 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 12, top: 0, bottom: 0 }} barCategoryGap={GAP}>
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={150} tick={{ fill: chart.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={150} tick={{ fill: chart.axis, fontSize: 13 }} axisLine={false} tickLine={false} />
                 <RTooltip
                   {...chart.tooltip}
                   formatter={(_v: number, _n: string, item: { payload?: { km: number; share: number } }) => [
@@ -152,7 +152,7 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
         </Typography>
       </Box>
       {!compact && analysis.quality.notes.length > 0 && (
-        <Alert severity="info" variant="outlined" sx={{ mt: 1, py: 0, '& .MuiAlert-message': { fontSize: 12 } }}>
+        <Alert severity="info" variant="outlined" sx={{ mt: 1, py: 0 }}>
           {analysis.quality.notes.map((n) => (
             <div key={n.code}>{noteText(n, t)}</div>
           ))}
