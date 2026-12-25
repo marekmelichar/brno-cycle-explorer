@@ -32,6 +32,8 @@ import { sectionLabel } from '../../services/osm';
 import i18n, { currentLang, useI18n } from '../../i18n';
 import { nameWaypoint } from '../../services/waypointNames';
 import { useTripOpen } from '../../hooks/useTrip';
+import { useRiding } from '../../hooks/useRide';
+import { RideOnMap } from '../ride/RideOnMap';
 import { TripOnMap } from '../trip/TripOnMap';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
 
@@ -136,6 +138,7 @@ export function MapView() {
   const plannerMode = useAppStore((s) => s.plannerMode);
   const adding = useAppStore(isAddingPoints);
   const tripOpen = useTripOpen();
+  const riding = useRiding();
   const stairsView = useStairs();
   const selectedStairId = useAppStore((s) => s.selectedStairId);
   const stepsLabel = useStepsLabel();
@@ -353,6 +356,12 @@ export function MapView() {
       }),
       'bottom-right',
     );
+    // phones: the credits are shown in full first, then fold into their button (the library does it only on a drag)
+    window.setTimeout(() => {
+      const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show');
+      el?.classList.remove('maplibregl-compact-show');
+      el?.removeAttribute('open');
+    }, 8000);
 
     map.on('style.load', () => {
       const terrain = terrainRef.current;
@@ -562,6 +571,7 @@ export function MapView() {
 
     const onClick = (e: maplibregl.MapMouseEvent) => {
       const s = useAppStore.getState();
+      if (s.ride && s.tripOpen) return; // a touch while riding must not open anything
       if (s.tripOpen && s.activeRoute) {
         // the route screen: a stop shows its detail, a click on the route chooses the place
         const poi = cyclePoiAt(map, e.point);
@@ -617,6 +627,7 @@ export function MapView() {
 
     const onMove = (e: maplibregl.MapMouseEvent) => {
       const s = useAppStore.getState();
+      if (s.ride && s.tripOpen) return setHoverInfo(null);
       if (s.tab === 'stairs') {
         const hit = map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: queryLayers(STAIRS_LAYER_IDS) });
         map.getCanvas().style.cursor = hit.length ? 'pointer' : '';
@@ -709,7 +720,7 @@ export function MapView() {
 
   const showError = styleStatus.status === 'error' || !!configError;
   return (
-    <Box sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: 'background.default' }}>
+    <Box data-riding={riding || undefined} sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: 'background.default' }}>
       <Box ref={containerRef} data-testid="map-container" sx={{ position: 'absolute', inset: 0 }} role="region" aria-label={t('map.region')} />
 
       {styleStatus.status === 'loading' && (
@@ -778,6 +789,7 @@ export function MapView() {
       )}
 
       {mapReady && mapRef.current && <TripOnMap map={mapRef.current} styleGen={styleGen} />}
+      {mapReady && mapRef.current && <RideOnMap map={mapRef.current} />}
       {adding && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
         <Paper sx={{ position: 'absolute', top: config?.weather.available ? 64 : 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
           <Typography variant="caption">
@@ -788,23 +800,27 @@ export function MapView() {
 
       <FeatureInspector />
       <CycleInspector />
-      <MenuButton />
-      {config?.weather.available && <WeatherChip center={weatherAt} />}
-      <LegendStack>
-        {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
-        {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
-        {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
-        {showTraffic && config?.traffic.available && <TrafficLegend query={traffic} />}
-        {config?.cycle.available && (
-          <CycleNotice
-            cfg={config.cycle}
-            zoom={zoom}
-            failed={cycleFailed}
-            onRetry={() => mapRef.current && retryCycleTiles(mapRef.current)}
-          />
-        )}
-      </LegendStack>
-      <RouteColorButton />
+      {!riding && (
+        <>
+          <MenuButton />
+          {config?.weather.available && <WeatherChip center={weatherAt} />}
+          <LegendStack>
+            {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
+            {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
+            {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
+            {showTraffic && config?.traffic.available && <TrafficLegend query={traffic} />}
+            {config?.cycle.available && (
+              <CycleNotice
+                cfg={config.cycle}
+                zoom={zoom}
+                failed={cycleFailed}
+                onRetry={() => mapRef.current && retryCycleTiles(mapRef.current)}
+              />
+            )}
+          </LegendStack>
+          <RouteColorButton />
+        </>
+      )}
     </Box>
   );
 }

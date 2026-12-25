@@ -131,7 +131,7 @@ test.describe('mobile: shared link + my location', () => {
     await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
     await expect(page.getByTestId('planner-status')).toContainText(/\d+,\d km/, { timeout: 90_000 });
     // all action-bar buttons fit on a phone screen
-    for (const id of ['plan-edit', 'calculate-route', 'planner-trip']) await expect(page.getByTestId(id)).toBeInViewport();
+    for (const id of ['plan-edit', 'calculate-route', 'planner-ride']) await expect(page.getByTestId(id)).toBeInViewport();
     const bar = (await page.getByTestId('planner-actions').boundingBox())!;
     expect(bar.x + bar.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
     await page.getByTestId('planner-share').scrollIntoViewIfNeeded();

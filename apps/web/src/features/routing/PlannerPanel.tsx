@@ -13,6 +13,7 @@ import { Fold } from '../../components/Fold';
 import { RouteStats } from '../../components/RouteStats';
 import { useActiveAnalysis, useAppConfig, useInfraIndex } from '../../hooks/data';
 import { useRoutePlanner } from '../../hooks/routePlanner';
+import { startRide, useCanRide } from '../../hooks/useRide';
 import { useCanSharePlan, useSharePlan } from '../../hooks/usePlanSharing';
 import { useExportGpx, useSaveRoute } from '../../hooks/useRouteActions';
 import { useTraffic } from '../../hooks/useTraffic';
@@ -208,6 +209,7 @@ export function PlannerPanel() {
   const scored = useScored();
   const selected = scored.find((x) => x.c.id === selectedId);
   const ready = !!own && !busy;
+  const canRide = useCanRide();
   const big = { minHeight: 56, fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 24, whiteSpace: 'nowrap' } as const;
 
   return (
@@ -224,6 +226,9 @@ export function PlannerPanel() {
           {scored.length > 0 && <Variants scored={scored} />}
           {own && <Profile elevations={own.elevations} />}
         </>
+      )}
+      {ready && canRide && (!editing || !auto) && (
+        <Button fullWidth endIcon={<ArrowForwardIcon />} onClick={openTrip} data-testid="planner-trip" sx={{ flexShrink: 0, minHeight: 52, px: 2, justifyContent: 'space-between', fontSize: 16, borderTop: '1px solid', borderColor: 'divider', borderRadius: 0 }}>{t('planner.openTrip')}</Button>
       )}
       {ready && (!editing || !auto) && <Actions />}
       {ready && (!editing || !auto) && <Details selected={selected} />}
@@ -246,7 +251,11 @@ export function PlannerPanel() {
                       <IconButton aria-label={t('planner.recalc')} onClick={() => calculate()} data-testid="calculate-route" sx={{ width: 48, height: 56 }}><RefreshIcon /></IconButton>
                     </Tooltip>
                   )}
-                  <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={openTrip} disabled={!ready} data-testid="planner-trip" sx={{ ...big, flex: 1 }}>{t('planner.openTrip')}</Button>
+                  {canRide ? (
+                    <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={startRide} disabled={!ready} data-testid="planner-ride" sx={{ ...big, flex: 1 }}>{t('ride.start')}</Button>
+                  ) : (
+                    <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={openTrip} disabled={!ready} data-testid="planner-trip" sx={{ ...big, flex: 1 }}>{t('planner.openTrip')}</Button>
+                  )}
                 </>
               )}
             </>

@@ -12,7 +12,7 @@ const freeHeight = (map: MlMap) => {
 /** The route screen on the map: stops, the hardest climb and the place chosen in the profile. */
 export function TripOnMap({ map, styleGen }: { map: MlMap; styleGen: number }) {
   const trip = useTrip();
-  const at = useAppStore((s) => s.tripAt);
+  const at = useAppStore((s) => (s.ride ? null : s.tripAt));
   const cursor = useRef<maplibregl.Marker | null>(null);
 
   useEffect(() => {

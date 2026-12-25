@@ -20,7 +20,9 @@ import { useGpxImport } from './hooks/useRouteActions';
 import { useActiveAnalysis } from './hooks/data';
 import { RouteSummaryBar } from './components/RouteSummaryBar';
 import { SidebarResizer } from './components/SidebarResizer';
+import { useRideRecovery, useRiding } from './hooks/useRide';
 import { useTripOpen } from './hooks/useTrip';
+import { RidePanel } from './features/ride/RidePanel';
 import { TripPanel, TripProfilePanel } from './features/trip/TripPanel';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
@@ -111,6 +113,7 @@ export function App() {
   const sidebarWidth = useAppStore((s) => s.sidebarWidth);
   const setSheet = (v: 'peek' | 'half' | 'full') => useAppStore.getState().set({ sheet: v });
   const trip = useTripOpen();
+  const riding = useRiding();
   const hasSummary = !!useActiveAnalysis();
   // home and the route screen start with their own content, under a row with the handle only
   const plain = trip || tab === 'map';
@@ -118,16 +121,19 @@ export function App() {
   const summary = hasSummary && (trip || tab !== 'planner');
   // collapsed sheet = first row [+ route summary]
   const peekHeight = (plain ? 44 : 60) + (summary ? 44 : 0);
+  const halfHeight = tab === 'menu' && !trip ? '64%' : '52%';
   // sections of the route: always for a file, on demand for a plan, never over other panels
   const sections = useAppStore((s) => s.tab === 'gpx' || (s.tab === 'planner' && s.activeRoute?.kind !== 'gpx' && (s.planDetails || s.selectedSectionId !== null)));
-  const panelKey = trip ? 'trip' : tab;
+  const panelKey = riding ? 'ride' : trip ? 'trip' : tab;
   const panelRef = usePanelFocus(panelKey);
   useEffect(() => {
-    // keep the map's bottom controls (scale, attribution) above the collapsed sheet
-    document.documentElement.style.setProperty('--bce-sheet-peek', `${peekHeight}px`);
-  }, [peekHeight]);
+    if (riding) return; // the ride panel sets its own height
+    // keep the map's bottom controls (scale, attribution) above the sheet; a full one leaves no room
+    document.documentElement.style.setProperty('--bce-sheet-peek', sheet === 'half' ? halfHeight : `${peekHeight}px`);
+  }, [peekHeight, halfHeight, sheet, riding]);
   const drop = useWindowDrop();
   useSharedPlanImport();
+  useRideRecovery();
   const move = (v: 'peek' | 'half' | 'full') => (e: MouseEvent) => {
     e.stopPropagation();
     setSheet(v);
@@ -155,7 +161,7 @@ export function App() {
           <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
             {!trip && tab !== 'map' && <Header tab={tab} />}
             <Box key={panelKey} ref={panelRef} tabIndex={-1} id="sidebar-panel" sx={{ flex: 1, overflow: 'auto', '&:focus': { outline: 'none' } }}>
-              {trip ? <TripPanel /> : <PanelContent tab={tab} />}
+              {riding ? <RidePanel /> : trip ? <TripPanel /> : <PanelContent tab={tab} />}
             </Box>
             <SidebarResizer />
           </Box>
@@ -163,7 +169,7 @@ export function App() {
             <Box sx={{ flex: 1, position: 'relative', minHeight: 0 }}>
               <MapView />
             </Box>
-            {trip ? <TripProfilePanel /> : sections && <AnalysisPanel />}
+            {riding ? null : trip ? <TripProfilePanel /> : sections && <AnalysisPanel />}
           </Box>
         </Box>
       ) : (
@@ -171,13 +177,13 @@ export function App() {
           <MapView />
           <Paper
             elevation={12}
-            data-testid="bottom-sheet"
+            data-testid={riding ? 'ride-sheet' : 'bottom-sheet'}
             sx={{
               position: 'absolute',
               left: 0,
               right: 0,
               bottom: 0,
-              height: sheet === 'peek' ? peekHeight : sheet === 'half' ? (tab === 'menu' && !trip ? '64%' : '52%') : '88%',
+              height: riding ? 'auto' : sheet === 'peek' ? peekHeight : sheet === 'half' ? halfHeight : '88%',
               transition: 'height .25s ease',
               // not 0: with a fully square sheet Chromium without a GPU drops the map canvas above it
               borderRadius: '2px 2px 0 0',
@@ -189,7 +195,7 @@ export function App() {
               pb: 'env(safe-area-inset-bottom)',
             }}
           >
-            {plain ? (
+            {riding ? null : plain ? (
               <Box sx={{ display: 'flex', alignItems: 'center', height: 44, px: 0.5, cursor: 'pointer', flexShrink: 0 }} onClick={() => setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek')}>
                 <Box sx={{ width: sheet === 'half' ? 88 : 44 }} />
                 <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
@@ -202,9 +208,9 @@ export function App() {
                 <Header tab={tab as Exclude<SidebarTab, 'map'>}>{sheetButtons}</Header>
               </Box>
             )}
-            {sheet === 'peek' && summary && <RouteSummaryBar onOpen={() => setSheet('half')} />}
+            {!riding && sheet === 'peek' && summary && <RouteSummaryBar onOpen={() => setSheet('half')} />}
             <Box key={panelKey} ref={panelRef} tabIndex={-1} id="sidebar-panel" sx={{ flex: 1, overflow: 'auto', minHeight: 0, '&:focus': { outline: 'none' } }}>
-              {trip ? <TripPanel /> : <PanelContent tab={tab} />}
+              {riding ? <RidePanel /> : trip ? <TripPanel /> : <PanelContent tab={tab} />}
               {!trip && sections && <AnalysisPanel />}
             </Box>
           </Paper>

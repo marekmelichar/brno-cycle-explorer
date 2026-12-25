@@ -1,0 +1,82 @@
+import { expect, test, type Page } from '@playwright/test';
+import { collectConsoleErrors, waitForMapReady } from './helpers';
+
+// a hand-made route, so the test needs no router: 3.3 km to the north-east with one climb
+const LINE = Array.from({ length: 61 }, (_, i) => [16.6 + i * 0.0005, 49.19 + i * 0.0003]);
+const ROUTE = {
+  provider: 'brouter', attribution: '', warnings: [],
+  candidates: [{ id: 'a', variant: 'a', variantCode: 'brouter.trekking', coordinates: LINE, elevation: LINE.map((_, i) => 210 + i), elevationInterval: null, distance: 3300, duration: 600, provider: 'brouter' }],
+};
+
+test.use({ viewport: { width: 390, height: 844 }, permissions: ['geolocation'], geolocation: { longitude: LINE[0][0], latitude: LINE[0][1], accuracy: 8 } });
+
+const moveTo = (page: Page, i: number, dx = 0) => page.context().setGeolocation({ longitude: LINE[i][0] + dx, latitude: LINE[i][1], accuracy: 8 });
+const left = async (page: Page) => parseFloat((await page.getByTestId('ride-left').innerText()).replace(',', '.'));
+
+async function openPlan(page: Page) {
+  await page.route('**/api/route', (r) => r.fulfill({ json: ROUTE }));
+  await page.goto(`/?wp=${LINE[0]};${LINE[60]}&n=Start|Konec`);
+  await waitForMapReady(page);
+  await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
+}
+
+test('ride: what is left goes down, survives a reload, ends at the finish', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await openPlan(page);
+  await page.getByTestId('planner-ride').click();
+  await expect(page.getByTestId('ride-marker')).toBeVisible();
+  await expect.poll(() => left(page)).toBeCloseTo(3.3, 1);
+  await expect(page.getByTestId('ride-status')).toContainText('m nahoru');
+  await expect(page.getByTestId('menu-button')).toHaveCount(0);
+
+  await moveTo(page, 30);
+  await expect.poll(() => left(page)).toBeCloseTo(1.7, 0);
+  await expect.poll(() => page.evaluate(() => Math.round((window as any).__bceMap.getBearing()))).toBeGreaterThan(20); // the way ahead is up
+  await expect(page.locator('.maplibregl-ctrl-attrib')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'tests/screenshots/mobile-ride.png' });
+  const half = await left(page);
+
+  await moveTo(page, 30, 0.01);
+  await expect(page.getByTestId('ride-status')).toContainText('mimo trasu');
+  expect(await left(page)).toBe(half);
+
+  await moveTo(page, 30);
+  await expect(page.getByTestId('ride-status')).toContainText('m nahoru');
+  await page.reload();
+  await expect.poll(() => left(page), { timeout: 30_000 }).toBeCloseTo(half, 1);
+
+  await moveTo(page, 60);
+  await expect(page.getByTestId('ride-finished')).toBeVisible();
+  await page.getByTestId('ride-done').click();
+  await expect(page.getByTestId('trip-panel')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getBearing())).toBe(0);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('ride: moving the map stops following, one button returns; stops and profile stay available', async ({ page }) => {
+  await openPlan(page);
+  await page.getByTestId('planner-trip').click();
+  await page.getByTestId('trip-ride').click();
+  await expect(page.getByTestId('ride-marker')).toBeVisible();
+  await expect(page.getByTestId('ride-follow')).toHaveCount(0);
+  await page.mouse.move(200, 250);
+  await page.mouse.down();
+  await page.mouse.move(120, 330, { steps: 5 });
+  await page.mouse.up();
+  await page.getByTestId('ride-follow').click();
+  await expect(page.getByTestId('ride-follow')).toHaveCount(0);
+  await page.getByTestId('ride-end').click();
+  await expect(page.getByTestId('trip-panel')).toBeVisible();
+});
+
+test.describe('without permission', () => {
+  test.use({ permissions: [], geolocation: undefined });
+  test('ride: a blocked location is explained and can be tried again', async ({ page }) => {
+    await openPlan(page);
+    await page.getByTestId('planner-ride').click();
+    await expect(page.getByTestId('ride-status')).toContainText('Poloha je zakázaná');
+    await expect(page.getByTestId('ride-retry')).toBeVisible();
+    await page.getByTestId('ride-end').click();
+    await expect(page.getByTestId('planner-panel')).toBeVisible();
+  });
+});

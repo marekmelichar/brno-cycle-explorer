@@ -1,5 +1,6 @@
 import type { LngLat } from '@bce/shared';
-import { haversine, interpolate, makeLocalProjection } from './distance';
+import { bearing, haversine, interpolate, makeLocalProjection } from './distance';
+import { elevationStats } from './gpx';
 
 /** One of the evenly spaced points of a ride: position, metres from the start, metres above sea level. */
 export interface RidePoint {
@@ -213,4 +214,46 @@ export function pickStops<T extends string>(points: RidePoint[], places: Array<S
       main: h.place,
       places: [h, ...near.filter((x) => x !== h).sort((a, b) => a.off - b.off)].map((x) => x.place),
     }));
+}
+
+/**
+ * Where on the route the rider is. A route can pass the same place more than once (a loop, there
+ * and back), so the pass that continues from `prev` wins: a jump ahead costs a little, going back
+ * costs more. Null when the route is farther than `within` metres.
+ */
+export function positionOnRoute(points: RidePoint[], pos: LngLat, prev: number | null, within: number): RoutePass | null {
+  const { project } = makeLocalProjection(pos[1]);
+  const [px, py] = project(pos);
+  let best: (RoutePass & { cost: number }) | null = null;
+  for (let i = 1; i < points.length; i++) {
+    const a = project(points[i - 1].p);
+    const b = project(points[i].p);
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2)) : 0;
+    const off = Math.hypot(a[0] + t * dx - px, a[1] + t * dy - py);
+    if (off > within) continue;
+    const d = points[i - 1].d + t * (points[i].d - points[i - 1].d);
+    const step = d - (prev ?? 0);
+    const cost = off + (step >= 0 ? 0.1 * step : -0.3 * step);
+    if (!best || cost < best.cost) best = { d, off, cost };
+  }
+  return best && { d: best.d, off: best.off };
+}
+
+/** What is left from a place on the route: share of its length and metres of climbing (null without heights). */
+export function rideLeft(points: RidePoint[], d: number): { share: number; gain: number | null } {
+  const total = points[points.length - 1]?.d ?? 0;
+  if (!total) return { share: 0, gain: null };
+  const rest = points.slice(indexAt(points, d)).map((x) => x.e);
+  const known = points.some((x) => x.e !== null);
+  return { share: Math.max(0, Math.min(1, 1 - d / total)), gain: known ? elevationStats(rest)?.gain ?? 0 : null };
+}
+
+/** Direction of travel (0–360°) at a place on the route, over the next `ahead` metres. */
+export function bearingOnRoute(points: RidePoint[], d: number, ahead = 40): number {
+  const a = Math.min(indexAt(points, d), points.length - 2);
+  let b = a + 1;
+  while (b < points.length - 1 && points[b].d - points[a].d < ahead) b++;
+  return bearing(points[a].p, points[b].p);
 }
