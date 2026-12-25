@@ -20,7 +20,7 @@ import { CATEGORY_ORDER, categoryDescription, categoryLabel, unmatchedLabel, typ
 import { useI18n } from '../../i18n';
 import { apiErrorText } from '../../services/api';
 import { useDatasetStats, useImportInfrastructure, useInfrastructure, useRefreshInfrastructure } from '../../hooks/data';
-import { useAppStore } from '../../store/useAppStore';
+import { routeColorModeOf, useAppStore } from '../../store/useAppStore';
 import { fmtDate, fmtDateTime, fmtInt, fmtKm } from '../../services/format';
 import { SwitchRow } from '../../components/SwitchRow';
 import { LineSwatch } from '../../components/LineSwatch';
@@ -124,7 +124,7 @@ export function DataStatus() {
 /** Types of the city's cycling infrastructure one by one, with their lengths and explanations. */
 export function CityLayers() {
   const { t, lang } = useI18n();
-  const routeColorMode = useAppStore((s) => s.routeColorMode);
+  const routeColorMode = useAppStore(routeColorModeOf);
   const visible = useAppStore((s) => s.visibleCategories);
   const toggle = useAppStore((s) => s.toggleCategory);
   const setAll = useAppStore((s) => s.setAllCategories);
@@ -179,7 +179,7 @@ export function CityLayers() {
           <line x1={1} y1={5} x2={27} y2={5} stroke="#f1f5f9" strokeWidth={4} strokeDasharray="5 4" />
         </svg>
         <Typography variant="caption" color="text.secondary">
-          {routeColorMode === 'simple' ? t('infra.routeNoteSimple') : routeColorMode === 'slope' ? t('infra.routeNoteSlope') : routeColorMode === 'noise' ? t('infra.routeNoteNoise') : t('infra.routeNote', { unmatched: unmatchedLabel(lang) })}
+          {routeColorMode === 'cars' ? t('infra.routeNoteCars') : routeColorMode === 'simple' ? t('infra.routeNoteSimple') : routeColorMode === 'slope' ? t('infra.routeNoteSlope') : routeColorMode === 'noise' ? t('infra.routeNoteNoise') : t('infra.routeNote', { unmatched: unmatchedLabel(lang) })}
         </Typography>
       </Box>
       <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>{t('infra.lengthsNote')}</Typography>

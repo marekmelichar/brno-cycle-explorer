@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next';
-import type { AppConfig, RouteCandidate } from '@bce/shared';
+import { haversine, interpolate, type ExposureClass } from '@bce/geo';
+import type { AppConfig, LngLat, RouteCandidate } from '@bce/shared';
+import { fmtDistance } from './format';
 
 /** Candidate variant label in the UI language (server sends Czech text + a language-neutral code). */
 export function variantLabel(c: Pick<RouteCandidate, 'variant' | 'variantCode' | 'alternative'>, t: TFunction): string {
@@ -55,4 +57,75 @@ export function variantTitle(c: Pick<RouteCandidate, 'variant' | 'variantCode' |
   }
   const base = c.variantCode ? t(`variantName.${c.variantCode.replace('.', '_')}`, { defaultValue: variantLabel({ ...c, alternative: 0 }, t) }) : c.variant;
   return c.variantCode && c.alternative ? `${base} ${c.alternative + 1}` : base;
+}
+
+/** More choices than this do not help. */
+const SHOWN_VARIANTS = 3;
+
+/** The best few, or all of them when the chosen one is not among the best. */
+export function shownVariants<T extends { c: { id: string } }>(list: T[], selectedId: string | null): T[] {
+  return list.findIndex((x) => x.c.id === selectedId) >= SHOWN_VARIANTS ? list : list.slice(0, SHOWN_VARIANTS);
+}
+
+export interface VariantNumbers {
+  duration: number;
+  gain: number | null;
+  exposure: Record<ExposureClass, number> | null;
+}
+
+/** Share of the way off the traffic; `atLeast` when a noticeable part of the way is not known. */
+export function carFreeShare(exposure: Record<ExposureClass, number>): { pct: number; atLeast: boolean } {
+  const total = Object.values(exposure).reduce((a, b) => a + b, 0);
+  if (!total) return { pct: 0, atLeast: false };
+  return { pct: Math.round((exposure.car_free / total) * 100), atLeast: exposure.unknown / total > 0.05 };
+}
+
+/** What changes with the other variant, in words; only differences one would notice on the bike. */
+export function variantDifference(v: VariantNumbers, chosen: VariantNumbers, t: TFunction): string {
+  const parts: string[] = [];
+  // the shown times are rounded: the difference has to agree with them
+  const min = Math.round(v.duration / 60) - Math.round(chosen.duration / 60);
+  if (min) parts.push(t(min < 0 ? 'planner.diff.faster' : 'planner.diff.slower', { n: Math.abs(min) }));
+  if (v.gain !== null && chosen.gain !== null) {
+    const m = Math.round(v.gain) - Math.round(chosen.gain);
+    if (Math.abs(m) >= 10) parts.push(t(m < 0 ? 'planner.diff.lessClimb' : 'planner.diff.moreClimb', { m: Math.abs(m) }));
+  }
+  if (v.exposure && chosen.exposure && !carFreeShare(v.exposure).atLeast && !carFreeShare(chosen.exposure).atLeast) {
+    const m = v.exposure.road - chosen.exposure.road;
+    if (Math.abs(m) >= 100) parts.push(t(m < 0 ? 'planner.diff.lessRoad' : 'planner.diff.moreRoad', { d: fmtDistance(Math.round(Math.abs(m) / 100) * 100) }));
+  }
+  const text = parts.join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Up to `n` places along a line, evenly by distance and away from its ends. */
+function placesAlong(line: LngLat[], n: number): LngLat[] {
+  const at = [0];
+  for (let i = 1; i < line.length; i++) at.push(at[i - 1] + haversine(line[i - 1], line[i]));
+  const total = at[at.length - 1];
+  const out: LngLat[] = [];
+  let i = 1;
+  for (let k = 1; k <= n; k++) {
+    const d = (total * k) / (n + 1);
+    while (i < line.length - 1 && at[i] < d) i++;
+    const len = at[i] - at[i - 1];
+    out.push(len ? interpolate(line[i - 1], line[i], (d - at[i - 1]) / len) : line[i]);
+  }
+  return out;
+}
+
+/** One place per line for its label: where the line is farthest from all the others. */
+export function labelPoints(lines: LngLat[][]): LngLat[] {
+  const places = lines.map((l) => placesAlong(l, 60));
+  return places.map((own, i) => {
+    const others = places.flatMap((p, j) => (j === i ? [] : p));
+    if (!others.length) return own[Math.floor(own.length / 2)];
+    let best = own[0];
+    let bestD = -1;
+    for (const p of own) {
+      const d = Math.min(...others.map((o) => haversine(p, o)));
+      if (d > bestD) [best, bestD] = [p, d];
+    }
+    return best;
+  });
 }

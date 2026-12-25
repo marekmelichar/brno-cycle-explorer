@@ -89,7 +89,10 @@ const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k:
 
   it('v4 → v5 keeps the settings and adds the cycling layer switched off', async () => {
     const { migrate, version } = store.persist.getOptions();
-    expect(version).toBe(7);
+    expect(version).toBe(8);
+    // the old default colours of the route become the new ones, a chosen mode stays
+    expect(await migrate!({ routeColorMode: 'smart' }, 7)).toMatchObject({ routeColorMode: 'cars' });
+    expect(await migrate!({ routeColorMode: 'slope' }, 7)).toMatchObject({ routeColorMode: 'slope' });
     const s = await migrate!({ showNoise: true, hillshade: true, sidebarWidth: 500 }, 4);
     expect(s).toMatchObject({ showNoise: true, hillshade: true, sidebarWidth: 500, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
   });

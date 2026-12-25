@@ -15,7 +15,7 @@ test('send to phone: the QR code opens the same variant', async ({ page, context
   await waitForMapReady(page);
   // the one that is not picked by itself
   const other = page.locator('[data-testid="candidate"][aria-pressed="false"]').first();
-  const label = await other.innerText();
+  const label = await other.getByTestId('candidate-km').innerText();
   await other.click();
   await page.getByTestId('planner-trip').click();
   await page.getByTestId('send-to-phone').click();
@@ -29,6 +29,6 @@ test('send to phone: the QR code opens the same variant', async ({ page, context
 
   const phone = await context.newPage();
   await phone.goto(link);
-  await expect(phone.locator('[data-testid="candidate"][aria-pressed="true"]')).toHaveText(label, { useInnerText: true });
+  await expect(phone.locator('[data-testid="candidate"][aria-pressed="true"]').getByTestId('candidate-km')).toHaveText(label);
   expect(errors, errors.join('\n')).toEqual([]);
 });

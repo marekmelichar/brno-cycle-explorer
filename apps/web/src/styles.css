@@ -34,6 +34,14 @@ body { overscroll-behavior: none; }
 }
 :focus-visible { outline: 2px solid var(--bce-red); outline-offset: 2px; }
 /* Route screen: stops on the way and the place chosen in the profile (above everything else). */
+/* Variants of the route on the map: the time on the line, the chosen one filled. */
+.bce-variant {
+  min-width: 44px; height: 34px; padding: 0 9px; border: 1.5px solid var(--bce-ink); border-radius: 2px; cursor: pointer; white-space: nowrap;
+  background: var(--bce-paper); color: var(--bce-ink); font: 700 16px/1 "Sofia Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.bce-variant[aria-pressed="true"] { background: var(--bce-ink); color: var(--bce-paper); border-color: var(--bce-paper); z-index: 1; }
+.bce-variant:focus-visible { outline: 3px solid var(--bce-red); outline-offset: 2px; }
+@media (max-width: 899px) { .bce-variant { height: 40px; } }
 .bce-stop { width: 16px; height: 16px; border-radius: 50%; border: 4px solid var(--bce-red); background: var(--bce-paper); box-shadow: 0 0 0 1.5px var(--bce-paper); cursor: pointer; }
 .bce-trip-at { width: 24px; height: 24px; border-radius: 50%; border: 5px solid var(--bce-ink); background: var(--bce-paper); box-shadow: 0 0 0 2px var(--bce-paper); pointer-events: none; z-index: 3; }
 /* Ride: the arrow of the rider; only the way out stays on the map. */

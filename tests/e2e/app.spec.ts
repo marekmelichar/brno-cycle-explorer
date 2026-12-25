@@ -524,6 +524,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     }
     await page.screenshot({ path: 'tests/screenshots/desktop-example-route.png' });
     // planned route export
+    await page.getByTestId('planner-more').click();
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('planner-export').click()]);
     const xml = readFileSync((await download.path())!, 'utf8');
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
@@ -591,6 +592,7 @@ test('a tap on the map changes the plan only while planning; the route can be tu
   await page.getByTestId('plan-done').click();
   await expect(page.getByTestId('candidate')).toHaveCount(1, { timeout: 30_000 });
   const start = await points.first().getAttribute('title');
+  await page.getByTestId('planner-more').click();
   await page.getByTestId('planner-reverse').click();
   await expect(points.last()).toHaveAttribute('title', start!);
 });
