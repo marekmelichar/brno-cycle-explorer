@@ -229,9 +229,10 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.getByTestId('basemap-select').click();
     await page.getByRole('option', { name: /Cyklo/ }).click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling-night');
-    // hill shading is added again after the switch
+    // hill shading is added again after the switch, off by default
     await waitForMapReady(page);
     expect(await page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-hillshade'))).toBe(true);
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-hillshade', 'visibility'))).toBe('none');
     expect(errors).toEqual([]);
   });
 

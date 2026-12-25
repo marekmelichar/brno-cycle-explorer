@@ -233,7 +233,7 @@ export const useAppStore = create<State>()(
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'cars',
-      hillshade: true,
+      hillshade: false,
       terrain3d: false,
       showNoise: false,
       showTraffic: false,
@@ -348,7 +348,7 @@ export const useAppStore = create<State>()(
     }),
     {
       name: 'bce-settings-v1',
-      version: 8,
+      version: 9,
       // v2 changed the default matching tolerance – drop old matching options, keep the rest.
       // v4 turned relief shading off by default (saved values were mostly the old default) and
       // removed the direction animation (its saved flag is dropped).
@@ -357,13 +357,13 @@ export const useAppStore = create<State>()(
       // v7 added my places (home, work, climbing wall), empty until the user sets them, and made
       // night the default (a saved false was mostly just the old default).
       // v8: a planned route is coloured by its exposure to cars; a saved 'smart' was the old default.
+      // v9: relief shading is off by default again; a saved true was mostly just the old default.
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
           ...(version < 2 ? { matchOptions: undefined } : {}),
-          ...(version < 4 ? { hillshade: false } : {}),
           ...(version < 5 ? CYCLE_DEFAULTS : {}),
-          ...(version < 6 ? { hillshade: true } : {}),
+          ...(version < 9 ? { hillshade: false } : {}),
           ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
           ...(version < 8 && (persisted as Partial<State>)?.routeColorMode === 'smart' ? { routeColorMode: 'cars' as const } : {}),
           routeFlow: undefined,

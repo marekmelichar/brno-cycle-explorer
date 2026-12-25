@@ -81,20 +81,22 @@ const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k:
     store = (await import('../src/store/useAppStore')).useAppStore;
   });
 
-  it('v5 → v6 turns relief shading on for the topo sheet and keeps the rest', async () => {
+  it('relief shading is off by default, v8 → v9 turns a saved one off once and keeps the rest', async () => {
     const { migrate } = store.persist.getOptions();
-    expect(await migrate!({ hillshade: false, basemapId: 'ofm-dark', showCyclePoi: true }, 5)).toMatchObject({ hillshade: true, basemapId: 'ofm-dark', showCyclePoi: true });
-    expect(await migrate!({ hillshade: false }, 6)).toMatchObject({ hillshade: false });
+    expect(store.getInitialState().hillshade).toBe(false);
+    expect(await migrate!({ hillshade: true, basemapId: 'ofm-dark', showCyclePoi: true }, 8)).toMatchObject({ hillshade: false, basemapId: 'ofm-dark', showCyclePoi: true });
+    // turned on again by the user: stays
+    expect(await migrate!({ hillshade: true }, 9)).toMatchObject({ hillshade: true });
   });
 
   it('v4 → v5 keeps the settings and adds the cycling layer switched off', async () => {
     const { migrate, version } = store.persist.getOptions();
-    expect(version).toBe(8);
+    expect(version).toBe(9);
     // the old default colours of the route become the new ones, a chosen mode stays
     expect(await migrate!({ routeColorMode: 'smart' }, 7)).toMatchObject({ routeColorMode: 'cars' });
     expect(await migrate!({ routeColorMode: 'slope' }, 7)).toMatchObject({ routeColorMode: 'slope' });
     const s = await migrate!({ showNoise: true, hillshade: true, sidebarWidth: 500 }, 4);
-    expect(s).toMatchObject({ showNoise: true, hillshade: true, sidebarWidth: 500, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
+    expect(s).toMatchObject({ showNoise: true, hillshade: false, sidebarWidth: 500, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
   });
 
   it('saves the switches and the filter, not the opened detail', () => {
