@@ -51,5 +51,7 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off
 
 - UI texts are in `apps/web/src/i18n/cs.ts` and `en.ts`; add every key to both (the types
   enforce parity).
+- The OSM cycling overlay is data built outside the app (`tiles/`, README "Cycling layer"). Surface
+  rules live in `packages/geo/src/surface-rules.json`; a missing surface is always `unknown`.
 - New external hosts must be added to the cloud environment and, for browser requests, to the
   CSP in `apps/web/nginx.conf`.

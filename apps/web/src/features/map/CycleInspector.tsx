@@ -1,0 +1,147 @@
+import type { ReactNode } from 'react';
+import { Box, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import { surfaceLabel } from '@bce/geo';
+import { useI18n } from '../../i18n';
+import { useInfrastructure } from '../../hooks/data';
+import { useAppStore } from '../../store/useAppStore';
+import { POI_ICONS, googleMapsUrl, osmUrl, type CycleDetail, type CyclePoiInfo, type CycleRouteInfo, type CycleWayInfo } from './cycleLayers';
+
+/** The clicked detail reduced to the layers that are still on. */
+function useCycleDetail(): CycleDetail | null {
+  const d = useAppStore((s) => s.cycleDetail);
+  const routes = useAppStore((s) => s.showCycleRoutes);
+  const surface = useAppStore((s) => s.showCycleSurface);
+  const poi = useAppStore((s) => s.showCyclePoi);
+  if (!d) return null;
+  const shown = { routes: routes ? d.routes : [], way: surface ? d.way : null, poi: poi ? d.poi : null };
+  return shown.routes.length || shown.way || shown.poi ? shown : null;
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <Typography variant="caption" color="text.secondary">{label}</Typography>
+      <Typography variant="caption" sx={{ wordBreak: 'break-word' }}>{children}</Typography>
+    </>
+  );
+}
+const Rows = ({ children }: { children: ReactNode }) => (
+  <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25 }}>{children}</Box>
+);
+
+function Routes({ routes }: { routes: CycleRouteInfo[] }) {
+  const { t } = useI18n();
+  return (
+    <Box data-testid="cycle-detail-routes">
+      <Typography variant="subtitle2">{t('cycle.routesHere', { count: routes.length })}</Typography>
+      {routes.map((r, i) => (
+        <Box key={i} sx={{ display: 'flex', gap: 1, alignItems: 'baseline', mt: 0.5 }}>
+          <Chip size="small" variant="outlined" label={r.ref ?? t('cycle.noRef')} sx={{ fontWeight: r.ref ? 700 : 400 }} />
+          <Typography variant="caption">
+            {[r.name, r.network ? t(`cycle.network.${r.network}`, { defaultValue: '' }) : '', r.route === 'mtb' ? t('cycle.mtb') : ''].filter(Boolean).join(' · ')}
+          </Typography>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function Way({ way }: { way: CycleWayInfo }) {
+  const { t, lang } = useI18n();
+  return (
+    <Box data-testid="cycle-detail-surface">
+      <Typography variant="subtitle2">{way.surface ? t(`cycle.surfaceClass.${way.class}`) : t('cycle.surfaceTitle')}</Typography>
+      <Rows>
+        <Row label={t('cycle.surface')}>{way.surface ? way.surface.split(';').map((s) => surfaceLabel(s.trim(), lang)).join(', ') : t('cycle.notInOsm')}</Row>
+        {way.smoothness && <Row label={t('cycle.smoothness')}>{t(`cycle.smoothnessValue.${way.smoothness}`, { defaultValue: way.smoothness })}</Row>}
+        {way.tracktype && <Row label={t('cycle.tracktype')}>{way.tracktype}</Row>}
+        {way.bicycle && <Row label={t('cycle.bicycle')}>{t(`cycle.bicycleValue.${way.bicycle}`, { defaultValue: way.bicycle })}</Row>}
+        {way.highway && <Row label="highway">{way.highway}</Row>}
+      </Rows>
+    </Box>
+  );
+}
+
+const BUSINESS = new Set(['restaurant', 'cafe', 'pub', 'bike_shop']);
+
+function Poi({ poi }: { poi: CyclePoiInfo }) {
+  const { t } = useI18n();
+  const type = t(`cycle.poi.${poi.type}`);
+  return (
+    <Box data-testid="cycle-detail-poi">
+      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+        <SvgIcon fontSize="small"><path d={POI_ICONS[poi.type]} /></SvgIcon>
+        <Typography variant="subtitle2">{poi.name ?? type}</Typography>
+      </Box>
+      <Rows>
+        {poi.name && <Row label={t('cycle.type')}>{type}</Row>}
+        {(BUSINESS.has(poi.type) || poi.opening_hours) && <Row label={t('cycle.openingHours')}>{poi.opening_hours ?? t('cycle.notInOsm')}</Row>}
+        {poi.type === 'bike_shop' && <Row label={t('cycle.repair')}>{t(`cycle.repairValue.${poi.repair}`, { defaultValue: poi.repair ?? t('cycle.notInOsm') })}</Row>}
+      </Rows>
+      {BUSINESS.has(poi.type) && poi.name && (
+        <Link variant="body2" href={googleMapsUrl(poi.name, poi.position)} target="_blank" rel="noreferrer" data-testid="cycle-google-link" sx={{ display: 'inline-block', mt: 0.75 }}>
+          {t('cycle.googleMaps')}
+        </Link>
+      )}
+    </Box>
+  );
+}
+
+/** Body of the detail; also shown inside the detail of a city record that lies on the same way. */
+export function CycleDetailBody() {
+  const { t } = useI18n();
+  const d = useCycleDetail();
+  if (!d) return null;
+  const osm = osmUrl(d.poi?.osm);
+  return (
+    <Box data-testid="cycle-detail" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      {d.poi && <Poi poi={d.poi} />}
+      {d.routes.length > 0 && <Routes routes={d.routes} />}
+      {d.way && <Way way={d.way} />}
+      <Typography variant="caption" color="text.secondary">
+        {t('cycle.source')}
+        {osm && (
+          <>
+            {' · '}
+            <Link href={osm} target="_blank" rel="noreferrer">{t('cycle.osmLink')}</Link>
+          </>
+        )}
+      </Typography>
+    </Box>
+  );
+}
+
+/** The OSM part under the attributes of a city record. */
+export function CycleDetailSection() {
+  const d = useCycleDetail();
+  if (!d) return null;
+  return (
+    <>
+      <Divider sx={{ my: 1 }} />
+      <CycleDetailBody />
+    </>
+  );
+}
+
+/** Panel for a clicked route, way or stop when no city record is selected. */
+export function CycleInspector() {
+  const { t } = useI18n();
+  const d = useCycleDetail();
+  const set = useAppStore((s) => s.set);
+  const selected = useAppStore((s) => s.selectedFeatureId);
+  const { data } = useInfrastructure();
+  if (!d || data?.data.features.some((f) => f.properties.id === selected)) return null;
+  return (
+    <Paper
+      data-testid="cycle-inspector"
+      elevation={6}
+      sx={{ position: 'absolute', top: 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5, pr: 5 }}
+    >
+      <IconButton size="small" aria-label={t('feature.close')} onClick={() => set({ cycleDetail: null })} sx={{ position: 'absolute', top: 6, right: 6 }}>
+        <CloseIcon fontSize="small" />
+      </IconButton>
+      <CycleDetailBody />
+    </Paper>
+  );
+}

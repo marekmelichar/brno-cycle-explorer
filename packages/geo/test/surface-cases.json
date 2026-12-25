@@ -1,0 +1,20 @@
+[
+  { "why": "no surface", "tags": { "highway": "residential" }, "class": "unknown" },
+  { "why": "empty surface", "tags": { "surface": "" }, "class": "unknown" },
+  { "why": "tracktype alone does not decide", "tags": { "highway": "track", "tracktype": "grade1" }, "class": "unknown" },
+  { "why": "smoothness alone does not decide", "tags": { "smoothness": "excellent" }, "class": "unknown" },
+  { "why": "bad smoothness alone does not decide", "tags": { "smoothness": "horrible" }, "class": "unknown" },
+  { "why": "cycleway without a surface", "tags": { "highway": "cycleway" }, "class": "unknown" },
+  { "why": "asphalt", "tags": { "surface": "asphalt" }, "class": "paved" },
+  { "why": "setts", "tags": { "surface": "sett" }, "class": "paved" },
+  { "why": "broken asphalt", "tags": { "surface": "asphalt", "smoothness": "very_bad" }, "class": "rough" },
+  { "why": "compacted", "tags": { "surface": "compacted" }, "class": "gravel" },
+  { "why": "firm unpaved track", "tags": { "surface": "unpaved", "tracktype": "grade2" }, "class": "gravel" },
+  { "why": "unpaved, nothing more known", "tags": { "surface": "unpaved" }, "class": "rough" },
+  { "why": "soft gravel track", "tags": { "surface": "gravel", "tracktype": "grade5" }, "class": "rough" },
+  { "why": "grade5 does not override asphalt", "tags": { "surface": "asphalt", "tracktype": "grade5" }, "class": "paved" },
+  { "why": "forest path", "tags": { "surface": "ground" }, "class": "rough" },
+  { "why": "mixed: the worst counts", "tags": { "surface": "asphalt; gravel" }, "class": "gravel" },
+  { "why": "mixed with an unknown value", "tags": { "surface": "asphalt;foo" }, "class": "unknown" },
+  { "why": "value the rules do not know", "tags": { "surface": "vibranium" }, "class": "unknown" }
+]

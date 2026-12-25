@@ -14,6 +14,7 @@ import { mockArcGis, silentLog } from './mock-arcgis';
 import { OverpassClient } from '../src/adapters/osm/overpass-client';
 import { StairsService } from '../src/services/stairs-service';
 import { NoiseService } from '../src/services/noise-service';
+import { CycleTilesService } from '../src/services/cycle-tiles-service';
 import { WeatherService } from '../src/services/weather-service';
 import { TrafficService } from '../src/services/traffic-service';
 import { fakeNoiseFetch } from './mock-noise';
@@ -35,9 +36,10 @@ async function app(opts: { routing?: 'none' | 'valhalla'; valhallaFetch?: typeof
   );
   const stairs = new StairsService(new OverpassClient([], { timeoutMs: 1000, userAgent: 'test' }), new FileCache(config.cacheDir, 'stairs'), config.stairsBbox, silentLog);
   const noise = new NoiseService('https://gis.test/noise/0', new FileCache(config.cacheDir, 'noise'), silentLog, 1000, opts.noiseFetch ?? fakeNoiseFetch);
+  const cycle = new CycleTilesService(config.cycleTilesUrl, config.cacheDir, new FileCache(config.cacheDir, 'cycle-tiles'), silentLog);
   const weather = new WeatherService('https://met.test/compact', 'test-agent', silentLog, 1000, opts.weatherFetch);
   const traffic = new TrafficService('https://gis.test/jams/0', 'https://gis.test/alerts/0', 120_000, silentLog, 1000, (async () => new Response(JSON.stringify({ features: [] }))) as never);
-  return { server: await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, weather, traffic }, { logger: false }), infrastructure, noise };
+  return { server: await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, cycle, weather, traffic }, { logger: false }), infrastructure, noise };
 }
 
 describe('REST API', () => {
@@ -50,6 +52,7 @@ describe('REST API', () => {
     expect(r.json().meta.featureCount).toBe(25);
     r = await server.inject('/api/health');
     expect(r.json()).toMatchObject({ status: 'ok', dataset: { featureCount: 25 } });
+    expect(r.json().cycleTiles).toMatchObject({ available: true, ready: false, lastError: null });
     expect(r.json().memory.rssMb).toBeGreaterThan(0);
   });
 
@@ -59,6 +62,7 @@ describe('REST API', () => {
     expect(c.basemaps[0].url).toBe('https://tiles.openfreemap.org/styles/liberty');
     expect(c.basemaps.some((b: { url: string }) => b.url.includes('tile.openstreetmap.org'))).toBe(false);
     expect(c.routing.available).toBe(false);
+    expect(c.cycle).toMatchObject({ available: true, ready: false, dataDate: null, attribution: expect.stringContaining('OpenStreetMap') });
   });
 
   it('routing returns 503 when not configured and validates input', async () => {

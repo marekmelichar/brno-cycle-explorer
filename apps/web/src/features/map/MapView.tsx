@@ -15,6 +15,9 @@ import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend, TrafficLege
 import { WeatherChip } from './WeatherChip';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
 import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, styleForBasemap, terrainSpec } from './basemapStyle';
+import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
+import { CycleInspector } from './CycleInspector';
+import { CycleLegend } from './CycleLegend';
 import { TerrainButton } from './TerrainButton';
 import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
@@ -62,6 +65,8 @@ export function MapView() {
   const tileErrorsRef = useRef({ errors: 0, loaded: 0 });
   const [styleStatus, setStyleStatus] = useState<StyleStatus>({ status: 'idle' });
   const [tileWarning, setTileWarning] = useState(false);
+  /** Tiles of the cycling overlay do not load (the rest of the map is not affected). */
+  const [cycleFailed, setCycleFailed] = useState(false);
   const [hoverInfo, setHoverInfo] = useState<{ x: number; y: number; label: string } | null>(null);
   const [mapReady, setMapReady] = useState(false);
   /** Bumped on every style load: layers added at runtime have to be set up again. */
@@ -83,6 +88,10 @@ export function MapView() {
   const showNoise = useAppStore((s) => s.showNoise);
   const showTraffic = useAppStore((s) => s.showTraffic);
   const traffic = useTraffic();
+  const showCycleRoutes = useAppStore((s) => s.showCycleRoutes);
+  const showCycleSurface = useAppStore((s) => s.showCycleSurface);
+  const showCyclePoi = useAppStore((s) => s.showCyclePoi);
+  const cyclePoiTypes = useAppStore((s) => s.cyclePoiTypes);
   const [zoom, setZoom] = useState(12.3);
   /** Map centre on a ~5 km grid (weather location): changes rarely, so panning does not re-render. */
   const [weatherAt, setWeatherAt] = useState<LngLat>(BRNO_CENTER as LngLat);
@@ -176,6 +185,8 @@ export function MapView() {
   noiseCfgRef.current = config?.noise ?? null;
   const trafficCfgRef = useRef(config?.traffic ?? null);
   trafficCfgRef.current = config?.traffic ?? null;
+  const cycleCfgRef = useRef(config?.cycle ?? null);
+  cycleCfgRef.current = config?.cycle ?? null;
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
 
@@ -208,6 +219,7 @@ export function MapView() {
     if (map.getLayer(NOISE_LAYER)) map.setLayoutProperty(NOISE_LAYER, 'visibility', s.showNoise ? 'visible' : 'none');
     for (const id of [TRAFFIC_JAMS_LAYER, TRAFFIC_INCIDENTS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', s.showTraffic ? 'visible' : 'none');
     map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
+    applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes }, k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     const simple = s.routeColorMode === 'simple';
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
@@ -334,6 +346,7 @@ export function MapView() {
     });
     map.on('error', (e) => {
       const err = e as unknown as { sourceId?: string; tile?: unknown; error?: { status?: number; message?: string } };
+      if (err.sourceId === CYCLE_SOURCE) setCycleFailed(true);
       if (err.sourceId && err.sourceId.startsWith('bce-')) return;
       tileErrorsRef.current.errors++;
       const t = tileErrorsRef.current;
@@ -341,6 +354,7 @@ export function MapView() {
     });
     map.on('data', (e) => {
       const ev = e as unknown as { dataType?: string; tile?: unknown; sourceId?: string };
+      if (ev.dataType === 'source' && ev.tile && ev.sourceId === CYCLE_SOURCE) setCycleFailed(false);
       if (ev.dataType === 'source' && ev.tile && !ev.sourceId?.startsWith('bce-')) tileErrorsRef.current.loaded++;
     });
 
@@ -429,7 +443,7 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
 
   const hasRoute = !!analysis?.sections.length;
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
@@ -505,13 +519,19 @@ export function MapView() {
         [e.point.x - 6, e.point.y - 6],
         [e.point.x + 6, e.point.y + 6],
       ];
+      const poi = cyclePoiAt(map, e.point);
+      if (poi) {
+        s.set({ cycleDetail: { poi, routes: [], way: null }, selectedFeatureId: null });
+        return;
+      }
       const route = map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
       if (route.length) {
-        s.set({ selectedSectionId: Number(route[0].properties.sectionId), analysisOpen: true });
+        s.set({ cycleDetail: null, selectedSectionId: Number(route[0].properties.sectionId), analysisOpen: true });
         return;
       }
       const feats = map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
-      s.set({ selectedFeatureId: feats.length ? Number(feats[0].properties.id) : null });
+      const lines = cycleLinesAt(map, e.point);
+      s.set({ cycleDetail: lines && { ...lines, poi: null }, selectedFeatureId: feats.length ? Number(feats[0].properties.id) : null });
     };
 
     const setHover = (id: number | null) => {
@@ -548,6 +568,14 @@ export function MapView() {
         setHoverInfo({ x: e.point.x, y: e.point.y, label: trafficLabel(trafficHit[0].properties as Record<string, unknown>) });
         return;
       }
+      const poi = cyclePoiAt(map, e.point);
+      if (poi) {
+        const type = i18n.t(`cycle.poi.${poi.type}`);
+        map.getCanvas().style.cursor = 'pointer';
+        setHover(null);
+        setHoverInfo({ x: e.point.x, y: e.point.y, label: poi.name ? `${poi.name} · ${type}` : type });
+        return;
+      }
       const slopeHit = map.getLayoutProperty(ROUTE_CLASS_LAYER, 'visibility') === 'visible' ? map.queryRenderedFeatures(box, { layers: queryLayers([ROUTE_CLASS_LAYER]) }) : [];
       const route = slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
       const feats: MapGeoJSONFeature[] = route.length || slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
@@ -571,7 +599,8 @@ export function MapView() {
         const cat = f.properties.category as InfraCategory;
         setHoverInfo({ x: e.point.x, y: e.point.y, label: `${CATEGORIES[cat] ? categoryLabel(cat, currentLang()) : cat} · ${f.properties.originalType ?? i18n.t('map.noType')}` });
       } else {
-        map.getCanvas().style.cursor = '';
+        // routes and surface: the click opens the detail, a tooltip over every street would be too much
+        map.getCanvas().style.cursor = cycleLinesAt(map, e.point) ? 'pointer' : '';
         setHover(null);
         setHoverInfo(null);
       }
@@ -674,6 +703,7 @@ export function MapView() {
       )}
 
       <FeatureInspector />
+      <CycleInspector />
       <SeeThroughButton />
       <TerrainButton />
       {config?.weather.available && <WeatherChip center={weatherAt} />}
@@ -682,6 +712,15 @@ export function MapView() {
         {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
         {showTraffic && config?.traffic.available && <TrafficLegend query={traffic} />}
+        {config?.cycle.available && (
+          <CycleLegend
+            cfg={config.cycle}
+            zoom={zoom}
+            dark={!!basemap?.dark}
+            failed={cycleFailed}
+            onRetry={() => mapRef.current && retryCycleTiles(mapRef.current)}
+          />
+        )}
       </LegendStack>
       <RouteColorButton />
     </Box>

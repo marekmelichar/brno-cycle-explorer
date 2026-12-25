@@ -1,0 +1,6 @@
+{
+  "bbox": [16.0, 48.75, 17.2, 49.6],
+  "extractUrl": "https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf",
+  "planetilerUrl": "https://github.com/onthegomap/planetiler/releases/download/v0.11.2/planetiler.jar",
+  "planetilerSha256": "ef972d7ce4688c182fe05399dbebc877cb23ea38467f91454f61c9d95fb32248"
+}

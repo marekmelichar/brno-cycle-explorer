@@ -6,7 +6,14 @@ import { api } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 
 export function useAppConfig() {
-  return useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity, retry: 2 });
+  return useQuery({
+    queryKey: ['config'],
+    queryFn: api.config,
+    staleTime: Infinity,
+    retry: 2,
+    // the server is still fetching the cycling overlay: ask again, so it appears without a reload
+    refetchInterval: (q) => (q.state.data?.cycle.available && !q.state.data.cycle.ready ? 60_000 : false),
+  });
 }
 
 export function useInfrastructure() {

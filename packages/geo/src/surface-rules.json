@@ -1,0 +1,10 @@
+{
+  "surface": {
+    "paved": ["paved", "asphalt", "chipseal", "concrete", "concrete:plates", "concrete:lanes", "paving_stones", "paving_stones:lanes", "sett", "bricks", "metal", "metal_grid", "wood", "rubber", "tartan", "acrylic"],
+    "gravel": ["compacted", "fine_gravel", "gravel", "pebblestone", "grass_paver"],
+    "rough": ["unpaved", "cobblestone", "unhewn_cobblestone", "ground", "dirt", "earth", "mud", "sand", "grass", "rock", "stone", "stepping_stones", "woodchips"]
+  },
+  "gravelWhenFirm": { "surface": ["unpaved"], "tracktype": ["grade1", "grade2"] },
+  "roughTracktype": ["grade4", "grade5"],
+  "roughSmoothness": ["very_bad", "horrible", "very_horrible", "impassable"]
+}

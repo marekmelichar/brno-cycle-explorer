@@ -8,6 +8,7 @@ import { useInfrastructure } from '../../hooks/data';
 import { useAppStore } from '../../store/useAppStore';
 import { fmtDistance } from '../../services/format';
 import { linesBounds } from '../../services/geometry';
+import { CycleDetailSection } from './CycleInspector';
 import { LineSwatch } from '../../components/LineSwatch';
 
 export function FeatureInspector() {
@@ -65,6 +66,7 @@ export function FeatureInspector() {
           </TableRow>
         </TableBody>
       </Table>
+      <CycleDetailSection />
     </Paper>
   );
 }

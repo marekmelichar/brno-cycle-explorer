@@ -13,6 +13,8 @@ import {
 } from '@bce/shared';
 import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
+import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
+
 export type SidebarTab = 'map' | 'planner' | 'gpx' | 'stats' | 'stairs';
 
 export interface StairFilters {
@@ -86,6 +88,14 @@ interface State {
   showNoise: boolean;
   /** Live traffic layer (jams, accidents, closures); polls only while on. */
   showTraffic: boolean;
+  /** OSM cycling overlay: marked routes, surface of ways, stops for cyclists. */
+  showCycleRoutes: boolean;
+  showCycleSurface: boolean;
+  showCyclePoi: boolean;
+  /** Filter of stops; a missing type counts as shown. */
+  cyclePoiTypes: Partial<Record<CyclePoiType, boolean>>;
+  /** Clicked place of the cycling overlay. */
+  cycleDetail: CycleDetail | null;
   showInfra: boolean;
   selectedFeatureId: number | null;
   hoverFeatureId: number | null;
@@ -145,6 +155,7 @@ interface State {
   resetSettings: () => void;
 }
 
+const CYCLE_DEFAULTS = { showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} };
 const defaultVisible = Object.fromEntries(CATEGORY_ORDER.map((c) => [c, CATEGORIES[c].defaultVisible])) as Record<InfraCategory, boolean>;
 let wpCounter = 0;
 export const newWaypointId = () => `wp-${Date.now().toString(36)}-${wpCounter++}`;
@@ -162,6 +173,8 @@ export const useAppStore = create<State>()(
       terrain3d: false,
       showNoise: false,
       showTraffic: false,
+      ...CYCLE_DEFAULTS,
+      cycleDetail: null,
       showInfra: true,
       selectedFeatureId: null,
       hoverFeatureId: null,
@@ -242,15 +255,17 @@ export const useAppStore = create<State>()(
     }),
     {
       name: 'bce-settings-v1',
-      version: 4,
+      version: 5,
       // v2 changed the default matching tolerance – drop old matching options, keep the rest.
       // v4 turned relief shading off by default (saved values were mostly the old default) and
       // removed the direction animation (its saved flag is dropped).
+      // v5 added the OSM cycling overlay, off by default.
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
           ...(version < 2 ? { matchOptions: undefined } : {}),
           ...(version < 4 ? { hillshade: false } : {}),
+          ...(version < 5 ? CYCLE_DEFAULTS : {}),
           routeFlow: undefined,
           seeThrough: undefined,
         }) as unknown as State,
@@ -264,6 +279,10 @@ export const useAppStore = create<State>()(
         terrain3d: s.terrain3d,
         showNoise: s.showNoise,
         showTraffic: s.showTraffic,
+        showCycleRoutes: s.showCycleRoutes,
+        showCycleSurface: s.showCycleSurface,
+        showCyclePoi: s.showCyclePoi,
+        cyclePoiTypes: s.cyclePoiTypes,
         matchOptions: s.matchOptions,
         rideType: s.rideType,
         preference: s.preference,

@@ -4,22 +4,25 @@ import LayersIcon from '@mui/icons-material/Layers';
 import { useAppStore } from '../../store/useAppStore';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
+import { CycleSwitches } from './CycleSwitches';
 
-/** Map control "map layers": relief shading, 3D terrain (tilted camera), traffic noise and live traffic. */
+/** Map control "map layers": relief shading, 3D terrain (tilted camera), traffic noise, live traffic and the OSM cycling overlay. */
 export function TerrainButton() {
   const { data: config } = useAppConfig();
   const hillshade = useAppStore((s) => s.hillshade);
   const terrain3d = useAppStore((s) => s.terrain3d);
   const showNoise = useAppStore((s) => s.showNoise);
   const showTraffic = useAppStore((s) => s.showTraffic);
+  const showCycle = useAppStore((s) => s.showCycleRoutes || s.showCycleSurface || s.showCyclePoi);
   const set = useAppStore((s) => s.set);
   const [open, setOpen] = useState(false);
   const { t } = useI18n();
   const terrain = !!config?.terrain;
   const noise = !!config?.noise.available;
   const traffic = !!config?.traffic.available;
-  if (!terrain && !noise && !traffic) return null;
-  const active = terrain3d || showNoise || showTraffic;
+  const cycle = !!config?.cycle.available;
+  if (!terrain && !noise && !traffic && !cycle) return null;
+  const active = terrain3d || showNoise || showTraffic || (cycle && showCycle);
 
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
@@ -42,7 +45,7 @@ export function TerrainButton() {
           <LayersIcon sx={{ fontSize: 20 }} />
         </ButtonBase>
         {open && (
-          <Paper elevation={8} data-testid="terrain-panel" sx={{ position: 'absolute', right: 40, top: 0, width: 250, px: 2, py: 1 }}>
+          <Paper elevation={8} data-testid="terrain-panel" sx={{ position: 'absolute', right: 40, top: 0, width: 250, px: 2, py: 1, maxHeight: { xs: 'calc(100dvh - 330px)', md: 'calc(100dvh - 280px)' }, minHeight: 160, overflowY: 'auto' }}>
             {terrain && (
               <>
                 <FormControlLabel
@@ -67,6 +70,7 @@ export function TerrainButton() {
                 label={<Typography variant="body2">{t('terrain.traffic')}</Typography>}
               />
             )}
+            {cycle && <CycleSwitches ready={config.cycle.ready} />}
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
               {terrain ? t('terrain.hint') : t('noise.mapHint')}
             </Typography>

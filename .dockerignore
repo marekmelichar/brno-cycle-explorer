@@ -6,3 +6,4 @@ playwright-report
 tests/screenshots
 .git
 .env
+tiles
