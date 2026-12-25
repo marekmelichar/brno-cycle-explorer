@@ -24,6 +24,11 @@ export class FallbackRoutingProvider implements RoutingProvider {
     this.id = own.id;
   }
 
+  /** The backup takes requests one by one by itself. */
+  get parallel() {
+    return this.own.parallel;
+  }
+
   get description() {
     return this.own.description;
   }

@@ -16,6 +16,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
 import { PlaceDialog } from './PlaceDialog';
 import { PlaceIcon } from './PlaceIcon';
+import { RideToday } from './RideToday';
 
 const HEAD = { fontFamily: FONT_HEAD, fontWeight: 700, lineHeight: 1 } as const;
 const FOCUS = { '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } } as const;
@@ -96,6 +97,8 @@ function Places() {
   const other = planned && !target ? waypoints[waypoints.length - 1] : null;
   const spinner = <CircularProgress size={18} color="inherit" />;
   const newPlace = (position: LngLat | null = null, name: string | null = null): MyPlace => ({ id: `p-${Date.now().toString(36)}`, kind: 'other', name, position });
+  // places without a position share one row until they are set
+  const unset = editing ? [] : places.filter((p) => !p.position);
   const real = !calculating && candidate ? { detail: fmtKm(candidate.distance), time: `~${fmtDuration(rideTime(candidate.distance))}` } : { time: calculating ? spinner : undefined };
 
   return (
@@ -106,7 +109,7 @@ function Places() {
           {editing ? t('home.done') : t('home.edit')}
         </Button>
       </Box>
-      {places.map((p) => {
+      {places.filter((p) => !unset.includes(p)).map((p) => {
         const testid = `place-${p.id}`;
         if (editing || !p.position) {
           return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} detail={editing && p.position ? t('home.change') : t('home.set')} onClick={() => setDialog(p)} />;
@@ -119,6 +122,22 @@ function Places() {
         const info = on ? real : locating ? { time: spinner } : est ? { detail: `~${fmtKm(est.distance)}`, time: `~${fmtDuration(est.duration)}` } : {};
         return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} on={on} {...info} onClick={() => (on ? openPlanner(false) : goTo({ name: label(p), position }))} />;
       })}
+      {unset.length > 0 && (
+        <Box role="group" aria-label={t('home.set')} sx={{ display: 'flex', borderTop: '1px solid', borderColor: 'divider' }}>
+          {unset.map((p) => (
+            <ButtonBase
+              key={p.id}
+              onClick={() => setDialog(p)}
+              title={t('home.set')}
+              data-testid={`place-${p.id}`}
+              sx={{ fontFamily: FONT, flex: 1, minWidth: 0, minHeight: 64, px: 1, gap: 0.75, fontSize: 16, fontWeight: 600, '& + &': { borderLeft: '1px solid', borderColor: 'divider' }, '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+            >
+              <AddIcon sx={{ fontSize: 18 }} />
+              <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(p)}</Box>
+            </ButtonBase>
+          ))}
+        </Box>
+      )}
       {other && !editing && <Row testid="place-destination" kind="other" name={other.name} on {...real} onClick={() => openPlanner(false)} />}
       {editing && places.length < MAX_PLACES && (
         <Button startIcon={<AddIcon />} onClick={() => setDialog(newPlace())} data-testid="place-add" sx={{ mx: 1, my: 0.5, minHeight: 48 }}>{t('home.addPlace')}</Button>
@@ -175,7 +194,41 @@ function SavedTrip() {
   );
 }
 
-/** First screen: where to. My places, the saved trip and an empty plan; nothing else competes for attention. */
+/** A few more saved routes; all of them are in the planner. */
+const OTHER_SAVED = 2;
+function OtherSaved() {
+  const { t } = useI18n();
+  const saved = useAppStore((s) => s.savedRoutes);
+  const openTrip = useAppStore((s) => s.openTrip);
+  const openPlanner = useAppStore((s) => s.openPlanner);
+  if (saved.length < 2) return null;
+  const more = saved.length - 1 - OTHER_SAVED;
+  return (
+    <Box data-testid="saved-others">
+      {saved.slice(1, 1 + OTHER_SAVED).map((r) => {
+        const distance = r.distance ?? r.lines.reduce((a, l) => a + lineLength(l), 0);
+        return (
+          <ButtonBase
+            key={r.id}
+            onClick={() => {
+              openTrip();
+              openSavedRoute(r);
+            }}
+            data-testid="saved-other"
+            sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 56, px: 2, gap: 1.5, textAlign: 'left', borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+          >
+            <Box component="span" sx={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</Box>
+            <Box component="span" sx={{ fontSize: 16, whiteSpace: 'nowrap' }}>{fmtKm(distance)}</Box>
+            <Box component="span" sx={{ ...HEAD, fontSize: 21, whiteSpace: 'nowrap' }}>~{fmtDuration(rideTime(distance))}</Box>
+          </ButtonBase>
+        );
+      })}
+      {more > 0 && <Button fullWidth onClick={() => openPlanner(true)} data-testid="saved-all" sx={{ minHeight: 48 }}>{t('home.allSaved', { n: saved.length })}</Button>}
+    </Box>
+  );
+}
+
+/** First screen: where to. My places, whether to ride today, saved routes and an empty plan. */
 export function HomePanel() {
   const { t, lang } = useI18n();
   const desktop = useMediaQuery('(min-width:900px)');
@@ -194,7 +247,9 @@ export function HomePanel() {
         <SearchBox size="medium" placeholder={t('home.whereTo')} onSelect={(r) => goTo({ name: r.label.split(',').slice(0, 2).join(','), position: [r.lon, r.lat] })} />
       </Box>
       <Places />
+      <RideToday />
       <SavedTrip />
+      <OtherSaved />
       <ButtonBase
         onClick={() => openPlanner(useAppStore.getState().waypoints.length > 0)}
         data-testid="plan-trip"

@@ -29,6 +29,13 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     profile. "Upravit" (edit) shows the points and options; "Podrobnosti trasy" (details) shows the
     match with the city records, noise, OSM classes and the score. Taps on the map add points only
     while planning, so a stray tap never changes a finished route.
+  - The first screen also answers **Dnes na kolo?** (a ride today?) from the hourly forecast for Brno: yes,
+    from when, or better not, and why (rain from 0.3 mm/h, wind from 9 m/s, frost from −3 °C, snow,
+    storms; `apps/web/src/services/rideDay.ts`), with the time of sunset; from 20:00 it speaks about
+    tomorrow. Under it are loops from here for 30, 60 and 90 minutes and the saved routes.
+  - **Installation**: the app has a web manifest; "Přidat na plochu" in the menu adds it to the home
+    screen (Android, desktop Chrome; on iPhones it explains the way through the share menu). It still
+    needs a connection.
   - **Mapa a nástroje** (map and tools): three map modes, *Do práce* (city infrastructure), *Výlet*
     (marked routes and stops) and *Šotolina* (surface), with a legend of just what the mode shows;
     every layer one by one, transparency and the data status folded under "Další vrstvy"; the tools
@@ -124,6 +131,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   the length (5–100 km). The server places helper points on a ring around the start for four
   directions, routes them with the engine's pleasant variant, and resizes the ring once if a loop
   misses the target by more than 10 % (`packages/geo/src/loops.ts`, `apps/api/src/adapters/routing/loops.ts`).
+  Our own BRouter calculates the four directions side by side, a public server one by one.
   The app scores every candidate by matched infrastructure, distance and climb, and lets you
   compare them. Manual drawing is clearly labelled "nenavigovaná trasa" (not a navigable route).
   You can import a GPX as a starting point, export GPX, and save routes in the browser.

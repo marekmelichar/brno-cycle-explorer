@@ -370,7 +370,7 @@ export function MapView() {
       const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show');
       el?.classList.remove('maplibregl-compact-show');
       el?.removeAttribute('open');
-    }, 8000);
+    }, 5000);
 
     map.on('style.load', () => {
       const terrain = terrainRef.current;
@@ -561,6 +561,9 @@ export function MapView() {
     const [a, b, c, d] = fitRequest.bounds;
     map.resize(); // a panel under the map may have just changed its height
     const mobile = window.innerWidth < 900;
+    // room for the times of the variants, which stand at the outer edges of a loop
+    const { candidates, tab, tripOpen: trip } = useAppStore.getState();
+    const variants = candidates.length > 1 && tab === 'planner' && !trip;
     // a single point (e.g. "my location" alone): street level, but keep the neighbourhood in view
     const single = a === c && b === d;
     map.fitBounds(
@@ -568,7 +571,7 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: ['slope', 'noise'].includes(useAppStore.getState().routeColorMode) ? 130 : 70, bottom: window.innerHeight * 0.55, left: 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: ['slope', 'noise'].includes(useAppStore.getState().routeColorMode) ? 130 : 70, bottom: window.innerHeight * 0.55, left: variants ? 62 : 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
 

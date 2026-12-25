@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Brno Cycle Explorer",
+  "short_name": "Cyklo Brno",
+  "description": "Cyklistická mapa Brna, plánování tras a navigace na kole.",
+  "lang": "cs",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141716",
+  "theme_color": "#1b1f1e",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

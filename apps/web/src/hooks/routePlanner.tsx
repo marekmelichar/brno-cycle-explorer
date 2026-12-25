@@ -19,6 +19,10 @@ interface RoutePlanner {
   selectCandidate: (c: RouteCandidate) => void;
   /** Route from where I am (or from home) to a destination, shown on the route screen of the planner. */
   goTo: (dest: { name: string; position: LngLat }) => void;
+  /** A loop of about so many kilometres from where I am (or from home). */
+  goLoop: (km: number) => void;
+  /** Length of the loop whose start is being located right now. */
+  locatingLoop: number | null;
   /** Destination whose start is being located right now. */
   locatingTo: LngLat | null;
 }
@@ -68,6 +72,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const gpxShown = useAppStore((s) => s.activeRoute?.kind === 'gpx');
   const { mutate, isPending } = useMutation({ mutationFn: api.route });
   const [locatingTo, setLocatingTo] = useState<LngLat | null>(null);
+  const [locatingLoop, setLocatingLoop] = useState<number | null>(null);
   const goToSeq = useRef(0);
   const interrupted = useRef(false);
 
@@ -153,6 +158,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
   const goTo = async (dest: { name: string; position: LngLat }) => {
     const seq = ++goToSeq.current;
+    setLocatingLoop(null);
     setLocatingTo(dest.position);
     const here = await currentPosition();
     if (seq !== goToSeq.current) return; // another destination was chosen meanwhile
@@ -200,9 +206,49 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     if (here) void nameWaypoint(start.id);
   };
 
+  const goLoop = async (km: number) => {
+    const seq = ++goToSeq.current;
+    setLocatingTo(null);
+    setLocatingLoop(km);
+    const here = await currentPosition();
+    if (seq !== goToSeq.current) return; // something else was chosen meanwhile
+    setLocatingLoop(null);
+    const st = useAppStore.getState();
+    if (st.tab !== 'map') return; // the user went on to another panel
+    const home = here ? null : st.places.find((p) => p.kind === 'home' && p.position);
+    const position = here ?? home?.position;
+    if (!position) {
+      notify(t('home.needStart'), 'warning');
+      return;
+    }
+    const start: Waypoint = here
+      ? { id: newWaypointId(), position, name: t('planner.myLocation'), autoName: true, fromLocation: true }
+      : { id: newWaypointId(), position, name: home?.name ?? t('home.kind.home'), autoName: false };
+    st.set({
+      tab: 'planner',
+      planEdit: false,
+      sheet: 'half',
+      plannerMode: 'auto',
+      tripOpen: false,
+      roundTrip: true,
+      targetKm: km,
+      waypoints: [start],
+      manualLine: [],
+      candidates: [],
+      selectedCandidateId: null,
+      activeRoute: null,
+      selectedSectionId: null,
+      routeDirty: false,
+    });
+    st.fitTo([...position, ...position]);
+    if (home) notify(t('home.fromHome', { name: start.name }), 'info');
+    latest.current.calculate([start], true);
+    if (here) void nameWaypoint(start.id);
+  };
+
   // Stable callbacks over the current closures, so the map does not rebuild its markers on every render.
-  const latest = useRef({ calculate, selectCandidate, goTo });
-  latest.current = { calculate, selectCandidate, goTo };
+  const latest = useRef({ calculate, selectCandidate, goTo, goLoop });
+  latest.current = { calculate, selectCandidate, goTo, goLoop };
 
   // After a dropped connection, recalculate as soon as the page is visible again.
   useEffect(() => {
@@ -232,9 +278,10 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const stableCalculate = useCallback<RoutePlanner['calculate']>((w, f) => latest.current.calculate(w, f), []);
   const stableSelect = useCallback<RoutePlanner['selectCandidate']>((c) => latest.current.selectCandidate(c), []);
   const stableGoTo = useCallback<RoutePlanner['goTo']>((d) => void latest.current.goTo(d), []);
+  const stableGoLoop = useCallback<RoutePlanner['goLoop']>((km) => void latest.current.goLoop(km), []);
   const value = useMemo(
-    () => ({ calculate: stableCalculate, calculating: isPending, selectCandidate: stableSelect, goTo: stableGoTo, locatingTo }),
-    [stableCalculate, isPending, stableSelect, stableGoTo, locatingTo],
+    () => ({ calculate: stableCalculate, calculating: isPending, selectCandidate: stableSelect, goTo: stableGoTo, locatingTo, goLoop: stableGoLoop, locatingLoop }),
+    [stableCalculate, isPending, stableSelect, stableGoTo, locatingTo, stableGoLoop, locatingLoop],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

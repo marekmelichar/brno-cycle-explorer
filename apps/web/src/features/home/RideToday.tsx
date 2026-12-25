@@ -1,0 +1,78 @@
+import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material';
+import { sunset } from '@bce/geo';
+import type { TFunction } from 'i18next';
+import { useAppConfig } from '../../hooks/data';
+import { useRoutePlanner } from '../../hooks/routePlanner';
+import { useWeather } from '../../hooks/useWeather';
+import { useI18n } from '../../i18n';
+import { fmtKm } from '../../services/format';
+import { BRNO_CENTER } from '../../services/geometry';
+import { rideTime } from '../../services/places';
+import { LOOP_MINUTES, rideAdvice, type RideAdvice } from '../../services/rideDay';
+import { FONT, FONT_HEAD } from '../../theme';
+
+const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
+
+/** "Ano, do 17:00. Pak déšť." */
+export function adviceText(a: RideAdvice, hour: (ms: number) => string, t: TFunction): string {
+  const trouble = a.trouble && t(`rideDay.trouble.${a.trouble}`);
+  if (a.verdict === 'no') return t('rideDay.no', { trouble });
+  const until = a.until ? t('rideDay.then', { hour: hour(a.until), trouble }) : null;
+  if (a.verdict === 'later') return [t('rideDay.later', { from: hour(a.from!), trouble }), until].filter(Boolean).join(' ');
+  return a.until ? t('rideDay.until', { hour: hour(a.until), trouble }) : t('rideDay.yes');
+}
+
+/** Whether to ride today, and a loop from here for the time there is. */
+export function RideToday() {
+  const { t, lang } = useI18n();
+  const { data: config } = useAppConfig();
+  // the city, not the position of the user: the forecast is the same all over it
+  const { data: weather } = useWeather(BRNO_CENTER);
+  const { goLoop, locatingLoop } = useRoutePlanner();
+  const now = Date.now();
+  const advice = weather ? rideAdvice(weather.hours, now) : null;
+  const hour = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'cs' ? 'cs-CZ' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  const dark = sunset(advice?.day === 'tomorrow' ? new Date(now + 86_400_000) : new Date(now), BRNO_CENTER);
+  const details = advice && [
+    advice.temperature && (Math.round(advice.temperature[0]) === Math.round(advice.temperature[1]) ? `${Math.round(advice.temperature[0])}°` : t('rideDay.temperature', { a: Math.round(advice.temperature[0]), b: Math.round(advice.temperature[1]) })),
+    advice.wind !== null && t('rideDay.wind', { v: Math.round(advice.wind) }),
+    dark && (dark > now ? t('rideDay.sunset', { hour: hour(dark) }) : t('rideDay.dark')),
+  ].filter(Boolean).join(' · ');
+  if (!advice && !config?.routing.available) return null;
+  return (
+    <Box component="section" aria-label={t('rideDay.today')} data-testid="ride-today" sx={{ borderTop: '2px solid', borderColor: 'text.primary' }}>
+      {advice && (
+        <Box sx={{ px: 2, pt: 1.5 }}>
+          <Typography component="h2" color="text.secondary" sx={{ fontSize: 16 }}>{t(`rideDay.${advice.day}`)}</Typography>
+          <Box data-testid="ride-advice" sx={{ ...HEAD, fontSize: 28, lineHeight: 1.05, mt: 0.25 }}>{adviceText(advice, hour, t)}</Box>
+          <Typography data-testid="ride-advice-details" sx={{ mt: 0.5, fontSize: 16, fontVariantNumeric: 'tabular-nums' }}>{details}</Typography>
+        </Box>
+      )}
+      {config?.routing.available && (
+        <>
+          <Typography component="h3" color="text.secondary" sx={{ px: 2, pt: 1.5, pb: 0.75, fontSize: 16 }}>{t('rideDay.loop')}</Typography>
+          <Box sx={{ display: 'flex', gap: 1, px: 2, pb: 2 }}>
+            {LOOP_MINUTES.map((min) => {
+              const km = Math.round((min * 60) / rideTime(1000));
+              return (
+                <ButtonBase
+                  key={min}
+                  onClick={() => goLoop(km)}
+                  data-testid={`loop-${min}`}
+                  sx={{ fontFamily: FONT, flex: 1, minHeight: 60, flexDirection: 'column', border: '1.5px solid', borderColor: 'text.primary', borderRadius: '2px', '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 } }}
+                >
+                  {locatingLoop === km ? <CircularProgress size={22} color="inherit" /> : (
+                    <>
+                      <Box component="span" sx={{ ...HEAD, fontSize: 24 }}>{min} min</Box>
+                      <Box component="span" sx={{ fontSize: 15 }}>{fmtKm(km * 1000).replace(/[.,]0/, '')}</Box>
+                    </>
+                  )}
+                </ButtonBase>
+              );
+            })}
+          </Box>
+        </>
+      )}
+    </Box>
+  );
+}

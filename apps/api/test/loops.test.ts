@@ -47,6 +47,23 @@ describe('loop planner', () => {
     expect(calls.length).toBe(4);
   });
 
+  it('asks our own server for all directions at once, a public one for one at a time', async () => {
+    for (const parallel of [true, false]) {
+      const { engine } = fakeEngine(1.6);
+      let running = 0;
+      let most = 0;
+      const once = engine.routeOnce!;
+      const r = await planLoops({ ...engine, parallel, routeOnce: async (p, q) => {
+        most = Math.max(most, ++running);
+        await new Promise((done) => setTimeout(done, 2));
+        running--;
+        return once(p, q);
+      } }, base);
+      expect(most).toBe(parallel ? 4 : 1);
+      expect(r.candidates.map((c) => c.variantCode)).toEqual(['loop.n', 'loop.e', 'loop.s', 'loop.w']);
+    }
+  });
+
   it('skips directions that fail and reports them', async () => {
     const { engine } = fakeEngine(1.3, (pts) => pts[2][1] < START[1] - 0.01); // fails heading south
     const r = await planLoops(engine, base);

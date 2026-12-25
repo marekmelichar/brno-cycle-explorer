@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Box, ButtonBase, CircularProgress, ClickAwayListener, Paper, Typography } from '@mui/material';
 import NavigationIcon from '@mui/icons-material/Navigation';
 import { windExposure } from '@bce/geo';
 import type { LngLat, WeatherStep } from '@bce/shared';
-import { api } from '../../services/api';
+import { useWeather } from '../../hooks/useWeather';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
 
@@ -46,15 +45,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
   const [open, setOpen] = useState(false);
   const lines = useAppStore((s) => s.activeRoute?.lines ?? null);
   const at: LngLat = lines?.[0]?.[0] ?? center;
-  const lat = Math.round(at[1] / 0.05) * 0.05;
-  const lon = Math.round(at[0] / 0.05) * 0.05;
-  const q = useQuery({
-    queryKey: ['weather', lat.toFixed(2), lon.toFixed(2)],
-    queryFn: () => api.weather(lat, lon),
-    staleTime: 10 * 60_000,
-    refetchInterval: 30 * 60_000,
-    retry: 1,
-  });
+  const q = useWeather(at);
   const now: WeatherStep | undefined = q.data?.hours[0];
   const exposure = useMemo(
     () => (lines?.length && now?.windFrom != null && (now.windSpeed ?? 0) >= CALM_MS ? windExposure(lines, now.windFrom) : null),

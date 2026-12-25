@@ -5,6 +5,8 @@ export interface RoutingProvider {
   readonly available: boolean;
   readonly description: string;
   readonly attribution: string;
+  /** Requests may run side by side: our own server, not a shared public one. */
+  readonly parallel?: boolean;
   route(req: RouteRequest): Promise<RouteResponse>;
   /** One route through `points` with the engine's primary variant for these options (used by the loop planner). */
   routeOnce?(points: LngLat[], req: Pick<RouteRequest, 'rideType' | 'preference'>): Promise<RouteCandidate>;
