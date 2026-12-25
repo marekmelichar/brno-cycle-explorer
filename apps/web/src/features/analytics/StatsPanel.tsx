@@ -18,13 +18,12 @@ import { useI18n } from '../../i18n';
 import { dataWarningText } from '../../i18n/format';
 import { useDatasetStats, useInfrastructure } from '../../hooks/data';
 import { fmtDate, fmtDateTime, fmtInt, fmtKm } from '../../services/format';
+import { useChartStyle } from '../../components/chartStyle';
 import { LineSwatch } from '../../components/LineSwatch';
-
-const tooltipStyle = { background: '#0f1724', border: '1px solid #334155', fontSize: 12 };
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: 'rgba(255,255,255,0.04)', border: '1px solid', borderColor: 'divider', minWidth: 0 }}>
+    <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider', minWidth: 0 }}>
       <Typography variant="caption" color="text.secondary" component="div" noWrap>
         {label}
       </Typography>
@@ -41,6 +40,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 export function StatsPanel() {
+  const chart = useChartStyle();
   const { t, lang } = useI18n();
   const { data } = useInfrastructure();
   const stats = useDatasetStats();
@@ -91,12 +91,9 @@ export function StatsPanel() {
             <ResponsiveContainer>
               <BarChart data={catData} layout="vertical" margin={{ left: 0, right: 16, top: 0, bottom: 0 }} barCategoryGap={2}>
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={155} tick={{ fill: '#c3c2b7', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={155} tick={{ fill: chart.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255,255,255,0.06)' }}
-                  contentStyle={tooltipStyle}
-                  labelStyle={{ color: '#f0efec' }}
-                  itemStyle={{ color: '#f0efec' }}
+                  {...chart.tooltip}
                   formatter={(_v: number, _n: string, item: { payload?: { km: number; dedup: number; count: number } }) => [
                     t('stats.tooltip', { km: fmtKm((item.payload?.km ?? 0) * 1000), dedup: fmtKm((item.payload?.dedup ?? 0) * 1000), count: item.payload?.count }),
                     t('stats.length'),
@@ -104,7 +101,7 @@ export function StatsPanel() {
                 />
                 <Bar dataKey="km" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {catData.map((d) => (
-                    <Cell key={d.key} fill={CATEGORIES[d.key as InfraCategory].colorDark} />
+                    <Cell key={d.key} fill={CATEGORIES[d.key as InfraCategory][chart.dark ? 'colorDark' : 'color']} />
                   ))}
                 </Bar>
               </BarChart>
@@ -145,19 +142,16 @@ export function StatsPanel() {
           <Box sx={{ height: 230, mt: 1 }}>
             <ResponsiveContainer>
               <BarChart data={yearData} margin={{ left: -18, right: 4, top: 4, bottom: 0 }} barCategoryGap={2}>
-                <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.07)" />
-                <XAxis dataKey="year" tick={{ fill: '#c3c2b7', fontSize: 10 }} tickLine={false} axisLine={{ stroke: '#334155' }} interval="preserveStartEnd" />
-                <YAxis tick={{ fill: '#c3c2b7', fontSize: 10 }} tickLine={false} axisLine={false} />
+                <CartesianGrid vertical={false} stroke={chart.line} />
+                <XAxis dataKey="year" tick={{ fill: chart.axis, fontSize: 10 }} tickLine={false} axisLine={{ stroke: chart.line }} interval="preserveStartEnd" />
+                <YAxis tick={{ fill: chart.axis, fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255,255,255,0.06)' }}
-                  contentStyle={tooltipStyle}
-                  labelStyle={{ color: '#f0efec' }}
-                  itemStyle={{ color: '#f0efec' }}
+                  {...chart.tooltip}
                   formatter={(v: number, name: string) => [fmtKm(v * 1000), CATEGORIES[name as InfraCategory] ? categoryLabel(name as InfraCategory, lang) : name]}
                 />
-                <Legend wrapperStyle={{ fontSize: 10.5 }} formatter={(v: string) => <span style={{ color: '#c3c2b7' }}>{CATEGORIES[v as InfraCategory] ? categoryLabel(v as InfraCategory, lang) : v}</span>} />
+                <Legend wrapperStyle={{ fontSize: 10.5 }} formatter={(v: string) => <span style={{ color: chart.axis }}>{CATEGORIES[v as InfraCategory] ? categoryLabel(v as InfraCategory, lang) : v}</span>} />
                 {yearCats.map((c) => (
-                  <Bar key={c} dataKey={c} stackId="y" fill={CATEGORIES[c].colorDark} stroke="#151f2e" strokeWidth={1} isAnimationActive={false} />
+                  <Bar key={c} dataKey={c} stackId="y" fill={CATEGORIES[c][chart.dark ? 'colorDark' : 'color']} stroke={chart.paper} strokeWidth={1} isAnimationActive={false} />
                 ))}
               </BarChart>
             </ResponsiveContainer>

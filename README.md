@@ -12,6 +12,10 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   blocked, times out or sends an invalid style, the app shows an error with a **Zkusit znovu**
   (retry) button. It also warns when tiles fail to load. The basemap list can be changed via
   `BASEMAP_STYLES` (MapTiler, self-hosted tiles and so on).
+- **Topo sheet, day and night**: the default basemap is OpenFreeMap restyled in the browser as a
+  hiking map with green woods, relief and contour lines. Contours are computed in the browser from
+  the same elevation tiles as the relief. The moon button switches the whole interface and the map
+  to the night sheet; the choice is remembered.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and
@@ -221,6 +225,9 @@ implementing `RoutingProvider` in `apps/api/src/adapters/routing/`.
 OpenFreeMap's public instance has no SLA. To use another provider, set `BASEMAP_STYLES`, for
 example:
 `[{"id":"maptiler","label":"MapTiler","url":"https://api.maptiler.com/maps/streets-v2/style.json?key=KEY","dark":false}]`.
+
+A custom OpenMapTiles style can use our looks: `"variant":"topo"` or `"variant":"cycling"`. An entry
+with `"nightOf":"<id>"` replaces that basemap in night mode and is not listed on its own.
 
 ## Cycling layer (OpenStreetMap)
 

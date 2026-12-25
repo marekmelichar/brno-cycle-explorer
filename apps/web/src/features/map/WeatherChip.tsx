@@ -81,11 +81,12 @@ export function WeatherChip({ center }: { center: LngLat }) {
             height: 34,
             px: 1.25,
             gap: 0.75,
-            borderRadius: 17,
+            borderRadius: '2px',
             bgcolor: 'background.paper',
             color: 'text.primary',
-            boxShadow: '0 1px 4px rgba(0,0,0,0.25)',
-            fontSize: 13,
+            boxShadow: '0 0 0 1.5px var(--bce-ink)',
+            fontSize: 14,
+            fontFamily: 'fontFamily',
             fontVariantNumeric: 'tabular-nums',
           }}
         >
@@ -134,7 +135,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
                     <td style={{ textAlign: 'right' }}>
                       {h.windFrom !== null && <WindArrow from={h.windFrom} size={12} />} {ms(h.windSpeed)}
                     </td>
-                    <td style={{ textAlign: 'right', color: (h.precipitation ?? 0) > 0 ? '#0284c7' : undefined }}>
+                    <td style={{ textAlign: 'right', color: (h.precipitation ?? 0) > 0 ? 'var(--bce-rain)' : undefined }}>
                       {(h.precipitation ?? 0) > 0 ? `${ms(h.precipitation)} mm` : ''}
                     </td>
                   </tr>

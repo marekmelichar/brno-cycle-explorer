@@ -9,7 +9,7 @@ import { CYCLE_COLORS, POI_ICONS, POI_MIN_ZOOM, SURFACE_DASH, SURFACE_MIN_ZOOM, 
 /** Sample of a map line on the colour of the map, so light lines of the dark map stay visible. */
 function Sample({ color, width, dash, opacity = 0.9, dark }: { color: string; width: number; dash?: [number, number] | null; opacity?: number; dark: boolean }) {
   return (
-    <svg width={30} height={12} aria-hidden="true" style={{ flexShrink: 0, background: dark ? '#1a1a1a' : '#f4f2ed', borderRadius: 2 }}>
+    <svg width={30} height={12} aria-hidden="true" style={{ flexShrink: 0, background: dark ? '#232726' : '#fbfbf8', borderRadius: 2 }}>
       <line x1={2} y1={6} x2={28} y2={6} stroke={color} strokeOpacity={opacity} strokeWidth={width} strokeDasharray={dash?.map((d) => d * width).join(' ')} />
     </svg>
   );

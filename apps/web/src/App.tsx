@@ -68,7 +68,7 @@ function SidebarTabs({ compact }: { compact?: boolean }) {
           aria-controls="sidebar-panel"
           data-testid={`tab-${t.id}`}
           // 5 tabs on a 360–412 px phone: drop MUI's 90 px minimum width
-          sx={compact ? { gap: 0.5, fontSize: 12, minHeight: 48, minWidth: 0, px: 0.5, "& .MuiTab-iconWrapper": { mr: 0 } } : { gap: 0.25, fontSize: 11.5, lineHeight: 1.2, minHeight: 58, py: 0.75, "& .MuiTab-iconWrapper": { mb: 0.25 } }}
+          sx={compact ? { gap: 0.5, fontSize: 16, minHeight: 48, minWidth: 0, px: 0.5, "& .MuiTab-iconWrapper": { mr: 0 } } : { gap: 0.25, fontSize: 15.5, lineHeight: 1.05, minHeight: 58, py: 0.75, "& .MuiTab-iconWrapper": { mb: 0.25 } }}
         />
       ))}
     </Tabs>
@@ -103,7 +103,7 @@ function useWindowDrop() {
 function DropOverlay() {
   const { t } = useI18n();
   return (
-    <Box sx={{ position: 'absolute', inset: 0, zIndex: 10, bgcolor: 'rgba(45,212,191,0.15)', border: '3px dashed #2dd4bf', display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+    <Box sx={{ position: 'absolute', inset: 0, zIndex: 10, bgcolor: 'action.selected', border: '3px dashed', borderColor: 'secondary.main', display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
       <Paper sx={{ px: 3, py: 2, fontWeight: 600 }}>{t('app.dropGpx')}</Paper>
     </Box>
   );
@@ -176,7 +176,7 @@ export function App() {
             >
               <Box sx={{ width: sheet === 'half' ? 68 : 34 }} />
               <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-                <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: 'rgba(148,163,184,0.5)' }} />
+                <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: 'text.secondary' }} />
               </Box>
               {sheet !== 'peek' && (
                 <IconButton

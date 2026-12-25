@@ -21,6 +21,8 @@ export const cs = {
     resizePanelTip: "Táhněte pro změnu šířky panelu (dvojklik vrátí výchozí)",
   },
   top: {
+    night: "Noční list",
+    day: "Denní list",
     basemap: "Mapový podklad",
     search: "Hledat místo",
     refreshTip: "Obnovit data z ArcGIS služby města",
@@ -258,6 +260,8 @@ export const cs = {
     region: "Interaktivní mapa",
   },
   basemap: {
+    "bce-topo": "Topo (vrstevnice a lesy)",
+    "bce-topo-night": "Topo v noci",
     "bce-cycling": "Cyklo (OpenFreeMap, zvýrazněné stezky)",
     "ofm-liberty": "Světlá (OpenFreeMap Liberty)",
     "ofm-positron": "Světlá minimalistická (Positron)",

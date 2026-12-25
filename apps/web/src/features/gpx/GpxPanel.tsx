@@ -36,7 +36,7 @@ export function GpxDropZone() {
       sx={{
         border: '2px dashed',
         borderColor: over ? 'primary.main' : 'divider',
-        bgcolor: over ? 'rgba(45,212,191,0.08)' : 'transparent',
+        bgcolor: over ? 'action.selected' : 'transparent',
         borderRadius: 2,
         p: 2,
         textAlign: 'center',

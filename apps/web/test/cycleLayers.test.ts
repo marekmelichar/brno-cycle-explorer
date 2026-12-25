@@ -81,9 +81,15 @@ const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k:
     store = (await import('../src/store/useAppStore')).useAppStore;
   });
 
+  it('v5 → v6 turns relief shading on for the topo sheet and keeps the rest', async () => {
+    const { migrate } = store.persist.getOptions();
+    expect(await migrate!({ hillshade: false, basemapId: 'ofm-dark', showCyclePoi: true }, 5)).toMatchObject({ hillshade: true, basemapId: 'ofm-dark', showCyclePoi: true });
+    expect(await migrate!({ hillshade: false }, 6)).toMatchObject({ hillshade: false });
+  });
+
   it('v4 → v5 keeps the settings and adds the cycling layer switched off', async () => {
     const { migrate, version } = store.persist.getOptions();
-    expect(version).toBe(5);
+    expect(version).toBe(6);
     const s = await migrate!({ showNoise: true, hillshade: true, sidebarWidth: 500 }, 4);
     expect(s).toMatchObject({ showNoise: true, hillshade: true, sidebarWidth: 500, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
   });

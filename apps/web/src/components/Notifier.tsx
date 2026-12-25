@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Toaster, toast } from 'sonner';
-import { useMediaQuery } from '@mui/material';
+import { useMediaQuery, useTheme } from '@mui/material';
 
 export type NotifySeverity = 'success' | 'error' | 'warning' | 'info';
 type Notify = (msg: string, severity?: NotifySeverity, action?: { label: string; onClick: () => void }) => void;
@@ -15,19 +15,20 @@ const notify: Notify = (msg, severity = 'info', action) => {
 
 /** Sonner toasts: stacked, swipe to dismiss, kept clear of the top bar and the map controls. */
 export function NotifierProvider({ children }: { children: ReactNode }) {
+  const { palette, typography } = useTheme();
   const mobile = useMediaQuery('(max-width:899px)');
   return (
     <>
       {children}
       <Toaster
-        theme="dark"
+        theme={palette.mode}
         richColors
         closeButton
         position={mobile ? 'top-center' : 'bottom-right'}
         offset={mobile ? 60 : 24}
         mobileOffset={{ top: 60, left: 12, right: 12 }}
         visibleToasts={3}
-        toastOptions={{ style: { fontFamily: '"Inter", system-ui, sans-serif', fontSize: 13 } }}
+        toastOptions={{ style: { fontFamily: typography.fontFamily, fontSize: 14 } }}
       />
     </>
   );

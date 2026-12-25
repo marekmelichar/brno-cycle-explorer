@@ -1,6 +1,8 @@
 import type { ExpressionSpecification, Map as MlMap, LayerSpecification, StyleSpecification, TerrainSpecification } from 'maplibre-gl';
 import { NOISE_BANDS } from '@bce/geo';
 import type { BasemapStyle, TerrainConfig } from '@bce/shared';
+import { addContourLayers } from './contours';
+import { applyTopoVariant } from './topoStyle';
 
 /**
  * "Cycling" restyling of an OpenMapTiles style (OpenFreeMap Liberty and friends).
@@ -90,6 +92,7 @@ export function overlayAnchor(layers: LayerSpecification[]): string | undefined 
 }
 
 export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
+  if (basemap.variant === 'topo') return applyTopoVariant(style, basemap.dark);
   return basemap.variant === 'cycling' ? applyCyclingVariant(style) : style;
 }
 
@@ -114,8 +117,9 @@ function demSource(t: TerrainConfig, tileSize: 256 | 512) {
 /**
  * Adds the DEM sources and the hillshade layer to the current style. The layer goes below roads and
  * buildings, so relief shades the land but never greys out streets or the cycling overlays.
+ * Topo sheets also get contour lines, above the shading.
  */
-export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean) {
+export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean, contours = false) {
   if (!map.getSource(DEM_HILLSHADE_SOURCE)) map.addSource(DEM_HILLSHADE_SOURCE, demSource(t, 256));
   if (!map.getSource(DEM_TERRAIN_SOURCE)) map.addSource(DEM_TERRAIN_SOURCE, demSource(t, 512));
   if (map.getLayer(HILLSHADE_LAYER)) return;
@@ -141,6 +145,7 @@ export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean) {
     },
     before,
   );
+  if (contours) addContourLayers(map, t, dark, before, overlayAnchor(map.getStyle().layers));
 }
 
 /** First layer of the base map that draws roads, buildings or labels: overlays of the ground go below it. */

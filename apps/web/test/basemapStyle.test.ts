@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { pickableBasemaps, resolveBasemap } from '../src/features/map/basemaps';
+import { TOPO } from '../src/features/map/topoStyle';
+import { DEFAULT_BASEMAPS } from '../../api/src/config';
 import { applyCyclingVariant, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
 
 const base: StyleSpecification = {
@@ -44,6 +47,49 @@ describe('cycling basemap variant', () => {
     const plain = { id: 'x', label: 'x', url: 'u', dark: false };
     expect(styleForBasemap(base, plain)).toBe(base);
     expect(styleForBasemap(base, { ...plain, variant: 'cycling' })).not.toBe(base);
+  });
+});
+
+describe('topo basemap', () => {
+  const sheet = (dark: boolean) => styleForBasemap(base, { id: 'x', label: 'x', url: 'u', dark, variant: 'topo' });
+
+  it('draws the day and the night sheet from the same style without changing it', () => {
+    for (const [dark, c] of [[false, TOPO.day], [true, TOPO.night]] as const) {
+      const out = sheet(dark);
+      expect(byId(out, 'background').paint['background-color']).toBe(c.land);
+      expect(byId(out, 'road_motorway').paint['line-color']).toBe(c.road);
+      expect(byId(out, 'road_motorway_casing').paint).toEqual({ 'line-color': c.roadCasing, 'line-width': 3 });
+      expect(byId(out, 'label_city').paint).toMatchObject({ 'text-color': c.ink, 'text-halo-color': c.halo });
+      expect(byId(out, 'poi_r20').layout.visibility).toBe('none');
+    }
+    expect(byId(base, 'road_motorway').paint['line-color']).toBe('#fc8');
+  });
+});
+
+describe('topo layer order', () => {
+  it('leaves nothing but labels above the overlays', () => {
+    const l = (id: string, type: string, sl: string) => ({ id, type, source: 'o', 'source-layer': sl }) as unknown as LayerSpecification;
+    const liberty = { ...base, layers: [l('water', 'fill', 'water'), l('road', 'line', 'transportation'), l('one_way', 'symbol', 'transportation'), l('bridge', 'line', 'transportation'), l('building', 'fill', 'building'), l('label', 'symbol', 'place')] };
+    const out = styleForBasemap(liberty, { id: 'x', label: 'x', url: 'u', dark: false, variant: 'topo' }).layers;
+    expect(out.map((x) => x.id)).toEqual(['water', 'building', 'road', 'bridge', 'label']);
+    expect(overlayAnchor(out)).toBe('label');
+  });
+});
+
+describe('choice of basemap', () => {
+  const pick = (chosen: string | null, night: boolean) => resolveBasemap(DEFAULT_BASEMAPS, chosen, 'bce-topo', night)?.id;
+
+  it('switches the topo sheet with day and night, other basemaps stay', () => {
+    expect(pick(null, false)).toBe('bce-topo');
+    expect(pick(null, true)).toBe('bce-topo-night');
+    expect(pick('bce-topo-night', false)).toBe('bce-topo');
+    expect(pick('ofm-positron', true)).toBe('ofm-positron');
+    expect(pick('gone', false)).toBe('bce-topo');
+    expect(resolveBasemap([], null, 'x', true)).toBeNull();
+  });
+
+  it('does not offer the night sheet on its own', () => {
+    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['bce-topo', 'bce-cycling', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
   });
 });
 
