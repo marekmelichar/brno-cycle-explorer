@@ -18,12 +18,11 @@ import { PLACE_PATHS } from '../home/PlaceIcon';
 import { useRoutePlanner } from '../../hooks/routePlanner';
 import { routeDestination } from '../../services/places';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
-import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, styleForBasemap, terrainSpec } from './basemapStyle';
+import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, lineHalo, styleForBasemap, terrainSpec } from './basemapStyle';
 import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
 import { CycleInspector } from './CycleInspector';
 import { CycleLegend } from './CycleLegend';
 import { resolveBasemap } from './basemaps';
-import { TOPO } from './topoStyle';
 import { TerrainButton } from './TerrainButton';
 import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
@@ -251,7 +250,7 @@ export function MapView() {
     map.setPaintProperty('bce-infra-selected', 'line-opacity', 0.75 * k);
     const visibleCats = CATEGORY_ORDER.filter((c) => s.showInfra && s.visibleCategories[c] && c !== 'not_infrastructure');
     map.setFilter('bce-infra-casing', ['in', ['get', 'category'], ['literal', visibleCats]]);
-    map.setPaintProperty('bce-infra-casing', 'line-opacity', (basemapRef.current?.variant === 'topo' ? 0.85 : 0.45) * infraOpacity * k * dim);
+    map.setPaintProperty('bce-infra-casing', 'line-opacity', (lineHalo(basemapRef.current) ? 0.85 : 0.45) * infraOpacity * k * dim);
     map.setFilter('bce-infra-selected', ['==', ['get', 'id'], s.selectedFeatureId ?? -1]);
   }, []);
 
@@ -347,8 +346,8 @@ export function MapView() {
       const trafficCfg = trafficCfgRef.current;
       if (trafficCfg?.available) addTrafficJamLayer(map, trafficCfg.attribution); // under the cycling overlays
       addOverlays(map, overlayRef.current);
-      // on the topo sheets the lines get a paper halo: a dark casing would muddy the dashed colours
-      if (basemapRef.current?.variant === 'topo') map.setPaintProperty('bce-infra-casing', 'line-color', TOPO[basemapRef.current.dark ? 'night' : 'day'].halo);
+      const halo = lineHalo(basemapRef.current);
+      if (halo) map.setPaintProperty('bce-infra-casing', 'line-color', halo);
       if (trafficCfg?.available) addTrafficIncidentLayer(map); // above the cycling lines, below labels
       // a new style has fresh feature-state: focus must be set again
       focusRef.current = null;

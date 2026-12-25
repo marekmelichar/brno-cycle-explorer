@@ -176,7 +176,7 @@ export const useAppStore = create<State>()(
     (set) => ({
       tab: 'map',
       basemapId: null,
-      night: false,
+      night: true,
       visibleCategories: defaultVisible,
       infraOpacity: 0.9,
       overlayOpacity: 1,
@@ -277,7 +277,8 @@ export const useAppStore = create<State>()(
       // removed the direction animation (its saved flag is dropped).
       // v5 added the OSM cycling overlay, off by default.
       // v6: the topo sheet became the default basemap; relief shading is part of it, so it is on again.
-      // v7 added my places (home, work, climbing wall), empty until the user sets them.
+      // v7 added my places (home, work, climbing wall), empty until the user sets them, and made
+      // night the default (a saved false was mostly just the old default).
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
@@ -285,7 +286,7 @@ export const useAppStore = create<State>()(
           ...(version < 4 ? { hillshade: false } : {}),
           ...(version < 5 ? CYCLE_DEFAULTS : {}),
           ...(version < 6 ? { hillshade: true } : {}),
-          ...(version < 7 ? { places: DEFAULT_PLACES } : {}),
+          ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
           routeFlow: undefined,
           seeThrough: undefined,
         }) as unknown as State,

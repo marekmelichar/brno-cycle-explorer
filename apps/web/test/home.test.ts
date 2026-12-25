@@ -51,9 +51,16 @@ describe('my places', () => {
     expect(JSON.parse(mem.get('bce-settings-v1')!).state.places[1]).toEqual(work);
   });
 
+  it('starts in the night sheet; v6 → v7 switches to it once, a later choice of day stays', async () => {
+    const { migrate } = store.persist.getOptions();
+    expect(store.getInitialState().night).toBe(true);
+    expect(await migrate!({ night: false }, 6)).toMatchObject({ night: true });
+    expect(await migrate!({ night: false }, 7)).toMatchObject({ night: false });
+  });
+
   it('v6 → v7 adds empty places and keeps the settings; v7 keeps the places', async () => {
     const { migrate } = store.persist.getOptions();
-    expect(await migrate!({ night: true }, 6)).toMatchObject({ night: true, places: DEFAULT_PLACES });
+    expect(await migrate!({ showNoise: true }, 6)).toMatchObject({ showNoise: true, places: DEFAULT_PLACES });
     expect(await migrate!({ places: [work] }, 7)).toMatchObject({ places: [work] });
   });
 });

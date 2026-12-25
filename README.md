@@ -14,8 +14,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   `BASEMAP_STYLES` (MapTiler, self-hosted tiles and so on).
 - **Topo sheet, day and night**: the default basemap is OpenFreeMap restyled in the browser as a
   hiking map with green woods, relief and contour lines. Contours are computed in the browser from
-  the same elevation tiles as the relief. The moon button switches the whole interface and the map
-  to the night sheet; the choice is remembered.
+  the same elevation tiles as the relief. The app starts in the night sheet; the sun/moon
+  button switches the whole interface and the map, and the choice is remembered. The *Cyklo*
+  basemap has its own night sheet too.
 - **Home screen** ("Dnes" / "Today" tab): search "Kam jedeš?", my places (home, work, climbing wall
   and up to five more), the last saved route and three map modes: *Do práce* (city infrastructure),
   *Výlet* (marked routes and stops), *Šotolina* (surface). A click on a place plans the route from

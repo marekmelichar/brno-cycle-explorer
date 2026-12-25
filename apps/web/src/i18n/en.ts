@@ -306,6 +306,7 @@ export const en: Messages = {
     "bce-topo": "Topo (contours and woods)",
     "bce-topo-night": "Topo at night",
     "bce-cycling": "Cycling (OpenFreeMap, lanes highlighted)",
+    "bce-cycling-night": "Cycling at night",
     "ofm-liberty": "Light (OpenFreeMap Liberty)",
     "ofm-positron": "Light minimal (Positron)",
     "ofm-dark": "Dark (OpenFreeMap Dark)",

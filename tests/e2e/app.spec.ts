@@ -226,7 +226,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // restore default for later tests (persisted in localStorage)
     await page.getByTestId('basemap-select').click();
     await page.getByRole('option', { name: /Topo/ }).click();
-    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-topo');
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-topo-night');
     // hill shading is added again after the switch
     await waitForMapReady(page);
     expect(await page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-hillshade'))).toBe(true);
@@ -240,19 +240,18 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const map = page.getByTestId('map-container');
     const land = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'));
     const contours = () => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-contour-lines'] }).length);
-    await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
-    expect(await land()).toBe('#fbfbf8');
-    await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
-    await page.getByTestId('night-toggle').click();
+    // night is the default
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
-    await expect.poll(land).toBe('#232726');
-    await waitForMapReady(page);
+    expect(await land()).toBe('#232726');
     await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
     await page.screenshot({ path: 'tests/screenshots/desktop-night.png' });
-    // remembered after a reload, then back to day for later tests
-    await page.reload();
-    await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
     await page.getByTestId('night-toggle').click();
+    await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
+    await expect.poll(land).toBe('#fbfbf8');
+    await waitForMapReady(page);
+    await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
+    // the choice of day is remembered after a reload
+    await page.reload();
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
     expect(errors).toEqual([]);
   });
@@ -263,6 +262,12 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await waitForMapReady(page);
     await page.getByTestId('basemap-select').click();
     await page.getByRole('option', { name: /Cyklo/ }).click();
+    // night (default) and day sheet of the same basemap
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling-night');
+    await waitForMapReady(page);
+    expect(await page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'))).toBe('#1a1c1f');
+    await page.screenshot({ path: 'tests/screenshots/desktop-cycling-night.png' });
+    await page.getByTestId('night-toggle').click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
     await waitForMapReady(page);
     const info = await page.evaluate(() => {

@@ -2,7 +2,7 @@ import type { ExpressionSpecification, Map as MlMap, LayerSpecification, StyleSp
 import { NOISE_BANDS } from '@bce/geo';
 import type { BasemapStyle, TerrainConfig } from '@bce/shared';
 import { addContourLayers } from './contours';
-import { applyTopoVariant } from './topoStyle';
+import { CYCLING_NIGHT, TOPO, applyTopoVariant } from './topoStyle';
 
 /**
  * "Cycling" restyling of an OpenMapTiles style (OpenFreeMap Liberty and friends).
@@ -93,7 +93,17 @@ export function overlayAnchor(layers: LayerSpecification[]): string | undefined 
 
 export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
   if (basemap.variant === 'topo') return applyTopoVariant(style, basemap.dark);
-  return basemap.variant === 'cycling' ? applyCyclingVariant(style) : style;
+  if (basemap.variant !== 'cycling') return style;
+  return basemap.dark ? applyTopoVariant(style, true, CYCLING_NIGHT) : applyCyclingVariant(style);
+}
+
+/**
+ * Halo in the colour of the paper for the lines of the city layer, on sheets drawn by us; null =
+ * the default dark casing, which would muddy the dashed colours there.
+ */
+export function lineHalo(basemap: BasemapStyle | null | undefined): string | null {
+  if (basemap?.variant === 'topo') return TOPO[basemap.dark ? 'night' : 'day'].halo;
+  return basemap?.variant === 'cycling' && basemap.dark ? CYCLING_NIGHT.halo : null;
 }
 
 // ---------------------------------------------------------------------------------------------

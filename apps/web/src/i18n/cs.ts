@@ -304,6 +304,7 @@ export const cs = {
     "bce-topo": "Topo (vrstevnice a lesy)",
     "bce-topo-night": "Topo v noci",
     "bce-cycling": "Cyklo (OpenFreeMap, zvýrazněné stezky)",
+    "bce-cycling-night": "Cyklo v noci",
     "ofm-liberty": "Světlá (OpenFreeMap Liberty)",
     "ofm-positron": "Světlá minimalistická (Positron)",
     "ofm-dark": "Tmavá (OpenFreeMap Dark)",
