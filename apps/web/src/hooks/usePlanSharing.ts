@@ -4,6 +4,7 @@ import { newWaypointId, useAppStore } from '../store/useAppStore';
 import { useNotify } from '../components/Notifier';
 import i18n, { useI18n } from '../i18n';
 import { linesBounds } from '../services/geometry';
+import { shortName } from '../services/places';
 import { nameWaypoint } from '../services/waypointNames';
 
 /** True when the planner holds a plan that can be calculated (and therefore shared). */
@@ -17,15 +18,29 @@ function isPlaceholderName(w: { name: string; autoName?: boolean }): boolean {
   return /^Bod \d+$/.test(w.name) || ['cs', 'en'].some((lng) => w.name === i18n.t('planner.myLocation', { lng }));
 }
 
-/** Link to the current planner plan (points + options). The geometry is recalculated by the recipient. */
-export function currentPlanUrl(): string {
+/** Longer links make a QR code too dense to scan from a screen. */
+const QR_MAX_URL = 300;
+
+/**
+ * Link to the current planner plan (points + options). The geometry is recalculated by the recipient.
+ * compact: for a QR code; long names are shortened or left out (the recipient looks up the streets).
+ */
+export function currentPlanUrl({ compact = false } = {}): string {
+  if (!compact) return planUrl((n) => n);
+  const short = (u: string) => u.replace(/%2C/g, ',').replace(/%3B/g, ';');
+  const urls = [planUrl((n) => n), planUrl(shortName), planUrl(() => null)].map(short);
+  return urls.find((u) => u.length <= QR_MAX_URL) ?? urls[2];
+}
+
+function planUrl(nameOf: (name: string) => string | null): string {
   const s = useAppStore.getState();
   const query = encodeSharedPlan({
     // placeholders are not sent: the recipient looks up the street name instead
-    waypoints: s.waypoints.map((w) => ({ position: w.position, name: isPlaceholderName(w) ? null : w.name })),
+    waypoints: s.waypoints.map((w) => ({ position: w.position, name: isPlaceholderName(w) ? null : nameOf(w.name) })),
     rideType: s.rideType,
     preference: s.preference,
     engine: s.engine ?? undefined,
+    variant: s.selectedCandidateId ?? undefined,
     roundTrip: s.roundTrip,
     targetKm: s.targetKm,
   });
@@ -93,6 +108,7 @@ export function useSharedPlanImport() {
       ...(plan.targetKm ? { targetKm: plan.targetKm } : {}),
       candidates: [],
       selectedCandidateId: null,
+      wantedVariant: plan.variant ? { id: plan.variant, startId: waypoints[0].id } : null,
       activeRoute: st.activeRoute?.kind === 'gpx' ? st.activeRoute : null,
       selectedSectionId: null,
       routeDirty: true,

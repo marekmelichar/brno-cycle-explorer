@@ -8,6 +8,8 @@ import SaveIcon from '@mui/icons-material/Save';
 import { SURFACE_CLASSES, surfaceLabel, type RideStop, type SurfaceClass } from '@bce/geo';
 import type { TFunction } from 'i18next';
 import { useExportGpx, useSaveRoute } from '../../hooks/useRouteActions';
+import { SendToPhone } from '../send/SendToPhone';
+import { useCanSharePlan } from '../../hooks/usePlanSharing';
 import { startRide, useCanRide } from '../../hooks/useRide';
 import { useTrip, type Trip } from '../../hooks/useTrip';
 import { useI18n } from '../../i18n';
@@ -169,9 +171,12 @@ export function TripPanel() {
   const exportGpx = useExportGpx();
   const saveRoute = useSaveRoute();
   const canRide = useCanRide();
+  const canShare = useCanSharePlan();
   if (!trip) return null;
   const close = () => set({ tripOpen: false });
   const title = tripTitle(trip.route, waypoints, t);
+  // the link carries the plan, so only a calculated route can travel in it
+  const toPhone = trip.route.kind === 'calculated' && canShare;
   const editable = trip.route.kind !== 'gpx' && waypoints.length > 0;
   return (
     <Box data-testid="trip-panel" sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
@@ -210,8 +215,9 @@ export function TripPanel() {
           <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={startRide} data-testid="trip-ride" sx={{ ...HEAD, flex: 1, minHeight: 56, mx: 1, fontSize: 24 }}>{t('ride.start')}</Button>
         </Box>
       ) : (
-        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
-          <Button variant="contained" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="trip-export" sx={{ flexGrow: '1.4 !important' }}>{t('trip.export')}</Button>
+        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', flexWrap: 'wrap', bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
+          {toPhone && <SendToPhone variant="contained" sx={{ flexBasis: '100% !important', minHeight: '60px !important', fontSize: '24px !important' }} />}
+          <Button variant={toPhone ? 'text' : 'contained'} startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="trip-export" sx={{ flexGrow: '1.4 !important' }}>{t('trip.export')}</Button>
           {trip.route.kind !== 'gpx' && !saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute(title)} data-testid="trip-save">{t('trip.save')}</Button>}
           {editable && <Button startIcon={<EditIcon />} onClick={() => openPlanner(true)} data-testid="trip-edit">{t('trip.edit')}</Button>}
         </Box>

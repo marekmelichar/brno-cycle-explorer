@@ -13,6 +13,8 @@ export interface SharedPlan {
   rideType?: RideType;
   preference?: RoutePreference;
   engine?: string;
+  /** Id of the chosen variant; the receiver falls back to its best one when it does not get it. */
+  variant?: string;
   roundTrip: boolean;
   /** Loop length (km), only meaningful with roundTrip and one waypoint. */
   targetKm?: number;
@@ -21,10 +23,11 @@ export interface SharedPlan {
 /** Same limit as the API's `waypoints.maxItems`. */
 export const SHARE_MAX_WAYPOINTS = 20;
 export const SHARE_MAX_NAME = 80;
-export const SHARE_PARAMS = ['wp', 'n', 'ride', 'pref', 'eng', 'loop', 'km'] as const;
+export const SHARE_PARAMS = ['wp', 'n', 'ride', 'pref', 'eng', 'v', 'loop', 'km'] as const;
 
 const RIDE_TYPES: readonly RideType[] = ['leisure', 'urban', 'ebike', 'sport'];
 const PREFERENCES: readonly RoutePreference[] = ['max_paths', 'min_roads', 'min_climb', 'shortest'];
+const VARIANT_RE = /^[a-z0-9-]{1,32}$/i;
 const ENGINE_RE = /^[a-z][a-z0-9_-]{0,31}$/;
 
 /** 5 decimals ≈ 1 m: precise enough for a route point, keeps the link short. */
@@ -40,6 +43,7 @@ export function encodeSharedPlan(plan: SharedPlan): string {
   if (plan.rideType) p.set('ride', plan.rideType);
   if (plan.preference) p.set('pref', plan.preference);
   if (plan.engine) p.set('eng', plan.engine);
+  if (plan.variant) p.set('v', plan.variant);
   if (plan.roundTrip) {
     p.set('loop', '1');
     if (wps.length === 1 && plan.targetKm) p.set('km', String(Math.round(plan.targetKm)));
@@ -69,6 +73,7 @@ export function decodeSharedPlan(search: string | URLSearchParams): SharedPlan |
   const ride = p.get('ride') as RideType | null;
   const pref = p.get('pref') as RoutePreference | null;
   const eng = p.get('eng');
+  const variant = p.get('v');
   const roundTrip = p.get('loop') === '1';
   const km = Number(p.get('km'));
   return {
@@ -79,6 +84,7 @@ export function decodeSharedPlan(search: string | URLSearchParams): SharedPlan |
     ...(ride && RIDE_TYPES.includes(ride) ? { rideType: ride } : {}),
     ...(pref && PREFERENCES.includes(pref) ? { preference: pref } : {}),
     ...(eng && ENGINE_RE.test(eng) ? { engine: eng } : {}),
+    ...(variant && VARIANT_RE.test(variant) ? { variant } : {}),
     roundTrip,
     ...(roundTrip && Number.isFinite(km) && km >= 5 && km <= 100 ? { targetKm: Math.round(km) } : {}),
   };

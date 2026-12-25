@@ -10,6 +10,7 @@ const PLAN: SharedPlan = {
   rideType: 'ebike',
   preference: 'min_climb',
   engine: 'brouter',
+  variant: 'b1-0',
   roundTrip: false,
 };
 
@@ -72,5 +73,14 @@ describe('share link', () => {
   it('strips only the share parameters', () => {
     expect(stripSharedPlan('?wp=1,2&n=a&ride=ebike&utm_source=x')).toBe('?utm_source=x');
     expect(stripSharedPlan('?wp=1,2&loop=1&km=20')).toBe('');
+  });
+});
+
+describe('chosen variant in the link', () => {
+  it('drops an invalid one, removes it from the address, and old links work without it', () => {
+    expect(decodeSharedPlan('wp=16.6,49.2;16.7,49.3&v=loop-SV')?.variant).toBe('loop-SV');
+    expect(decodeSharedPlan('wp=16.6,49.2;16.7,49.3&v=<b>')).not.toHaveProperty('variant');
+    expect(decodeSharedPlan('wp=16.6,49.2;16.7,49.3')).not.toHaveProperty('variant');
+    expect(stripSharedPlan('?wp=16.6,49.2&v=b1-0&x=1')).toBe('?x=1');
   });
 });
