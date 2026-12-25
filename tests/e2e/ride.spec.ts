@@ -13,8 +13,8 @@ test.use({ viewport: { width: 390, height: 844 }, permissions: ['geolocation'], 
 const moveTo = (page: Page, i: number, dx = 0) => page.context().setGeolocation({ longitude: LINE[i][0] + dx, latitude: LINE[i][1], accuracy: 8 });
 const left = async (page: Page) => parseFloat((await page.getByTestId('ride-left').innerText()).replace(',', '.'));
 
-async function openPlan(page: Page) {
-  await page.route('**/api/route', (r) => r.fulfill({ json: ROUTE }));
+async function openPlan(page: Page, route: object = ROUTE) {
+  await page.route('**/api/route', (r) => r.fulfill({ json: route }));
   await page.goto(`/?wp=${LINE[0]};${LINE[60]}&n=Start|Konec`);
   await waitForMapReady(page);
   await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
@@ -67,6 +67,46 @@ test('ride: moving the map stops following, one button returns; stops and profil
   await expect(page.getByTestId('ride-follow')).toHaveCount(0);
   await page.getByTestId('ride-end').click();
   await expect(page.getByTestId('trip-panel')).toBeVisible();
+});
+
+test('ride: the next turn is shown and announced, a new way from here replaces the route until the end', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await page.addInitScript(() => {
+    const said: string[] = ((window as any).said = []);
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'cs-CZ' }], speak: (u: { text: string }) => said.push(u.text), cancel: () => undefined } });
+    (window as any).SpeechSynthesisUtterance = class { constructor(public text: string) {} };
+  });
+  await openPlan(page, { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], turns: [{ i: 20, kind: 'left' }, { i: 40, kind: 'right' }] }] });
+  await page.getByTestId('planner-ride').click();
+  await expect(page.getByTestId('ride-turn')).toContainText('1,1 km');
+  const said = () => page.evaluate(() => ((window as any).said as string[]).join(' | '));
+  await moveTo(page, 19);
+  await expect.poll(said).toMatch(/Za \d+ metrů vlevo/);
+  await moveTo(page, 20);
+  await expect.poll(said).toContain('Teď vlevo');
+  await moveTo(page, 21);
+  await expect(page.getByTestId('ride-turn').getByRole('img', { name: 'vpravo' })).toBeVisible();
+  await page.screenshot({ path: 'tests/screenshots/mobile-ride-turn.png' });
+
+  // off the route: the new way starts at the rider and leads to the same end
+  const bypass = [[LINE[21][0] + 0.01, LINE[21][1]], [LINE[60][0] + 0.005, LINE[40][1]], LINE[60]];
+  let asked: { waypoints: number[][] } | null = null;
+  await page.unroute('**/api/route');
+  await page.route('**/api/route', (r) => {
+    asked = r.request().postDataJSON();
+    return r.fulfill({ json: { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], coordinates: bypass, elevation: [210, 220, 230], distance: 1700 }] } });
+  });
+  await moveTo(page, 21, 0.01);
+  await page.getByTestId('ride-reroute').click();
+  await expect(page.getByTestId('ride-reroute')).toHaveCount(0);
+  await expect.poll(() => left(page)).toBeCloseTo(1.7, 0);
+  expect(asked!.waypoints).toHaveLength(2);
+  expect(asked!.waypoints[0][0]).toBeCloseTo(LINE[21][0] + 0.01, 5);
+  await page.getByTestId('ride-voice').click();
+  await expect(page.getByTestId('ride-voice')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('ride-end').click();
+  await expect(page.locator('[data-testid="candidate"][aria-pressed="true"]')).toContainText('3,3 km'); // the plan stayed
+  expect(errors, errors.join('\n')).toEqual([]);
 });
 
 test.describe('without permission', () => {

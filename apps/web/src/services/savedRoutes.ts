@@ -5,7 +5,7 @@ import { linesBounds } from './geometry';
 export function openSavedRoute(r: SavedRoute) {
   const s = useAppStore.getState();
   s.set({
-    activeRoute: { kind: r.kind, name: r.name, lines: r.lines, elevations: r.elevations ?? null, osm: r.osm ?? null, engineDistance: r.distance },
+    activeRoute: { kind: r.kind, name: r.name, lines: r.lines, elevations: r.elevations ?? null, osm: r.osm ?? null, engineDistance: r.distance, turns: r.turns ?? null },
     waypoints: r.waypoints,
     candidates: [],
     selectedCandidateId: null,

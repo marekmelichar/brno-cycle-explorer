@@ -1,4 +1,4 @@
-import { bearingOnRoute, positionOnRoute, rideLeft, type RidePoint } from '@bce/geo';
+import { bearingOnRoute, haversine, indexAt, positionOnRoute, rideLeft, type RidePoint } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 import type { ActiveRoute, Waypoint } from '../store/useAppStore';
 
@@ -19,7 +19,7 @@ export interface Fix {
 
 export type RideSignal = 'waiting' | 'ok' | 'weak' | 'lost' | 'denied' | 'unavailable';
 
-/** A ride in progress; the position never leaves the device. */
+/** A ride in progress; the position leaves the device only as the start of a recalculation the rider asks for. */
 export interface Ride {
   /** Where to return: the route screen, or the planner. */
   fromTrip: boolean;
@@ -32,9 +32,13 @@ export interface Ride {
   bearing: number;
   /** The map moves with the rider. */
   follow: boolean;
+  /** Places still to visit after a recalculation, the destination last; null = by the plan. */
+  targets: LngLat[] | null;
+  /** The planned route, while a recalculated one is ridden; it returns when the ride ends. */
+  planned: ActiveRoute | null;
 }
 
-export const newRide = (fromTrip: boolean, d: number | null = null): Ride => ({ fromTrip, signal: 'waiting', fix: null, d, onRoute: false, bearing: 0, follow: true });
+export const newRide = (fromTrip: boolean, d: number | null = null, rest: Partial<Pick<Ride, 'targets' | 'planned'>> = {}): Ride => ({ fromTrip, signal: 'waiting', fix: null, d, onRoute: false, bearing: 0, follow: true, targets: null, planned: null, ...rest });
 
 /** The ride after a new position from the GPS. */
 export function advanceRide(ride: Ride, points: RidePoint[], fix: Fix): Ride {
@@ -63,6 +67,30 @@ export function remaining(trip: { points: RidePoint[]; distance: number; gain: n
   return { distance, gain, finished: d !== null && distance <= FINISH_M };
 }
 
+/** Farther than this from the line, a point of the plan is not looked for on it (points snap to the nearest street). */
+const TARGET_WITHIN_M = 300;
+/** A loop has only its start: this many places along it keep its shape. */
+const LOOP_PLACES = 6;
+
+/** Where the ride leads: the points of the plan after the start and the end of the line, or places along a loop. */
+export function rideTargets(points: RidePoint[], waypoints: Waypoint[]): LngLat[] {
+  const total = points[points.length - 1].d;
+  const end = points[points.length - 1].p;
+  if (waypoints.length >= 2) return [...waypoints.slice(1, haversine(waypoints[waypoints.length - 1].position, end) < TARGET_WITHIN_M ? -1 : undefined).map((w) => w.position), end];
+  return [...Array.from({ length: LOOP_PLACES }, (_, i) => points[indexAt(points, (total * (i + 1)) / (LOOP_PLACES + 1))].p), end];
+}
+
+/** Targets that are still ahead of a place on the route; the destination always stays. */
+export function remainingTargets(points: RidePoint[], targets: LngLat[], d: number | null): LngLat[] {
+  let at = 0;
+  return targets.filter((p, i) => {
+    if (i === targets.length - 1) return true;
+    const pass = positionOnRoute(points, p, at, TARGET_WITHIN_M);
+    if (pass) at = pass.d;
+    return !pass || pass.d > (d ?? 0);
+  });
+}
+
 // ---------- a phone may close the page in the background; the ride continues when it comes back ----------
 const KEY = 'bce-ride';
 const MAX_AGE_MS = 12 * 3600_000;
@@ -71,6 +99,8 @@ export interface StoredRide {
   route: ActiveRoute;
   waypoints: Waypoint[];
   d: number | null;
+  targets?: LngLat[] | null;
+  planned?: ActiveRoute | null;
 }
 
 export function storeRide(r: Omit<StoredRide, 'at'>) {

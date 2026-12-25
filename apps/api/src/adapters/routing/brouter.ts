@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { LngLat, OsmInterval, RideType, RouteCandidate, RoutePreference, RouteRequest, RouteResponse } from '@bce/shared';
+import type { LngLat, OsmInterval, RideType, RouteCandidate, RoutePreference, RouteRequest, RouteResponse, RouteTurn, TurnKind } from '@bce/shared';
 import { haversine, parseWayTags } from '@bce/geo';
 import type { FetchLike } from '../brno-gis/arcgis-client';
 import { RoutingError, type RoutingProvider } from './types';
@@ -80,7 +80,7 @@ export function brouterVariants(pref: RoutePreference, ride: RideType): BrouterV
 interface BrouterGeoJson {
   features?: Array<{
     geometry?: { type: string; coordinates: number[][] };
-    properties?: Record<string, unknown> & { messages?: string[][] };
+    properties?: Record<string, unknown> & { messages?: string[][]; voicehints?: unknown[][] };
   }>;
 }
 
@@ -102,6 +102,28 @@ export function messagesToIntervals(messages: string[][] | undefined): OsmInterv
   return out;
 }
 
+/** Command numbers of BRouter (VoiceHint.java). "Go on" is no instruction; beelines and ends are left out as well. */
+const TURN: Record<number, TurnKind> = {
+  2: 'left', 3: 'slight_left', 4: 'sharp_left', 5: 'right', 6: 'slight_right', 7: 'sharp_right', 8: 'keep_left', 9: 'keep_right',
+  10: 'uturn', 11: 'uturn', 13: 'roundabout', 14: 'roundabout', 15: 'uturn', 17: 'keep_left', 18: 'keep_right',
+};
+/** A "slight turn" of fewer degrees than this feels like going straight on. */
+const MIN_SLIGHT_ANGLE = 15;
+
+/** Converts BRouter "voicehints" ([vertex, command, exit, metres to the next one, angle]) into turns. */
+export function hintsToTurns(hints: unknown[][] | undefined, vertices: number): RouteTurn[] {
+  if (!Array.isArray(hints)) return [];
+  const out: RouteTurn[] = [];
+  for (const h of hints) {
+    const [i, cmd, exit, , angle] = h.map(Number);
+    const kind = TURN[cmd];
+    if (!kind || !Number.isInteger(i) || i <= 0 || i >= vertices - 1) continue;
+    if ((kind === 'slight_left' || kind === 'slight_right') && Math.abs(angle) < MIN_SLIGHT_ANGLE) continue;
+    out.push({ i, kind, ...(kind === 'roundabout' && exit ? { exit: Math.abs(exit) } : {}) });
+  }
+  return out;
+}
+
 export function parseBrouterTrack(json: BrouterGeoJson) {
   const f = json.features?.[0];
   const g = f?.geometry;
@@ -114,7 +136,7 @@ export function parseBrouterTrack(json: BrouterGeoJson) {
   let distance = Number(p['track-length']);
   if (!Number.isFinite(distance)) distance = coords.slice(1).reduce((s, c, i) => s + haversine(coords[i], c), 0);
   const duration = Number(p['total-time']) || 0;
-  return { coords, ele, distance, duration, osm: messagesToIntervals(p.messages) };
+  return { coords, ele, distance, duration, osm: messagesToIntervals(p.messages), turns: hintsToTurns(p.voicehints, coords.length) };
 }
 
 function similar(a: LngLat[], b: LngLat[], da: number, db: number): boolean {
@@ -199,7 +221,7 @@ export class BrouterProvider implements RoutingProvider {
 
   private async track(points: LngLat[], profile: string, alt: number) {
     const lonlats = points.map(([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`).join('|');
-    const url = `${this.baseUrl}/brouter?lonlats=${lonlats}&profile=${encodeURIComponent(profile)}&alternativeidx=${alt}&format=geojson`;
+    const url = `${this.baseUrl}/brouter?lonlats=${lonlats}&profile=${encodeURIComponent(profile)}&alternativeidx=${alt}&format=geojson&timode=2`;
     const res = await this.request(url);
     const text = await res.text();
     if (!res.ok) {
@@ -242,6 +264,7 @@ export class BrouterProvider implements RoutingProvider {
       duration: t.duration,
       provider: this.id,
       osm: t.osm,
+      turns: t.turns,
     };
   }
 
@@ -275,6 +298,7 @@ export class BrouterProvider implements RoutingProvider {
           duration: t.duration,
           provider: this.id,
           osm: t.osm,
+          turns: t.turns,
         });
       } catch (e) {
         if (i === 0 && alt === 0) throw e; // primary variant failed → report, never fabricate

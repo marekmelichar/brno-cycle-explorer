@@ -10,7 +10,7 @@ import {
   type RouteCandidate,
   type OsmInterval,
   type Stair,
-} from '@bce/shared';
+  RouteTurn } from '@bce/shared';
 import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
 import { DEFAULT_PLACES, MAX_PLACES, type MyPlace } from '../services/places';
@@ -52,6 +52,9 @@ export interface ActiveRoute {
   osm?: OsmInterval[] | null;
   /** Route length as measured by the engine, to align OSM intervals with the analysis. */
   engineDistance?: number;
+  turns?: RouteTurn[] | null;
+  /** Language-neutral id of the variant, to calculate the same kind of route again. */
+  variantCode?: string;
 }
 
 export interface SavedRoute {
@@ -66,6 +69,7 @@ export interface SavedRoute {
   distance?: number;
   /** Way tags for the surface on the route screen; missing for older routes and other engines. */
   osm?: OsmInterval[] | null;
+  turns?: RouteTurn[] | null;
 }
 
 export interface GpxInfo {
@@ -123,6 +127,8 @@ interface State {
   tripAt: number | null;
   /** A ride in progress over the route screen; null when not riding. */
   ride: Ride | null;
+  /** Turns are announced aloud. */
+  rideVoice: boolean;
 
   /** The user is changing the plan: points and options are shown, taps on the map add points. */
   planEdit: boolean;
@@ -236,6 +242,7 @@ export const useAppStore = create<State>()(
       tripOpen: false,
       tripAt: null,
       ride: null,
+      rideVoice: true,
       wantedVariant: null,
       planEdit: false,
       planDetails: false,
@@ -374,6 +381,7 @@ export const useAppStore = create<State>()(
         places: s.places,
         stairFilters: s.stairFilters,
         sidebarWidth: s.sidebarWidth,
+        rideVoice: s.rideVoice,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;

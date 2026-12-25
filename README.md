@@ -40,11 +40,18 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   router counts it differently. Stops and marked routes come from the cycling overlay tiles.
 - **Ride** (*Vyrazit*, phones and tablets): the map turns with the direction of travel and the panel
   shows the kilometres, climbing and time left to the end, with the place on the elevation profile.
-  No turn-by-turn directions and no voice. Loops and there-and-back routes keep the right pass, off
+  Loops and there-and-back routes keep the right pass, off
   the route the numbers stay at the last place on it. The display stays on (where the browser allows
   it) and a ride interrupted by the phone closing the page continues after it is opened again in the
-  same tab. The position is used on the device only. The page must stay open and visible: browsers
+  same tab. The position stays on the device, except when you press *Přepočítat odsud*: then it goes
+  to the API as the start of the new route. The page must stay open and visible: browsers
   give no position in the background.
+- **Navigation during the ride**: the next turn with its distance and the street it leads to, announced
+  aloud (Web Speech, the speaker button switches it off) and by vibration (two pulses = left, one long
+  = right; not on iPhones, which have no web vibration). Turns come from BRouter, street names from
+  the basemap tiles; a way without a name is called by its OSM kind. Off the route, *Přepočítat
+  odsud* finds a new way through the rest of the plan; the plan returns when the ride ends. GPX files,
+  sketches, Valhalla routes and routes saved earlier have no turns and show only what is left.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and

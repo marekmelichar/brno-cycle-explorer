@@ -62,7 +62,7 @@ export function useSaveRoute() {
       if (!r || r.kind === 'gpx') return;
       const when = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
       const name = title ?? (r.kind === 'manual' ? t('planner.savedNameManual', { when }) : t('planner.savedNameCalc', { when }));
-      s.saveRoute({ id: `r-${Date.now()}`, name, savedAt: new Date().toISOString(), kind: r.kind, lines: r.lines, waypoints: s.waypoints, elevations: r.elevations, distance: r.engineDistance, osm: r.osm });
+      s.saveRoute({ id: `r-${Date.now()}`, name, savedAt: new Date().toISOString(), kind: r.kind, lines: r.lines, waypoints: s.waypoints, elevations: r.elevations, distance: r.engineDistance, osm: r.osm, turns: r.turns });
       notify(t('planner.saved'), 'success');
     },
     [notify, t, lang],
