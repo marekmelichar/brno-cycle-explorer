@@ -32,7 +32,7 @@ export function RouteColorButton() {
 
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
-      <Box sx={{ position: 'absolute', right: 10, top: 228, zIndex: 3 }}>
+      <Box sx={{ position: 'absolute', right: 10, top: { xs: 172, md: 246 }, zIndex: 3 }}>
         <ButtonBase
           onClick={() => setOpen(!open)}
           aria-label={label}
@@ -40,8 +40,8 @@ export function RouteColorButton() {
           title={label}
           data-testid="route-color-button"
           sx={{
-            width: 32,
-            height: 32,
+            width: { xs: 44, md: 40 },
+            height: { xs: 44, md: 40 },
             borderRadius: '2px',
             boxShadow: '0 0 0 1.5px var(--bce-ink)',
             background: BUTTON_BG[mode],
@@ -51,7 +51,7 @@ export function RouteColorButton() {
           <PaletteIcon sx={{ fontSize: 20, filter: mode === 'slope' || mode === 'noise' ? 'drop-shadow(0 0 1px rgba(0,0,0,0.6))' : undefined }} />
         </ButtonBase>
         {open && (
-          <Paper elevation={8} data-testid="route-color-panel" sx={{ position: 'absolute', right: 40, top: 0, width: 260, px: 2, py: 1 }}>
+          <Paper elevation={8} data-testid="route-color-panel" sx={{ position: 'absolute', right: 52, top: 0, width: 260, px: 2, py: 1 }}>
             <Typography variant="caption" color="text.secondary" component="div" id="route-color-label">
               {t('routeColor.title')}
             </Typography>

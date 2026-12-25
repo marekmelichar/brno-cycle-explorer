@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type Map as MlMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Alert, Box, Button, CircularProgress, Paper, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Paper, Typography } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraCategory } from '@bce/shared';
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
-import { useAppStore } from '../../store/useAppStore';
+import { isAddingPoints, useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER } from '../../services/geometry';
 import { ROUTE_CLASS_LAYER } from './mapLayers';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
@@ -13,7 +13,6 @@ import { useRouteNoise } from '../../hooks/useRouteNoise';
 import { useTraffic } from '../../hooks/useTraffic';
 import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend, TrafficLegend, trafficLabel } from './MapLegends';
 import { WeatherChip } from './WeatherChip';
-import { MapModesCard } from '../home/MapModes';
 import { PLACE_PATHS } from '../home/PlaceIcon';
 import { useRoutePlanner } from '../../hooks/routePlanner';
 import { routeDestination } from '../../services/places';
@@ -23,7 +22,7 @@ import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTil
 import { CycleInspector } from './CycleInspector';
 import { CycleLegend } from './CycleLegend';
 import { resolveBasemap } from './basemaps';
-import { TerrainButton } from './TerrainButton';
+import { MenuButton } from './MenuButton';
 import { nearestOnRoute, samplePoints, stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 import { useStairs, useStepsLabel } from '../../hooks/useStairs';
@@ -34,7 +33,6 @@ import i18n, { currentLang, useI18n } from '../../i18n';
 import { nameWaypoint } from '../../services/waypointNames';
 import { useTripOpen } from '../../hooks/useTrip';
 import { TripOnMap } from '../trip/TripOnMap';
-import { SeeThroughButton } from './SeeThroughButton';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
 
 const formatGrade = (g: number) => `${g > 0 ? '+' : ''}${g.toLocaleString(currentLang() === 'cs' ? 'cs-CZ' : 'en-GB', { maximumFractionDigits: 1 })} %`;
@@ -47,6 +45,19 @@ const SINGLE_POINT_ZOOM = 15;
 
 /** Desktop: height of the legends in the bottom-left corner (they are wide), so a fitted route stays above them
  * (with room for the attribution and the analysis bar that opens under the map). */
+/** Texts of the MapLibre buttons, which are English by default. */
+function controlTexts() {
+  return {
+    'NavigationControl.ZoomIn': i18n.t('map.zoomIn'),
+    'NavigationControl.ZoomOut': i18n.t('map.zoomOut'),
+    'NavigationControl.ResetBearing': i18n.t('map.resetBearing'),
+    'GeolocateControl.FindMyLocation': i18n.t('map.findMe'),
+    'GeolocateControl.LocationNotAvailable': i18n.t('map.noLocation'),
+    'AttributionControl.ToggleAttribution': i18n.t('map.attribution'),
+  };
+}
+const CONTROL_BUTTONS = { 'zoom-in': 'zoomIn', 'zoom-out': 'zoomOut', compass: 'resetBearing', geolocate: 'findMe', 'attrib-button': 'attribution' };
+
 function legendClearance(): number {
   const stack = document.querySelector('[data-testid="legend-stack"]')?.getBoundingClientRect();
   return Math.min(Math.max(60, (stack?.height ?? 0) + 120), window.innerHeight * 0.45);
@@ -73,7 +84,6 @@ export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
-  const desktop = useMediaQuery('(min-width:900px)');
   const places = useAppStore((s) => s.places);
   const { goTo } = useRoutePlanner();
   /** Infrastructure feature under the pointer; the focused one is hover ?? selected. */
@@ -124,6 +134,7 @@ export function MapView() {
   const fitRequest = useAppStore((s) => s.fitRequest);
   const tab = useAppStore((s) => s.tab);
   const plannerMode = useAppStore((s) => s.plannerMode);
+  const adding = useAppStore(isAddingPoints);
   const tripOpen = useTripOpen();
   const stairsView = useStairs();
   const selectedStairId = useAppStore((s) => s.selectedStairId);
@@ -319,6 +330,7 @@ export function MapView() {
       attributionControl: false,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 3),
       cooperativeGestures: false,
+      locale: controlTexts(),
     });
     mapRef.current = map;
     // phones start with the sheet half open: keep the city centre in the free part of the map
@@ -538,7 +550,7 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' || useAppStore.getState().routeColorMode === 'noise' ? 130 : 70, bottom: window.innerHeight * 0.47, left: 30, right: 64 } : { top: 60, left: 60, right: 80, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' || useAppStore.getState().routeColorMode === 'noise' ? 130 : 70, bottom: window.innerHeight * 0.55, left: 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
 
@@ -564,7 +576,7 @@ export function MapView() {
         if (hit.length) s.set({ selectedStairId: String(hit[0].properties.id) });
         return;
       }
-      if (s.tab === 'planner') {
+      if (isAddingPoints(s)) {
         const p: [number, number] = [Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))];
         if (s.plannerMode === 'auto') {
           s.addWaypoint(p);
@@ -585,7 +597,9 @@ export function MapView() {
       }
       const route = map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
       if (route.length) {
-        s.set({ cycleDetail: null, selectedSectionId: Number(route[0].properties.sectionId), analysisOpen: true });
+        // sections are listed with the route, so leave any other panel
+        const own = s.activeRoute?.kind === 'gpx' ? 'gpx' : 'planner';
+        s.set({ cycleDetail: null, selectedSectionId: Number(route[0].properties.sectionId), analysisOpen: true, planDetails: true, tab: own, ...(s.sheet === 'peek' ? { sheet: 'half' as const } : {}) });
         return;
       }
       const feats = map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
@@ -610,7 +624,7 @@ export function MapView() {
         setHoverInfo(hit.length ? { x: e.point.x, y: e.point.y, label: i18n.t('stairs.hover', { info: hit[0].properties.label }) } : null);
         return;
       }
-      if (s.tab === 'planner' && !s.tripOpen) {
+      if (isAddingPoints(s)) {
         map.getCanvas().style.cursor = 'crosshair';
         setHover(null);
         setHoverInfo(null);
@@ -680,8 +694,18 @@ export function MapView() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map) map.getCanvas().style.cursor = tab === 'planner' && !tripOpen ? 'crosshair' : '';
-  }, [tab, plannerMode, tripOpen]);
+    if (map) map.getCanvas().style.cursor = adding ? 'crosshair' : '';
+  }, [adding]);
+
+  // the controls read their texts only once, when the map is created
+  useEffect(() => {
+    if (!mapReady) return;
+    for (const [name, key] of Object.entries(CONTROL_BUTTONS)) {
+      const el = containerRef.current?.querySelector<HTMLElement>(`.maplibregl-ctrl-${name}`);
+      el?.setAttribute('aria-label', i18n.t(`map.${key}`));
+      if (el) el.title = i18n.t(`map.${key}`);
+    }
+  }, [lang, mapReady]);
 
   const showError = styleStatus.status === 'error' || !!configError;
   return (
@@ -754,8 +778,8 @@ export function MapView() {
       )}
 
       {mapReady && mapRef.current && <TripOnMap map={mapRef.current} styleGen={styleGen} />}
-      {tab === 'planner' && !tripOpen && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
-        <Paper sx={{ position: 'absolute', top: config?.weather.available ? 56 : 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
+      {adding && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
+        <Paper sx={{ position: 'absolute', top: config?.weather.available ? 64 : 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
           <Typography variant="caption">
             {plannerMode === 'auto' ? t('map.hintAuto') : t('map.hintManual')}
           </Typography>
@@ -764,11 +788,9 @@ export function MapView() {
 
       <FeatureInspector />
       <CycleInspector />
-      <SeeThroughButton />
-      <TerrainButton />
-      {config?.weather.available && !(desktop && tab === 'map' && !tripOpen) && <WeatherChip center={weatherAt} />}
+      <MenuButton />
+      {config?.weather.available && <WeatherChip center={weatherAt} />}
       <LegendStack>
-        {!tripOpen && <MapModesCard />}
         {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
         {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}

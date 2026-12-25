@@ -10,9 +10,9 @@ const visibility = (page: Page, id: string) => page.evaluate((l) => ((window as 
 const jump = (page: Page, center: [number, number], zoom: number) => page.evaluate(([c, z]) => (window as any).__bceMap.jumpTo({ center: c, zoom: z }), [center, zoom] as const);
 
 async function toggle(page: Page, id: 'routes' | 'surface' | 'poi') {
-  await page.getByTestId('terrain-button').click();
+  await page.getByTestId('menu-button').click();
   await page.getByTestId(`cycle-${id}-switch`).click();
-  await page.getByTestId('terrain-button').click();
+  await page.getByTestId('menu-button').click();
 }
 
 /** Clicks the middle of a rendered feature of the layer that lies well inside the map. */
@@ -96,9 +96,9 @@ test.describe('cycling overlay (OSM)', () => {
     await jump(page, [16.608, 49.195], 16.5);
     await expect.poll(() => layer(page, 'bce-cycle-poi'), { timeout: 30_000 }).toBeGreaterThan(5);
 
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     for (const t of ['water', 'cafe', 'pub', 'bike_shop', 'repair', 'parking', 'station']) await page.getByTestId(`cycle-poi-${t}`).click();
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await expect
       .poll(() => page.evaluate(() => [...new Set((window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-cycle-poi'] }).map((f: any) => f.properties.type))]))
       .toEqual(['restaurant']);
@@ -127,12 +127,12 @@ test.describe('cycling overlay (OSM)', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await page.getByTestId('cycle-poi-switch').click();
     await expect(page.getByTestId('cycle-poi-filter')).toBeVisible();
     await page.getByTestId('cycle-poi-station').scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'tests/screenshots/mobile-cycle-panel.png' });
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     const box = (await page.getByTestId('cycle-legend').boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   });

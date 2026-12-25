@@ -15,7 +15,7 @@ const SHOWN = 3;
  * Closures, accidents and on-road hazards reported along a route variant, in riding order, e.g.
  * "Uzavírka · Křenová (2,4 km)". Nothing is rendered when the route is clear.
  */
-export function RouteTrafficWarning({ lines, incidents }: { lines: LngLat[][]; incidents: TrafficIncident[] }) {
+export function RouteTrafficWarning({ lines, incidents, plain }: { lines: LngLat[][]; incidents: TrafficIncident[]; /** Colour of the text around, on a filled background. */ plain?: boolean }) {
   const { t } = useI18n();
   const hits = useMemo(() => pointsOnRoute(lines, incidents, ON_ROUTE_M), [lines, incidents]);
   if (!hits.length) return null;
@@ -29,10 +29,10 @@ export function RouteTrafficWarning({ lines, incidents }: { lines: LngLat[][]; i
   return (
     <Box
       data-testid="candidate-traffic"
-      sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start', mt: 0.5, color: sorted[0].item.kind === 'hazard' ? 'warning.main' : 'error.main' }}
+      sx={{ display: 'flex', gap: 0.5, alignItems: 'flex-start', mt: 0.5, color: plain ? 'inherit' : sorted[0].item.kind === 'hazard' ? 'warning.main' : 'error.main' }}
     >
       <WarningAmberIcon sx={{ fontSize: 16, mt: '1px' }} aria-hidden="true" />
-      <Typography variant="caption" component="div">
+      <Typography variant="body2" component="div" sx={{ fontWeight: 600 }}>
         {t('planner.trafficOnRoute', { list: items.join('; ') })}
         {more > 0 && ` ${t('planner.trafficMore', { count: more })}`}
       </Typography>

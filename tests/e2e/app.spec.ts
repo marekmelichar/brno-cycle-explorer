@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { DOMParser } from '@xmldom/xmldom';
-import { analysePixels, collectConsoleErrors, expectNoAccessBlocked, renderedCounts, trackRequests, waitForMapReady } from './helpers';
+import { analysePixels, collectConsoleErrors, expectNoAccessBlocked, goHome, openMenu, openTool, renderedCounts, trackRequests, waitForMapReady } from './helpers';
 
 const GPX = 'tests/fixtures/rullerovo-riviera.gpx';
 
@@ -46,6 +46,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(px.dominantShare, 'map is not a blank/uniform image').toBeLessThan(0.6);
 
     // 7: official infrastructure overlay is loaded
+    await openMenu(page);
     await expect(page.getByTestId('feature-count')).toContainText(/\d{3}/);
     expect(counts['bce-infra'] ?? 0).toBeGreaterThan(100);
 
@@ -68,7 +69,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // 8: toggle a category off and on
     const before = await page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-infra-shared_path'] }).length);
     expect(before).toBeGreaterThan(0);
-    await page.getByTestId('layers-toggle').click(); // single layers are folded on the home screen
+    await page.getByTestId('layers-toggle').click(); // single layers are folded in the menu
     await page.getByTestId('toggle-shared_path').click();
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-infra-shared_path', 'visibility'))).toBe('none');
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-infra-shared_path'] }).length)).toBe(0);
@@ -78,7 +79,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(await page.evaluate(() => (window as any).__bceMap.getZoom())).toBe(zoomBefore); // map state preserved
 
     // 9–10: import GPX and verify statistics are calculated
-    await page.getByTestId('tab-gpx').click();
+    await openTool(page, 'gpx');
     await page.getByTestId('gpx-input').setInputFiles(GPX);
     await expect(page.getByTestId('gpx-name')).toHaveText('Rullerovo nábřeží – Riviéra');
     const stats = page.getByTestId('route-stats').first();
@@ -124,7 +125,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
 
     // transparency slider: user-set opacity applies to route and infrastructure lines
     const routeOpacity = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('bce-route-matched', 'line-opacity'));
-    await page.getByTestId('see-through-button').click();
+    await page.getByTestId('menu-button').click();
     const slider = page.getByTestId('opacity-panel').getByRole('slider');
     await slider.focus();
     await page.keyboard.press('Home');
@@ -137,7 +138,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-see-through.png' });
     await page.keyboard.press('End');
     await expect.poll(routeOpacity).toBe(1);
-    await page.getByTestId('see-through-button').click();
+    await page.getByTestId('menu-button').click();
     await expect(page.getByTestId('opacity-panel')).toBeHidden();
 
     // plain route colour ⇄ smart colours by infrastructure
@@ -181,7 +182,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.getByTestId('route-color-button').click();
 
     // 11: export GPX and validate XML
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-gpx').click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('gpx-export').click()]);
     const xml = readFileSync((await download.path())!, 'utf8');
     const errorsXml: string[] = [];
     const doc = new DOMParser({ onError: (_l: string, m: string) => errorsXml.push(m) } as any).parseFromString(xml, 'application/xml');
@@ -200,8 +201,8 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     info.attach('exported.gpx', { body: xml, contentType: 'application/gpx+xml' });
 
     // overview screenshot
-    await page.getByTestId('tab-map').click();
     await page.getByLabel('Zavřít detail úseku').click();
+    await goHome(page);
     await page.waitForTimeout(500);
     await page.screenshot({ path: 'tests/screenshots/desktop-overview.png' });
 
@@ -214,6 +215,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.goto('/');
     await waitForMapReady(page);
     const center = await page.evaluate(() => (window as any).__bceMap.getCenter().toArray());
+    await openMenu(page);
     await page.getByTestId('basemap-select').click();
     await page.getByRole('option', { name: /Tmavá/ }).click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'ofm-dark');
@@ -242,6 +244,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const contours = () => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-contour-lines'] }).length);
     // night and Cyklo are the defaults; Topo is a choice
     await expect(map).toHaveAttribute('data-basemap', 'bce-cycling-night');
+    await openMenu(page);
     await page.getByTestId('basemap-select').click();
     await page.getByRole('option', { name: /Topo/ }).click();
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
@@ -269,7 +272,9 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await waitForMapReady(page);
     expect(await page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'))).toBe('#1a1c1f');
     await page.screenshot({ path: 'tests/screenshots/desktop-cycling-night.png' });
+    await openMenu(page);
     await page.getByTestId('night-toggle').click();
+    await page.getByTestId('panel-back').click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
     await waitForMapReady(page);
     const info = await page.evaluate(() => {
@@ -307,7 +312,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect.poll(opacity).toBe(before);
 
     // 3D terrain on: tilted camera, off: flat again (persisted setting, so switch back)
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await page.getByTestId('terrain-3d-switch').click();
     await expect.poll(() => page.evaluate(() => !!(window as any).__bceMap.getTerrain())).toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getPitch())).toBeGreaterThan(50);
@@ -331,9 +336,9 @@ test.describe('Brno Cycle Explorer – desktop', () => {
 
     // noise map: off by default, switch in the map layers panel; tiles from our API render polygons
     expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-noise-fill', 'visibility'))).toBe('none');
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await page.getByTestId('noise-switch').click();
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await expect(page.getByTestId('noise-legend')).toBeVisible();
     await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 14 }));
     await expect
@@ -371,9 +376,9 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.waitForTimeout(1500);
     expect(trafficCalls).toBe(0); // the layer is off by default: no polling
 
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await page.getByTestId('traffic-switch').click();
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await expect(page.getByTestId('traffic-status')).toContainText('2 kolony');
     await expect(page.getByTestId('traffic-status')).toContainText('2 události');
     await expect(page.getByTestId('traffic-legend')).toContainText('4 nevěrohodná hlášení skryta');
@@ -401,7 +406,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-traffic.png' });
 
     // switching off hides both layers
-    await page.getByTestId('terrain-button').click();
+    await page.getByTestId('menu-button').click();
     await page.getByTestId('traffic-switch').click();
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-jams', 'visibility'))).toBe('none');
     expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-incidents', 'visibility'))).toBe('none');
@@ -443,11 +448,11 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     );
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('tab-planner').click();
+    await page.getByTestId('plan-trip').click();
     const map = page.getByTestId('map-container');
     await map.click({ position: { x: 500, y: 400 } });
     await map.click({ position: { x: 700, y: 420 } });
-    const cards = page.getByTestId('candidates').locator('.MuiCard-root');
+    const cards = page.getByTestId('candidate');
     await expect(cards).toHaveCount(2, { timeout: 30_000 });
     const warnings = page.getByTestId('candidate-traffic');
     await expect(warnings).toHaveCount(1);
@@ -460,10 +465,10 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('tab-planner').click();
+    await page.getByTestId('plan-trip').click();
     const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
     await page.getByTestId('load-example').click();
-    await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(7);
+    await expect(page.locator('.bce-waypoint')).toHaveCount(7);
     if (!cfg.routing.available) {
       test.info().annotations.push({ type: 'limitation', description: 'Routing provider not configured' });
       return;
@@ -477,7 +482,11 @@ test.describe('Brno Cycle Explorer – desktop', () => {
       test.skip(true, 'Valhalla routing server unavailable');
     }
     const cand = page.getByTestId('candidates');
-    await expect(cand).toContainText('Varianta 1');
+    // at most three choices at first, the best one selected
+    expect(await page.getByTestId('candidate').count()).toBeLessThanOrEqual(3);
+    await expect(cand.locator('[aria-pressed="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('analysis-panel')).toHaveCount(0); // numbers and sections only on demand
+    await page.getByTestId('plan-details-toggle').click();
     // the calculated route is much longer than the straight-line polygon of the waypoints and has many vertices
     const geom = await page.evaluate(() => {
       const m = (window as any).__bceMap;
@@ -517,7 +526,7 @@ test('loop of a chosen length: one start point + target km → loops in several 
   await waitForMapReady(page);
   const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
   test.skip(!cfg.routing.available, 'routing not configured');
-  await page.getByTestId('tab-planner').click();
+  await page.getByTestId('plan-trip').click();
   await page.getByText('Okruh (návrat do startu)').click();
   const slider = page.getByTestId('loop-length').getByRole('slider');
   await slider.focus();
@@ -531,7 +540,7 @@ test('loop of a chosen length: one start point + target km → loops in several 
   await page.mouse.click(box.x + p.x, box.y + p.y);
   const cand = page.getByTestId('candidates');
   await expect(cand).toContainText('Okruh na', { timeout: 120_000 });
-  const kms = await cand.locator('b').allInnerTexts();
+  const kms = await cand.getByTestId('candidate-km').allInnerTexts();
   const values = kms.map((s) => s.match(/^(\d+),(\d) km$/)).filter(Boolean).map((m) => Number(`${m![1]}.${m![2]}`));
   console.log('loop lengths (km):', values.join(', '));
   expect(values.length).toBeGreaterThanOrEqual(2);
@@ -543,6 +552,34 @@ test('loop of a chosen length: one start point + target km → loops in several 
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'tests/screenshots/desktop-loops.png' });
   expect(errors).toEqual([]);
+});
+
+test('a tap on the map changes the plan only while planning; the route can be turned around', async ({ page }) => {
+  const line = (lat: number) => Array.from({ length: 21 }, (_, i) => [16.6 + i * 0.001, lat]);
+  await page.route('**/api/route', (r) =>
+    r.fulfill({ json: { provider: 'brouter', attribution: '', candidates: [{ id: 'a', variant: 'test', variantCode: 'brouter.trekking', coordinates: line(49.19), elevation: null, elevationInterval: null, distance: 1460, duration: 300, provider: 'brouter' }], warnings: [] } }),
+  );
+  await page.goto('/');
+  await waitForMapReady(page);
+  const map = page.getByTestId('map-container');
+  const points = page.locator('.bce-waypoint');
+  await map.click({ position: { x: 480, y: 500 } });
+  await expect(points).toHaveCount(0); // home: taps only inspect
+  await page.getByTestId('plan-trip').click();
+  await map.click({ position: { x: 500, y: 400 } });
+  await map.click({ position: { x: 700, y: 420 } });
+  await expect(page.getByTestId('candidate')).toHaveCount(1, { timeout: 30_000 });
+  await map.click({ position: { x: 600, y: 600 } });
+  await expect(points).toHaveCount(2); // the finished route stays as it is
+  await page.getByTestId('plan-edit').click();
+  await map.click({ position: { x: 600, y: 600 } });
+  await expect(points).toHaveCount(3);
+  await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(3);
+  await page.getByTestId('plan-done').click();
+  await expect(page.getByTestId('candidate')).toHaveCount(1, { timeout: 30_000 });
+  const start = await points.first().getAttribute('title');
+  await page.getByTestId('planner-reverse').click();
+  await expect(points.last()).toHaveAttribute('title', start!);
 });
 
 test('side panel can be resized by dragging or the keyboard; the width is remembered', async ({ page }) => {

@@ -9,7 +9,6 @@ interface Props {
   onSelect: (r: GeocodeResult) => void;
   placeholder?: string;
   size?: 'small' | 'medium';
-  dense?: boolean;
   autoFocus?: boolean;
 }
 
@@ -63,10 +62,11 @@ export function SearchBox({ onSelect, placeholder: placeholderProp, size = 'smal
       onInputChange={(_, v, reason) => reason !== 'reset' && setInput(v)}
       onChange={(_, v) => v && onSelect(v)}
       blurOnSelect
+      forcePopupIcon={false}
       clearOnBlur={false}
       sx={{ minWidth: 220 }}
       renderOption={(props, o) => (
-        <li {...props} key={o.id} style={{ fontSize: 13 }}>
+        <li {...props} key={o.id} style={{ fontSize: 16, minHeight: 48 }}>
           {o.label}
         </li>
       )}

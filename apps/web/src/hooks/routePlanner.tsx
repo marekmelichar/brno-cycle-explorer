@@ -17,7 +17,7 @@ interface RoutePlanner {
   calculate: (wps?: Waypoint[], fit?: boolean) => void;
   calculating: boolean;
   selectCandidate: (c: RouteCandidate) => void;
-  /** Route from where I am (or from home) to a destination, without leaving the current panel. */
+  /** Route from where I am (or from home) to a destination, shown on the route screen of the planner. */
   goTo: (dest: { name: string; position: LngLat }) => void;
   /** Destination whose start is being located right now. */
   locatingTo: LngLat | null;
@@ -174,6 +174,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     }
     const wps = [start, end];
     st.set({
+      tab: 'planner',
+      planEdit: false,
+      sheet: 'half',
       plannerMode: 'auto',
       tripOpen: false,
       roundTrip: false,
@@ -212,8 +215,8 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Automatic (re)calculation once there are two points, whenever points or options change.
-  // Outside the planner only on the home screen, and never over an opened GPX file.
-  const active = tab === 'planner' || (tab === 'map' && !gpxShown);
+  // Outside the planner only on the home screen and in the menu, and never over an opened GPX file.
+  const active = tab === 'planner' || ((tab === 'map' || tab === 'menu') && !gpxShown);
   useEffect(() => {
     const enough = waypoints.length >= 2 || (roundTrip && waypoints.length === 1);
     if (!active || !routeDirty || plannerMode !== 'auto' || !routingAvailable || !enough) return;

@@ -15,15 +15,24 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Cyklo and Topo basemaps, day and night**: both are OpenFreeMap restyled in the browser. *Cyklo*
   (default) is a quiet neutral map on which only the cycling layers carry strong colours. *Topo* is
   a hiking map with green woods, relief and contour lines, computed in the browser from the same
-  elevation tiles as the relief. The app starts in the night sheet; the sun/moon button switches the
-  whole interface and the map, and the choice is remembered.
-- **Home screen** ("Dnes" / "Today" tab): search "Kam jedeš?", my places (home, work, climbing wall
-  and up to five more), the last saved route and three map modes: *Do práce* (city infrastructure),
-  *Výlet* (marked routes and stops), *Šotolina* (surface). A click on a place plans the route from
-  the device location, or from home when location is not available. Places are stored only in the
-  browser. Distances before the click are a local estimate (straight line × 1.3); times are always
-  an estimate at 16 km/h. Single city layers and the data status are folded at the end.
-- **Route screen** (*Detail trasy*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
+  elevation tiles as the relief. The app starts in the night sheet; "Denní list / Noční list" in the
+  menu switches the whole interface and the map, and the choice is remembered.
+- **Two main screens, no tabs**: *Kam* (where to) and *Trasa* (route). Everything else is behind one
+  "Mapa" (Map) button on the map.
+  - **Kam**: search "Kam jedeš?", my places (home, work, climbing wall and up to five more), the last
+    saved route and "Naplánovat výlet" (plan a trip). A click on a place plans the route from the
+    device location, or from home when location is not available, and opens Trasa. Places are stored
+    only in the browser. Distances before the click are a local estimate (straight line × 1.3); times
+    are always an estimate at 16 km/h.
+  - **Trasa**: up to three variants (more on request) named by what they are clearly best in (shortest,
+    quietest, least climbing) or by their character, with length, climbing and time, and a small
+    profile. "Upravit" (edit) shows the points and options; "Podrobnosti trasy" (details) shows the
+    match with the city records, noise, OSM classes and the score. Taps on the map add points only
+    while planning, so a stray tap never changes a finished route.
+  - **Mapa a nástroje** (map and tools): three map modes, *Do práce* (city infrastructure), *Výlet*
+    (marked routes and stops) and *Šotolina* (surface); GPX analysis, stairs, statistics, settings;
+    legend, basemap, map layers and their transparency, single city layers and the data status.
+- **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
   marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
   the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. Works for planned,
   saved and GPX routes. The time is one estimate at 16 km/h everywhere in the app, because each
@@ -42,7 +51,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Traffic noise**: the city's strategic noise map 2022 (Lden, roads + rail + trams) as a map
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
-  share; a clearly quieter variant gets a "Nejtišší" chip.
+  share; a clearly quieter variant is called "Nejtišší".
 - **Cycling layer from OpenStreetMap**: three separate switches under "Vrstvy mapy" (Map layers), all
   off by default: **Cyklotrasy** (marked cycle and MTB routes with all their numbers), **Povrch**
   (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
@@ -80,7 +89,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Route planner**: click to add start, destination and stops. Points can be dragged, reordered
   and deleted. Supports round trips, ride type (Pohodová / Městská / E-bike / Sportovní) and route
   preference (Maximum cyklostezek / Minimum silnic / Minimum převýšení / Nejkratší). Two routing
-  engines, both over the real OSM network, selectable in the planner ("Směrovač"):
+  engines, both over the real OSM network, selectable in the plan options ("Směrovač"):
   - **BRouter** (default): custom variants of BRouter's trekking profile, changing only its
     documented parameters (`avoid_unsafe`, `consider_traffic`, `consider_noise`, `consider_river`,
     `uphillcost`, rider power for the time estimate), uploaded to the server, plus built-in
@@ -111,7 +120,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Example route**: Maloměřice → Náplavka → Riviéra → Anthropos → Maloměřice. The waypoints
   were geocoded with Nominatim (`packages/shared/src/example-route.ts`); the connected route is
   calculated at runtime.
-- **Stairs for downhill practice** ("Schody" tab): outdoor staircases from OpenStreetMap
+- **Stairs for downhill practice** ("Schody" in the menu): outdoor staircases from OpenStreetMap
   (`highway=steps`). The API downloads every staircase in the Brno area from Overpass, tries the
   endpoints in `OVERPASS_URLS` in order, caches the result and refreshes it every
   `STAIRS_REFRESH_DAYS`. Flights that meet end to end are joined into one staircase, and their
@@ -120,7 +129,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   location. Details: step count, estimated drop (steps × 16 cm, labelled as an estimate), length,
   surface, width, handrail, lighting, ramp, and the upper end when OSM has `incline`. Missing values
   show as "not in OSM", never guessed. **"Naplánovat sem"** (Plan route here) makes the upper end
-  the destination and your location the start. If Overpass is unreachable, the tab falls back to the
+  the destination and your location the start. If Overpass is unreachable, the panel falls back to the
   stairs in the basemap tiles currently on screen, and says so (no step counts there)
   (`packages/geo/src/stairs.ts`, `apps/api/src/services/stairs-service.ts`).
 - **Statistics**: length by category, both as recorded feature lengths **and** as the
@@ -133,7 +142,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 
 ## Languages and coverage
 
-- **Czech and English UI.** The language follows the browser (Czech/Slovak → Czech, anything else → English) and can be switched with the CZ/EN button in the top bar (desktop) or in Settings; the choice is remembered. Texts live in `apps/web/src/i18n/cs.ts` and `en.ts` (the English file is type-checked against the Czech keys).
+- **Czech and English UI.** The language follows the browser (Czech/Slovak → Czech, anything else → English) and can be switched in Settings ("Mapa" → "Nastavení"); the choice is remembered. Texts live in `apps/web/src/i18n/cs.ts` and `en.ts` (the English file is type-checked against the Czech keys).
 - Logic and the server stay language-neutral: route-matching explanations, quality notes, GPX and data warnings, score explanations and API errors are **codes**, turned into text by the UI (`apps/web/src/i18n/format.ts`). API errors carry `code` + upstream `detail` next to the Czech `error` message.
 - **Worldwide use:** the map, routing (BRouter, Valhalla), GPX import/analysis/export, OSM road descriptions and search work anywhere. Search is worldwide and prefers places in the visible map area. The official infrastructure layers, the path/lane classification, the statistics and the example route cover **Brno only**; elsewhere route sections show as "not verified" (with OSM descriptions for calculated routes).
 

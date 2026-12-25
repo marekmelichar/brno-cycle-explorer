@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { collectConsoleErrors, waitForMapReady } from './helpers';
+import { collectConsoleErrors, goHome, openTool, waitForMapReady } from './helpers';
 
 const LOCATION = { latitude: 49.1951, longitude: 16.6068 };
 
 async function openStairs(page: Page) {
   await page.goto('/');
   await waitForMapReady(page);
-  await page.getByTestId('tab-stairs').click();
+  await openTool(page, 'stairs');
   await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 15 }));
 }
 
@@ -49,7 +49,7 @@ test.describe('stairs finder', () => {
     const drawn = await page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-stairs'] }).length);
     expect(drawn).toBeGreaterThan(0);
     // other tabs do not show the stairs layer
-    await page.getByTestId('tab-map').click();
+    await goHome(page);
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-stairs'] }).length)).toBe(0);
     expect(errors).toEqual([]);
   });
@@ -95,8 +95,9 @@ test.describe('stairs finder', () => {
     await expect(detail.getByRole('link', { name: /OpenStreetMap/ })).toHaveAttribute('href', 'https://www.openstreetmap.org/way/101');
     // plan a route: destination = upper end, start = my location
     await detail.getByTestId('stair-plan').click();
-    await expect(page.getByTestId('tab-planner')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(2);
+    await expect(page.getByTestId('planner-panel')).toBeVisible();
+    await expect(page.locator('.bce-waypoint')).toHaveCount(2);
+    await page.getByTestId('plan-edit').click();
     await expect(page.getByLabel('Název bodu 2')).toHaveValue('Testovací schody');
     const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
     if (cfg.routing.available) await expect(page.getByTestId('planner-status')).toContainText(/\d+,\d km|\d+ m/, { timeout: 90_000 });

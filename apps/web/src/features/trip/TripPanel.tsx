@@ -153,7 +153,7 @@ export function TripPanel() {
   const waypoints = useAppStore((s) => s.waypoints);
   const saved = useAppStore((s) => s.savedRoutes.some((r) => r.lines === s.activeRoute?.lines));
   const set = useAppStore((s) => s.set);
-  const setTab = useAppStore((s) => s.setTab);
+  const openPlanner = useAppStore((s) => s.openPlanner);
   const exportGpx = useExportGpx();
   const saveRoute = useSaveRoute();
   if (!trip) return null;
@@ -192,7 +192,7 @@ export function TripPanel() {
       <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
         <Button variant="contained" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="trip-export" sx={{ flexGrow: '1.4 !important' }}>{t('trip.export')}</Button>
         {trip.route.kind !== 'gpx' && !saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute(title)} data-testid="trip-save">{t('trip.save')}</Button>}
-        {editable && <Button startIcon={<EditIcon />} onClick={() => setTab('planner')} data-testid="trip-edit">{t('trip.edit')}</Button>}
+        {editable && <Button startIcon={<EditIcon />} onClick={() => openPlanner(true)} data-testid="trip-edit">{t('trip.edit')}</Button>}
       </Box>
     </Box>
   );

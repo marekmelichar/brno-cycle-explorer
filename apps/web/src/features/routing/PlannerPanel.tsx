@@ -1,546 +1,265 @@
-import { useMemo } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardActionArea,
-  Chip,
-  CircularProgress,
-  Divider,
-  FormControl,
-  FormControlLabel,
-  IconButton,
-  InputLabel,
-  List,
-  ListItem,
-  MenuItem,
-  Select,
-  Slider,
-  Stack,
-  Switch,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import { useMemo, useState } from 'react';
+import { Box, Button, ButtonBase, CircularProgress, Collapse, IconButton, Tooltip, Typography } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike';
-import RouteIcon from '@mui/icons-material/Route';
-import UndoIcon from '@mui/icons-material/Undo';
-import SaveIcon from '@mui/icons-material/Save';
+import CloseIcon from '@mui/icons-material/Close';
 import DownloadIcon from '@mui/icons-material/Download';
-import ClearAllIcon from '@mui/icons-material/ClearAll';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import MyLocationIcon from '@mui/icons-material/MyLocation';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SaveIcon from '@mui/icons-material/SaveOutlined';
 import ShareIcon from '@mui/icons-material/Share';
-import { EXAMPLE_ROUTE, type RideType, type RouteCandidate, type RoutePreference } from '@bce/shared';
+import SwapVertIcon from '@mui/icons-material/SwapVert';
+import type { RouteCandidate } from '@bce/shared';
 import { analyzeRoute, elevationStats, scoreRoute, type RouteAnalysis, type RouteScore } from '@bce/geo';
-import { engineLabel, enginesDescription, variantLabel } from '../../services/variant';
-import { useAppConfig, useInfraIndex } from '../../hooks/data';
-import { newWaypointId, useAppStore } from '../../store/useAppStore';
-import { SearchBox } from '../../components/SearchBox';
-import { GroupBar, RouteStats } from '../../components/RouteStats';
-import { useNotify } from '../../components/Notifier';
-import { useI18n } from '../../i18n';
-import { useExportGpx, useSaveRoute } from '../../hooks/useRouteActions';
+import { RouteStats } from '../../components/RouteStats';
+import { useActiveAnalysis, useAppConfig, useInfraIndex } from '../../hooks/data';
 import { useRoutePlanner } from '../../hooks/routePlanner';
-import { rideTime } from '../../services/places';
-import { openSavedRoute } from '../../services/savedRoutes';
-import { useCanSharePlan, useLocationStart, useSharePlan } from '../../hooks/usePlanSharing';
+import { useCanSharePlan, useSharePlan } from '../../hooks/usePlanSharing';
+import { useExportGpx, useSaveRoute } from '../../hooks/useRouteActions';
+import { useTraffic } from '../../hooks/useTraffic';
+import { useI18n } from '../../i18n';
 import { fmtDistance, fmtDuration, fmtKm, fmtPct } from '../../services/format';
 import { unverifiedOsmBreakdown } from '../../services/osm';
-import { linesBounds } from '../../services/geometry';
-import { useTraffic } from '../../hooks/useTraffic';
+import { profilePath, rideTime } from '../../services/places';
+import { variantBadges, variantLabel, variantTitle } from '../../services/variant';
+import { canRoute, isEditingPlan, useAppStore } from '../../store/useAppStore';
+import { FONT, FONT_HEAD } from '../../theme';
+import { PlanEditor } from './PlanEditor';
 import { RouteTrafficWarning } from './RouteTrafficWarning';
+import { usePlanStatus } from './usePlanStatus';
 
-const RIDE_TYPES: Array<{ id: RideType; label: string }> = [
-  { id: 'leisure', label: 'planner.ride.leisure' },
-  { id: 'urban', label: 'planner.ride.urban' },
-  { id: 'ebike', label: 'planner.ride.ebike' },
-  { id: 'sport', label: 'planner.ride.sport' },
-];
-const PREFS: Array<{ id: RoutePreference; label: string }> = [
-  { id: 'max_paths', label: 'planner.pref.max_paths' },
-  { id: 'min_roads', label: 'planner.pref.min_roads' },
-  { id: 'min_climb', label: 'planner.pref.min_climb' },
-  { id: 'shortest', label: 'planner.pref.shortest' },
-];
+const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
+/** More choices than this do not help; the rest is one tap away. */
+const SHOWN_VARIANTS = 3;
 
 interface Scored {
   c: RouteCandidate;
   analysis: RouteAnalysis | null;
   score: RouteScore | null;
   gain: number | null;
+  title: string;
 }
 
-export function PlannerPanel() {
-  const s = useAppStore();
-  const notify = useNotify();
-  const { t, lang } = useI18n();
+function useScored(): Scored[] {
+  const candidates = useAppStore((s) => s.candidates);
+  const matchOptions = useAppStore((s) => s.matchOptions);
+  const preference = useAppStore((s) => s.preference);
+  const index = useInfraIndex();
+  const { t } = useI18n();
+  return useMemo(() => {
+    const minDist = Math.min(...candidates.map((c) => c.distance));
+    const list = candidates.map((c) => {
+      const analysis = index ? analyzeRoute([c.coordinates], index, matchOptions) : null;
+      const gain = c.elevation ? elevationStats(c.elevation)?.gain ?? null : null;
+      const score = analysis ? scoreRoute(analysis, preference, { elevationGain: gain, shortestDistance: minDist }) : null;
+      return { c, analysis, score, gain };
+    });
+    const badges = variantBadges(list.map(({ c, gain }) => ({ id: c.id, distance: c.distance, gain, noise: c.noise })));
+    return list.map((x) => ({ ...x, title: variantTitle(x.c, badges.get(x.c.id) ?? [], t) })).sort((a, b) => (b.score?.score ?? 0) - (a.score?.score ?? 0));
+  }, [candidates, index, matchOptions, preference, t]);
+}
+
+function Variants({ scored }: { scored: Scored[] }) {
+  const { t } = useI18n();
+  const selectedId = useAppStore((s) => s.selectedCandidateId);
+  const { selectCandidate } = useRoutePlanner();
+  const { data: traffic } = useTraffic();
+  const [all, setAll] = useState(false);
+  const shown = all || scored.findIndex((x) => x.c.id === selectedId) >= SHOWN_VARIANTS ? scored : scored.slice(0, SHOWN_VARIANTS);
+  return (
+    <Box data-testid="candidates" role="group" aria-label={t('planner.variants')}>
+      {shown.map(({ c, gain, title }) => {
+        const on = c.id === selectedId;
+        return (
+          <ButtonBase
+            key={c.id}
+            onClick={() => selectCandidate(c)}
+            aria-pressed={on}
+            data-testid="candidate"
+            sx={{
+              fontFamily: FONT,
+              display: 'flex',
+              width: '100%',
+              minHeight: 60,
+              px: 2,
+              py: 0.75,
+              gap: 1.5,
+              textAlign: 'left',
+              borderTop: '1px solid',
+              borderColor: 'divider',
+              bgcolor: on ? 'primary.main' : 'transparent',
+              color: on ? 'primary.contrastText' : 'text.primary',
+              '&:hover': { bgcolor: on ? 'primary.main' : 'action.hover' },
+              '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 },
+            }}
+          >
+            <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+              <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 700, lineHeight: 1.25 }}>{title}</Box>
+              <Box component="span" sx={{ display: 'block', fontSize: 16, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>
+                <span data-testid="candidate-km">{fmtKm(c.distance)}</span>
+                {gain !== null && `, ${t('home.climb', { m: Math.round(gain) })}`}
+                {c.targetDistance ? `, ${t('planner.loopTarget', { km: fmtKm(c.targetDistance) })}` : ''}
+              </Box>
+              {traffic && <RouteTrafficWarning lines={[c.coordinates]} incidents={traffic.incidents} plain={on} />}
+            </Box>
+            <Box component="span" sx={{ ...HEAD, fontSize: 28, whiteSpace: 'nowrap' }}>~{fmtDuration(rideTime(c.distance))}</Box>
+          </ButtonBase>
+        );
+      })}
+      {shown.length < scored.length && (
+        <Button fullWidth onClick={() => setAll(true)} data-testid="more-variants" sx={{ minHeight: 48, borderTop: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
+          {t('planner.moreVariants', { count: scored.length - shown.length })}
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+function Profile({ elevations }: { elevations: Array<number | null> | null }) {
+  const { t } = useI18n();
+  const path = useMemo(() => profilePath(elevations, 300, 48), [elevations]);
+  const stats = useMemo(() => (elevations ? elevationStats(elevations) : null), [elevations]);
+  if (!path || !stats) return null;
+  return (
+    <Box sx={{ px: 2, pt: 1.25, pb: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+      <svg role="img" aria-label={t('planner.profile', { min: Math.round(stats.min), max: Math.round(stats.max) })} width="100%" height={52} viewBox="0 -2 300 52" preserveAspectRatio="none" style={{ display: 'block' }}>
+        <path d={`${path}L300 50L0 50Z`} fill="var(--bce-tint)" />
+        <path d={path} fill="none" stroke="var(--bce-red)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </Box>
+  );
+}
+
+/** Everything behind the choice: score, city records, noise, OSM classes. Folded, for the curious. */
+function Details({ selected }: { selected?: Scored }) {
+  const { t } = useI18n();
+  const open = useAppStore((s) => s.planDetails);
+  const set = useAppStore((s) => s.set);
+  const active = useAppStore((s) => s.activeRoute);
+  const analysis = useActiveAnalysis();
+  const elevation = useMemo(() => (active?.elevations ? elevationStats(active.elevations) : null), [active?.elevations]);
+  const osm = useMemo(() => (open && active?.kind === 'calculated' ? unverifiedOsmBreakdown(active, analysis) : null), [open, active, analysis]);
+  return (
+    <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
+      <ButtonBase onClick={() => set(open ? { planDetails: false } : { planDetails: true, sheet: 'full' })} aria-expanded={open} aria-controls="plan-details" data-testid="plan-details-toggle" sx={{ display: 'flex', width: '100%', minHeight: 52, px: 2, justifyContent: 'space-between', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}>
+        <Typography variant="subtitle1" component="span">{t('planner.details')}</Typography>
+        {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+      </ButtonBase>
+      <Collapse in={open} id="plan-details" unmountOnExit>
+        <Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          {analysis && <RouteStats analysis={analysis} elevation={elevation} compact />}
+          {selected && (
+            <Box>
+              <Typography variant="body2">{t('planner.withRecord', { pct: fmtPct(selected.score?.infraShare ?? 0), variant: variantLabel(selected.c, t) })}</Typography>
+              {selected.c.noise && <Typography variant="body2" data-testid="candidate-noise">{t('planner.noise', { quiet: fmtPct(selected.c.noise.quietShare), loud: fmtPct(selected.c.noise.loudShare) })}</Typography>}
+            </Box>
+          )}
+          {selected?.score && (
+            <Typography variant="body2" color="text.secondary">
+              {t('planner.score', { v: Math.round(selected.score.score) })}. {t(`score.${selected.score.explanation}`)}{t('planner.scoreNote')}
+            </Typography>
+          )}
+          {osm && osm.length > 0 && (
+            <Box data-testid="osm-breakdown">
+              <Typography variant="overline" color="text.secondary" component="h2">{t('planner.osmTitle')}</Typography>
+              {osm.map((b) => (
+                <Box key={b.cls} sx={{ display: 'flex' }}>
+                  <Typography variant="body2" sx={{ flex: 1 }}>{b.label}</Typography>
+                  <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>{fmtDistance(b.length)}</Typography>
+                </Box>
+              ))}
+              <Typography variant="body2" color="text.secondary">{t('planner.osmNote')}</Typography>
+            </Box>
+          )}
+        </Box>
+      </Collapse>
+    </Box>
+  );
+}
+
+/** Less frequent things to do with the finished route. */
+function Actions() {
+  const { t } = useI18n();
   const exportGpx = useExportGpx();
   const saveRoute = useSaveRoute();
   const sharePlan = useSharePlan();
   const canShare = useCanSharePlan();
-  const locationStart = useLocationStart();
+  const reverse = useAppStore((s) => s.reverseWaypoints);
+  const clear = useAppStore((s) => s.clearPlanner);
+  const several = useAppStore((s) => s.plannerMode === 'auto' && s.waypoints.length >= 2);
+  const saved = useAppStore((s) => s.savedRoutes.some((r) => r.lines === s.activeRoute?.lines));
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', px: 1, py: 0.5, borderTop: '1px solid', borderColor: 'divider', '& .MuiButton-root': { minHeight: 48, px: 1 } }}>
+      {several && <Button startIcon={<SwapVertIcon />} onClick={reverse} data-testid="planner-reverse">{t('planner.reverse')}</Button>}
+      {!saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute()} data-testid="planner-save">{t('planner.save')}</Button>}
+      {canShare && <Button startIcon={<ShareIcon />} onClick={sharePlan} title={t('planner.shareTip')} data-testid="planner-share">{t('planner.share')}</Button>}
+      <Button startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="planner-export">{t('planner.export')}</Button>
+      <Button startIcon={<CloseIcon />} onClick={clear} data-testid="planner-clear">{t('planner.clearPlan')}</Button>
+    </Box>
+  );
+}
+
+/** The route: which way and how long. Points and options hide behind "Upravit", numbers behind "Podrobnosti". */
+export function PlannerPanel() {
+  const { t } = useI18n();
   const { data: config } = useAppConfig();
-  const { data: traffic } = useTraffic();
-  const index = useInfraIndex();
-  const { calculate, calculating, selectCandidate } = useRoutePlanner();
-  const routingAvailable = !!config?.routing.available;
-  const engines = config?.routing.engines ?? [];
-  const engine = engines.some((e) => e.id === s.engine) ? s.engine : config?.routing.defaultEngine ?? null;
-
-  const scored: Scored[] = useMemo(() => {
-    const minDist = Math.min(...s.candidates.map((c) => c.distance));
-    const list = s.candidates.map((c) => {
-      const analysis = index ? analyzeRoute([c.coordinates], index, s.matchOptions) : null;
-      const gain = c.elevation ? elevationStats(c.elevation)?.gain ?? null : null;
-      const score = analysis ? scoreRoute(analysis, s.preference, { elevationGain: gain, shortestDistance: minDist }) : null;
-      return { c, analysis, score, gain };
-    });
-    return list.sort((a, b) => (b.score?.score ?? 0) - (a.score?.score ?? 0));
-  }, [s.candidates, index, s.matchOptions, s.preference]);
-
-  /** Variant with clearly less traffic noise than the others (≥ 10 points more of the length quiet). */
-  const quietestId = useMemo(() => {
-    const withNoise = s.candidates.filter((c) => c.noise);
-    if (withNoise.length < 2) return null;
-    const sorted = [...withNoise].sort((a, b) => b.noise!.quietShare - b.noise!.loudShare - (a.noise!.quietShare - a.noise!.loudShare));
-    const [best, next] = sorted;
-    const margin = best.noise!.quietShare - best.noise!.loudShare - (next.noise!.quietShare - next.noise!.loudShare);
-    return margin >= 0.1 ? best.id : null;
-  }, [s.candidates]);
-
-  const loadExample = () => {
-    const wps = EXAMPLE_ROUTE.waypoints.map((w) => ({ id: newWaypointId(), position: w.position, name: w.name }));
-    s.set({ plannerMode: 'auto', waypoints: wps, roundTrip: false, candidates: [], selectedCandidateId: null, manualLine: [], routeDirty: false });
-    const b = linesBounds([wps.map((w) => w.position)]);
-    if (b) s.fitTo(b);
-    if (routingAvailable) calculate(wps);
-    else notify(t('planner.exampleNoRouting'), 'warning');
-  };
-
-  const useManual = () => {
-    if (s.manualLine.length < 2) {
-      notify(t('planner.needTwoManual'), 'info');
-      return;
-    }
-    s.set({
-      activeRoute: { kind: 'manual', name: t('planner.manualName'), lines: [s.manualLine], elevations: null },
-      selectedSectionId: null,
-      analysisOpen: false, // planner: map first, section table on demand
-      candidates: [],
-      selectedCandidateId: null,
-    });
-  };
-
-  const selected = scored.find((x) => x.c.id === s.selectedCandidateId);
-  const osmBreakdown = s.activeRoute?.kind === 'calculated' ? unverifiedOsmBreakdown(s.activeRoute, selected?.analysis ?? null) : null;
-  const manualActive = s.activeRoute?.kind === 'manual';
+  const editing = useAppStore(isEditingPlan);
+  const routable = useAppStore(canRoute);
+  const auto = useAppStore((s) => s.plannerMode === 'auto');
+  const selectedId = useAppStore((s) => s.selectedCandidateId);
+  const set = useAppStore((s) => s.set);
+  const openTrip = useAppStore((s) => s.openTrip);
+  const clear = useAppStore((s) => s.clearPlanner);
+  const { calculate } = useRoutePlanner();
+  const { busy, own } = usePlanStatus();
+  const scored = useScored();
+  const selected = scored.find((x) => x.c.id === selectedId);
+  const ready = !!own && !busy;
+  const big = { minHeight: 56, fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 24, whiteSpace: 'nowrap' } as const;
 
   return (
-    <Stack spacing={1.5} sx={{ p: 2 }}>
-      <ToggleButtonGroup
-        exclusive
-        size="small"
-        fullWidth
-        value={s.plannerMode}
-        onChange={(_, v) => v && s.set({ plannerMode: v })}
-        aria-label={t('planner.mode')}
-      >
-        <ToggleButton value="auto">
-          <RouteIcon fontSize="small" sx={{ mr: 0.5 }} /> {t('planner.modeAuto')}
-        </ToggleButton>
-        <ToggleButton value="manual">
-          <UndoIcon fontSize="small" sx={{ mr: 0.5, transform: 'scaleX(-1)' }} /> {t('planner.modeManual')}
-        </ToggleButton>
-      </ToggleButtonGroup>
-
-      {s.plannerMode === 'auto' ? (
+    <Box data-testid="planner-panel" sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+      {editing ? (
+        <PlanEditor />
+      ) : busy ? (
+        <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, minHeight: 120, borderTop: '1px solid', borderColor: 'divider' }}>
+          <CircularProgress size={22} />
+          {t('planner.st.calculating')}
+        </Box>
+      ) : (
         <>
-          {config && !routingAvailable && (
-            <Alert severity="warning">
-              {t('planner.notConfigured', { desc: enginesDescription(config, t) })}
-            </Alert>
-          )}
-          {config && routingAvailable && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Typography variant="caption" color="text.secondary">
-                {t('planner.autoInfo')}
-              </Typography>
-              <Tooltip
-                enterTouchDelay={0}
-                leaveTouchDelay={6000}
-                title={t('planner.howTip', { desc: enginesDescription(config, t) })}
-              >
-                <IconButton size="small" aria-label={t('planner.how')}>
-                  <InfoOutlinedIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          )}
-          {engines.length > 1 && (
-            <FormControl size="small" fullWidth>
-              <InputLabel id="engine">{t('planner.engine')}</InputLabel>
-              <Select labelId="engine" label={t('planner.engine')} value={engine ?? ''} onChange={(e) => s.set({ engine: e.target.value, candidates: [], routeDirty: true })} data-testid="engine-select">
-                {engines.map((e) => (
-                  <MenuItem key={e.id} value={e.id}>
-                    {engineLabel(e, t)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          )}
-          <Stack direction="row" spacing={1}>
-            <FormControl size="small" fullWidth>
-              <InputLabel id="ride-type">{t('planner.rideType')}</InputLabel>
-              <Select labelId="ride-type" label={t('planner.rideType')} value={s.rideType} onChange={(e) => s.set({ rideType: e.target.value as RideType, candidates: [], routeDirty: true })}>
-                {RIDE_TYPES.map((r) => (
-                  <MenuItem key={r.id} value={r.id}>
-                    {t(r.label)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <FormControl size="small" fullWidth>
-              <InputLabel id="pref">{t('planner.preference')}</InputLabel>
-              <Select labelId="pref" label={t('planner.preference')} value={s.preference} onChange={(e) => s.set({ preference: e.target.value as RoutePreference, candidates: [], routeDirty: true })}>
-                {PREFS.map((r) => (
-                  <MenuItem key={r.id} value={r.id}>
-                    {t(r.label)}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <SearchBox placeholder={t('planner.addSearch')} onSelect={(r) => s.addWaypoint([r.lon, r.lat], r.label.split(',').slice(0, 2).join(','))} />
-            </Box>
-            <Tooltip title={locationStart.locating ? t('planner.locating') : t('planner.myLocationTip')}>
-              <span>
-                <IconButton aria-label={t('planner.myLocationTip')} onClick={locationStart.start} disabled={locationStart.locating} data-testid="location-start">
-                  {locationStart.locating ? <CircularProgress size={20} /> : <MyLocationIcon />}
-                </IconButton>
-              </span>
-            </Tooltip>
-          </Box>
-          <Box>
-            <Typography variant="overline" color="text.secondary">
-              {t('planner.points')}
-            </Typography>
-            {s.waypoints.length === 0 && (
-              <Typography variant="body2" color="text.secondary">
-                {t('planner.pointsEmpty')}
-              </Typography>
-            )}
-            <List dense disablePadding data-testid="waypoint-list">
-              {s.waypoints.map((w, i) => (
-                <ListItem
-                  key={w.id}
-                  disableGutters
-                  secondaryAction={
-                    <Box>
-                      <IconButton size="small" aria-label={t('planner.up')} disabled={i === 0} onClick={() => s.reorderWaypoint(i, i - 1)}>
-                        <ArrowUpwardIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                      <IconButton size="small" aria-label={t('planner.down')} disabled={i === s.waypoints.length - 1} onClick={() => s.reorderWaypoint(i, i + 1)}>
-                        <ArrowDownwardIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                      <IconButton size="small" aria-label={t('planner.removePoint')} onClick={() => s.removeWaypoint(w.id)}>
-                        <DeleteOutlineIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Box>
-                  }
-                  sx={{ pr: 12 }}
-                >
-                  <Chip
-                    size="small"
-                    label={i === 0 ? t('wp.start') : i === s.waypoints.length - 1 ? t('wp.end') : i}
-                    sx={{ mr: 1, bgcolor: i === 0 ? '#16a34a' : i === s.waypoints.length - 1 ? '#dc2626' : '#0ea5e9', color: '#fff', minWidth: 28 }}
-                  />
-                  <TextField
-                    variant="standard"
-                    size="small"
-                    value={w.name}
-                    onChange={(e) => s.set({ waypoints: s.waypoints.map((x) => (x.id === w.id ? { ...x, name: e.target.value, autoName: false } : x)) })}
-                    inputProps={{ 'aria-label': t('planner.pointName', { n: i + 1 }), style: { fontSize: 13 } }}
-                    fullWidth
-                  />
-                </ListItem>
-              ))}
-            </List>
-          </Box>
-          <FormControlLabel
-            control={<Switch size="small" checked={s.roundTrip} onChange={(e) => s.set({ roundTrip: e.target.checked, candidates: [], routeDirty: true })} />}
-            label={<Typography variant="body2">{t('planner.roundTrip')}</Typography>}
-          />
-          {s.roundTrip && (
-            <Box data-testid="loop-length">
-              <Typography variant="body2" id="loop-length-label">
-                {t('planner.loopLength', { km: s.targetKm })}
-              </Typography>
-              <Slider
-                size="small"
-                min={5}
-                max={100}
-                step={1}
-                value={s.targetKm}
-                onChange={(_, v) => s.set({ targetKm: v as number })}
-                onChangeCommitted={() => s.set({ candidates: [], routeDirty: true })}
-                aria-labelledby="loop-length-label"
-              />
-              <Typography variant="caption" color="text.secondary">
-                {s.waypoints.length <= 1 ? t('planner.loopHintOne') : t('planner.loopHintMany')}
-              </Typography>
-            </Box>
-          )}
-          <Button variant="text" size="small" onClick={loadExample} data-testid="load-example">
-            {t('planner.example', { name: EXAMPLE_ROUTE.name })}
-          </Button>
-
-          {scored.length > 0 && (
+          {scored.length > 0 && <Variants scored={scored} />}
+          {own && <Profile elevations={own.elevations} />}
+        </>
+      )}
+      {ready && (!editing || !auto) && <Actions />}
+      {ready && (!editing || !auto) && <Details selected={selected} />}
+      {(auto ? routable : ready) && (
+        <Box data-testid="planner-actions" sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 2, display: 'flex', gap: 1, px: 2, py: 1.25, bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary' }}>
+          {auto && editing ? (
             <>
-              <Divider />
-              <Typography variant="overline" color="text.secondary">
-                {t('planner.variants', { n: scored.length })}
-              </Typography>
-              <Stack spacing={1} data-testid="candidates">
-                {scored.map(({ c, analysis, score, gain }, i) => (
-                  <Card key={c.id} variant="outlined" sx={{ borderColor: c.id === s.selectedCandidateId ? 'primary.main' : 'divider' }}>
-                    <CardActionArea onClick={() => selectCandidate(c)} sx={{ p: 1.25 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                          <Typography variant="subtitle2" noWrap>
-                            {t('planner.variant', { n: i + 1 })} · <b>{fmtKm(c.distance)}</b>
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" noWrap component="div">
-                            ~{fmtDuration(rideTime(c.distance))}
-                            {gain !== null && ` · ↑ ${Math.round(gain)} m`}
-                            {c.targetDistance ? ` · ${t('planner.loopTarget', { km: fmtKm(c.targetDistance) })}` : ''}
-                          </Typography>
-                        </Box>
-                        {c.id === quietestId && <Chip size="small" variant="outlined" color="success" label={t('planner.quietest')} data-testid="quietest-chip" />}
-                        {score && <Chip size="small" label={t('planner.score', { v: Math.round(score.score) })} color={i === 0 ? 'primary' : 'default'} />}
-                      </Box>
-                      {analysis && (
-                        <>
-                          <Box sx={{ my: 0.75 }}>
-                            <GroupBar analysis={analysis} height={8} />
-                          </Box>
-                          <Typography variant="caption" color="text.secondary">
-                            {t('planner.withRecord', { pct: fmtPct(score?.infraShare ?? 0), variant: variantLabel(c, t) })}
-                          </Typography>
-                        </>
-                      )}
-                      {c.noise && (
-                        <>
-                          <Typography variant="caption" color="text.secondary" component="div" data-testid="candidate-noise">
-                            {t('planner.noise', { quiet: fmtPct(c.noise.quietShare), loud: fmtPct(c.noise.loudShare) })}
-                          </Typography>
-                        </>
-                      )}
-                      {traffic && <RouteTrafficWarning lines={[c.coordinates]} incidents={traffic.incidents} />}
-                    </CardActionArea>
-                  </Card>
-                ))}
-              </Stack>
-              {scored[0]?.score && (
-                <Typography variant="caption" color="text.secondary">
-                  {t(`score.${scored[0].score.explanation}`)}{t('planner.scoreNote')}
-                </Typography>
+              <Button variant="outlined" onClick={clear} data-testid="planner-clear" sx={{ minHeight: 56 }}>{t('planner.clear')}</Button>
+              <Button variant="contained" onClick={() => set({ planEdit: false })} data-testid="plan-done" sx={{ ...big, flex: 1 }}>{t('planner.showRoute')}</Button>
+            </>
+          ) : (
+            <>
+              {auto && <Button variant="outlined" onClick={() => set({ planEdit: true })} data-testid="plan-edit" sx={{ minHeight: 56, px: 2 }}>{t('trip.edit')}</Button>}
+              {!ready && !busy ? (
+                <Button variant="contained" startIcon={<RefreshIcon />} onClick={() => calculate()} disabled={!config?.routing.available} data-testid="calculate-route" sx={{ ...big, flex: 1 }}>{t('planner.recalc')}</Button>
+              ) : (
+                <>
+                  {auto && scored.length > 0 && !busy && (
+                    <Tooltip title={t('planner.recalc')}>
+                      <IconButton aria-label={t('planner.recalc')} onClick={() => calculate()} data-testid="calculate-route" sx={{ width: 48, height: 56 }}><RefreshIcon /></IconButton>
+                    </Tooltip>
+                  )}
+                  <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={openTrip} disabled={!ready} data-testid="planner-trip" sx={{ ...big, flex: 1 }}>{t('planner.openTrip')}</Button>
+                </>
               )}
             </>
           )}
-        </>
-      ) : (
-        <>
-          <Alert severity="info" variant="outlined" sx={{ '& .MuiAlert-message': { fontSize: 12.5 } }}>
-            {t('planner.manualInfoA')}
-            <b>{t('planner.manualInfoB')}</b>
-            {t('planner.manualInfoC')}
-          </Alert>
-          <Typography variant="body2">{t('planner.vertices', { n: s.manualLine.length })}</Typography>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button size="small" variant="contained" onClick={useManual} disabled={s.manualLine.length < 2}>
-              {t('planner.analyseSketch')}
-            </Button>
-            <Button size="small" startIcon={<UndoIcon />} onClick={() => s.set({ manualLine: s.manualLine.slice(0, -1) })} disabled={!s.manualLine.length}>
-              {t('planner.undo')}
-            </Button>
-            <Button
-              size="small"
-              color="error"
-              onClick={() => s.set({ manualLine: [], activeRoute: manualActive ? null : s.activeRoute })}
-              disabled={!s.manualLine.length}
-            >
-              {t('planner.clear')}
-            </Button>
-          </Stack>
-        </>
-      )}
-
-      {s.activeRoute && s.activeRoute.kind !== 'gpx' && (
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          <Button size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={s.openTrip} data-testid="planner-trip">
-            {t('trip.show')}
-          </Button>
-          <Button size="small" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="planner-export">
-            {t('planner.export')}
-          </Button>
-          <Button size="small" startIcon={<SaveIcon />} onClick={() => saveRoute()}>
-            {t('planner.save')}
-          </Button>
-          {canShare && (
-            <Tooltip title={t('planner.shareTip')}>
-              <Button size="small" startIcon={<ShareIcon />} onClick={sharePlan} data-testid="planner-share">
-                {t('planner.share')}
-              </Button>
-            </Tooltip>
-          )}
-        </Stack>
-      )}
-
-      {selected?.analysis && s.activeRoute?.kind === 'calculated' && (
-        <RouteStats analysis={selected.analysis} elevation={selected.c.elevation ? elevationStats(selected.c.elevation) : null} compact />
-      )}
-
-      {osmBreakdown && osmBreakdown.length > 0 && (
-        <Box data-testid="osm-breakdown">
-          <Typography variant="overline" color="text.secondary">
-            {t('planner.osmTitle')}
-          </Typography>
-          {osmBreakdown.map((b) => (
-            <Box key={b.cls} sx={{ display: 'flex', fontSize: 13 }}>
-              <Typography variant="body2" sx={{ flex: 1 }}>
-                {b.label}
-              </Typography>
-              <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                {fmtDistance(b.length)}
-              </Typography>
-            </Box>
-          ))}
-          <Typography variant="caption" color="text.secondary">
-            {t('planner.osmNote')}
-          </Typography>
         </Box>
       )}
-
-      {s.savedRoutes.length > 0 && (
-        <>
-          <Divider />
-          <Typography variant="overline" color="text.secondary">
-            {t('planner.savedRoutes')}
-          </Typography>
-          <List dense disablePadding>
-            {s.savedRoutes.map((r) => (
-              <ListItem
-                key={r.id}
-                disableGutters
-                secondaryAction={
-                  <IconButton size="small" aria-label={t('planner.deleteSaved')} onClick={() => s.deleteSavedRoute(r.id)}>
-                    <DeleteOutlineIcon sx={{ fontSize: 16 }} />
-                  </IconButton>
-                }
-              >
-                <Button
-                  size="small"
-                  sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
-                  onClick={() => openSavedRoute(r)}
-                >
-                  {r.name}
-                </Button>
-              </ListItem>
-            ))}
-          </List>
-        </>
-      )}
-
-      {s.plannerMode === 'auto' && (
-        <Box
-          data-testid="planner-actions"
-          sx={{
-            position: 'sticky',
-            bottom: 0,
-            mx: -2,
-            mb: -2,
-            px: 2,
-            py: 1,
-            bgcolor: 'background.paper',
-            borderTop: '1px solid',
-            borderColor: 'divider',
-            zIndex: 2,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-          }}
-        >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="body2" noWrap data-testid="planner-status" sx={{ fontWeight: selected ? 700 : 400 }}>
-              {calculating
-                ? s.roundTrip && s.waypoints.length === 1
-                  ? t('planner.st.loops')
-                  : t('planner.st.calculating')
-                : s.waypoints.length === 0
-                  ? s.roundTrip
-                    ? t('planner.st.tapLoop')
-                    : t('planner.st.tapStart')
-                  : s.waypoints.length === 1 && !s.roundTrip
-                    ? t('planner.st.tapEnd')
-                    : selected
-                      ? `${fmtKm(selected.c.distance)} · ~${fmtDuration(rideTime(selected.c.distance))}`
-                      : !routingAvailable
-                        ? t('planner.st.unavailable')
-                        : t('planner.st.none')}
-            </Typography>
-            {selected?.analysis && !calculating && (
-              <Typography variant="caption" color="text.secondary" noWrap component="div">
-                {t('planner.st.offRoad', { pct: fmtPct(selected.analysis.byGroup.filter((g) => g.key === 'dedicated' || g.key === 'shared').reduce((a, g) => a + g.share, 0)) })}
-                {scored.length > 1 && t('planner.st.more', { n: scored.length })}
-              </Typography>
-            )}
-          </Box>
-          {calculating && <CircularProgress size={20} />}
-          <Tooltip title={t('planner.recalc')}>
-            <span>
-              <IconButton
-                aria-label={t('planner.recalc')}
-                data-testid="calculate-route"
-                disabled={!routingAvailable || calculating || (s.waypoints.length < 2 && !(s.roundTrip && s.waypoints.length === 1))}
-                onClick={() => calculate()}
-              >
-                <DirectionsBikeIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-          {canShare && (
-            <Tooltip title={t('planner.shareTip')}>
-              <IconButton aria-label={t('planner.share')} onClick={sharePlan} data-testid="planner-share-icon">
-                <ShareIcon />
-              </IconButton>
-            </Tooltip>
-          )}
-          {s.activeRoute && s.activeRoute.kind !== 'gpx' && (
-            <Tooltip title={t('planner.export')}>
-              <IconButton aria-label={t('planner.exportGpx')} onClick={exportGpx}>
-                <DownloadIcon />
-              </IconButton>
-            </Tooltip>
-          )}
-          <Tooltip title={t('planner.clearTip')}>
-            <span>
-              <IconButton aria-label={t('planner.clearPlan')} onClick={s.clearPlanner} disabled={!s.waypoints.length && !s.candidates.length}>
-                <ClearAllIcon />
-              </IconButton>
-            </span>
-          </Tooltip>
-        </Box>
-      )}
-    </Stack>
+    </Box>
   );
 }

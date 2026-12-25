@@ -70,3 +70,21 @@ export async function expectNoAccessBlocked(page: Page, requests: Array<{ url: s
   expect(requests.filter((r) => r.url.includes('tile.openstreetmap.org')), 'no OSM standard tile requests').toHaveLength(0);
   await expect(page.getByText(/Access blocked/i)).toHaveCount(0);
 }
+
+/** The panel with map modes, layers and tools ("Mapa" on the map). */
+export async function openMenu(page: Page) {
+  const button = page.getByTestId('menu-button');
+  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  await expect(page.getByTestId('menu-panel')).toBeVisible();
+}
+
+export async function openTool(page: Page, id: 'gpx' | 'stairs' | 'stats' | 'settings') {
+  await openMenu(page);
+  await page.getByTestId(`tool-${id}`).click();
+}
+
+/** Back, panel by panel, to the home screen. */
+export async function goHome(page: Page) {
+  for (let i = 0; i < 4 && !(await page.getByTestId('home-panel').isVisible()); i++) await page.getByTestId('panel-back').click();
+  await expect(page.getByTestId('home-panel')).toBeVisible();
+}

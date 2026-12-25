@@ -1,9 +1,10 @@
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Slider, TextField, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Button, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Slider, TextField, Typography } from '@mui/material';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { DEFAULT_MATCH_OPTIONS, type MatchOptions } from '@bce/geo';
-import { useAppConfig } from '../hooks/data';
 import { DEFAULT_PLACES } from '../services/places';
 import { useAppStore } from '../store/useAppStore';
-import { pickableBasemaps } from '../features/map/basemaps';
 import { useNotify } from './Notifier';
 import { setLang, useI18n } from '../i18n';
 
@@ -18,10 +19,9 @@ const FIELDS: Array<{ key: keyof MatchOptions; label: string; help: string; min:
 export function SettingsDialog() {
   const open = useAppStore((s) => s.settingsOpen);
   const opts = useAppStore((s) => s.matchOptions);
-  const basemapId = useAppStore((s) => s.basemapId);
   const set = useAppStore((s) => s.set);
   const reset = useAppStore((s) => s.resetSettings);
-  const { data: config } = useAppConfig();
+  const [advanced, setAdvanced] = useState(false);
   const notify = useNotify();
   const { t, lang } = useI18n();
   return (
@@ -41,47 +41,33 @@ export function SettingsDialog() {
           <MenuItem value="cs">Čeština</MenuItem>
           <MenuItem value="en">English</MenuItem>
         </TextField>
-        {config && (
-          <TextField
-            select
-            fullWidth
-            size="small"
-            label={t('top.basemap')}
-            value={basemapId ?? config.defaultBasemap}
-            onChange={(e) => set({ basemapId: e.target.value })}
-            sx={{ mt: 1, mb: 2 }}
-          >
-            {pickableBasemaps(config.basemaps).map((b) => (
-              <MenuItem key={b.id} value={b.id}>
-                {t(`basemap.${b.id}`, { defaultValue: b.label })}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-        <Typography variant="subtitle2" gutterBottom>
-          {t('settings.matching')}
-        </Typography>
-        {FIELDS.map((f) => (
-          <Box key={f.key} sx={{ mb: 1 }}>
-            <Typography variant="body2" id={`set-${f.key}`}>
-              {t(f.label)}: <b>{opts[f.key]} {f.unit}</b>
-            </Typography>
-            <Slider
-              size="small"
-              min={f.min}
-              max={f.max}
-              step={f.step}
-              value={opts[f.key]}
-              onChange={(_, v) => set({ matchOptions: { ...opts, [f.key]: v as number } })}
-              aria-labelledby={`set-${f.key}`}
-            />
-            <Typography variant="caption" color="text.secondary">
-              {t(f.help)} {t('settings.default')}: {DEFAULT_MATCH_OPTIONS[f.key]} {f.unit}
-            </Typography>
-          </Box>
-        ))}
+        <Button fullWidth onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} aria-controls="settings-advanced" endIcon={advanced ? <ExpandLessIcon /> : <ExpandMoreIcon />} data-testid="settings-advanced-toggle" sx={{ minHeight: 48, px: 0, justifyContent: 'space-between' }}>
+          {t('settings.advanced')}
+        </Button>
+        <Collapse in={advanced} id="settings-advanced">
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{t('settings.matching')}</Typography>
+          {FIELDS.map((f) => (
+            <Box key={f.key} sx={{ mb: 1 }}>
+              <Typography variant="body2" id={`set-${f.key}`}>
+                {t(f.label)}: <b>{opts[f.key]} {f.unit}</b>
+              </Typography>
+              <Slider
+                size="small"
+                min={f.min}
+                max={f.max}
+                step={f.step}
+                value={opts[f.key]}
+                onChange={(_, v) => set({ matchOptions: { ...opts, [f.key]: v as number } })}
+                aria-labelledby={`set-${f.key}`}
+              />
+              <Typography variant="caption" color="text.secondary">
+                {t(f.help)} {t('settings.default')}: {DEFAULT_MATCH_OPTIONS[f.key]} {f.unit}
+              </Typography>
+            </Box>
+          ))}
+        </Collapse>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ '& .MuiButton-root': { minHeight: 48 } }}>
         <Button
           color="error"
           onClick={() => {

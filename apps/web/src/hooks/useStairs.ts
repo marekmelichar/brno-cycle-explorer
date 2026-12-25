@@ -75,6 +75,7 @@ export function usePlanToStair() {
       const st = useAppStore.getState();
       st.set({
         tab: 'planner',
+        planEdit: false,
         plannerMode: 'auto',
         roundTrip: false,
         waypoints: [
