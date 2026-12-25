@@ -38,6 +38,13 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. Works for planned,
   saved and GPX routes. The time is one estimate at 16 km/h everywhere in the app, because each
   router counts it differently. Stops and marked routes come from the cycling overlay tiles.
+- **Ride** (*Vyrazit*, phones and tablets): the map turns with the direction of travel and the panel
+  shows the kilometres, climbing and time left to the end, with the place on the elevation profile.
+  No turn-by-turn directions and no voice. Loops and there-and-back routes keep the right pass, off
+  the route the numbers stay at the last place on it. The display stays on (where the browser allows
+  it) and a ride interrupted by the phone closing the page continues after it is opened again in the
+  same tab. The position is used on the device only. The page must stay open and visible: browsers
+  give no position in the background.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and

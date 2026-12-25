@@ -1,0 +1,98 @@
+import { useEffect, useRef } from 'react';
+import { ButtonBase } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import MyLocationIcon from '@mui/icons-material/MyLocation';
+import maplibregl, { type Map as MlMap } from 'maplibre-gl';
+import { endRide, useRiding } from '../../hooks/useRide';
+import { useI18n } from '../../i18n';
+import { useAppStore } from '../../store/useAppStore';
+import { FONT } from '../../theme';
+
+const ZOOM = 16.5;
+const PITCH = 40;
+
+const button = {
+  position: 'absolute', top: 12, zIndex: 3, height: 56, gap: 1, fontFamily: FONT, fontWeight: 600, fontSize: 18, borderRadius: '2px',
+  boxShadow: '0 0 0 1.5px var(--bce-ink)', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 },
+} as const;
+
+/** The rider on the map: the map turns so that the way ahead is up, until the user moves it. */
+function Rider({ map }: { map: MlMap }) {
+  const { t } = useI18n();
+  const ride = useAppStore((s) => s.ride)!;
+  const marker = useRef<maplibregl.Marker | null>(null);
+  /** Kept through every move: a new position interrupts the previous move before it reaches it. */
+  const zoomTo = useRef(ZOOM);
+  const pinching = useRef(false);
+  const setFollow = (follow: boolean) => {
+    const s = useAppStore.getState();
+    if (s.ride) s.set({ ride: { ...s.ride, follow } });
+  };
+
+  useEffect(() => {
+    const before = map.getPitch();
+    const stop = (e: { originalEvent?: unknown }) => e.originalEvent && setFollow(false);
+    const zoom = (e: { type: string; originalEvent?: unknown }) => {
+      if (!e.originalEvent) return;
+      pinching.current = e.type === 'zoomstart';
+      zoomTo.current = map.getZoom();
+    };
+    map.on('dragstart', stop);
+    map.on('rotatestart', stop);
+    map.on('zoomstart', zoom);
+    map.on('zoomend', zoom);
+    return () => {
+      map.off('dragstart', stop);
+      map.off('rotatestart', stop);
+      map.off('zoomstart', zoom);
+      map.off('zoomend', zoom);
+      marker.current?.remove();
+      marker.current = null;
+      map.jumpTo({ bearing: 0, pitch: before });
+    };
+  }, [map]);
+
+  const { fix, bearing, follow } = ride;
+  useEffect(() => {
+    if (!fix) return;
+    if (!marker.current) {
+      const el = document.createElement('div');
+      el.className = 'bce-rider';
+      el.dataset.testid = 'ride-marker';
+      el.innerHTML = '<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true"><circle cx="28" cy="28" r="25"/><path d="M28 11 41 41 28 34 15 41Z"/></svg>';
+      marker.current = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat(fix.p).addTo(map);
+    }
+    marker.current.setLngLat(fix.p).setRotation(bearing);
+    if (!follow || pinching.current) return;
+    // low in the free part of the map: more of the way ahead is visible
+    const h = map.getContainer().clientHeight;
+    const panel = document.querySelector('[data-testid="ride-sheet"]')?.getBoundingClientRect().height ?? 0;
+    map.easeTo({ center: fix.p, bearing, pitch: PITCH, zoom: zoomTo.current, offset: [0, (h - panel) * 0.68 - h / 2], duration: 900, easing: (x) => x });
+  }, [map, fix, bearing, follow]);
+
+  return (
+    <>
+      <ButtonBase onClick={endRide} data-testid="ride-end" sx={{ ...button, left: 12, px: 2, bgcolor: 'background.paper', color: 'text.primary' }}>
+        <CloseIcon />
+        {t('ride.end')}
+      </ButtonBase>
+      {fix && !follow && (
+        <ButtonBase
+          onClick={() => {
+            zoomTo.current = ZOOM;
+            setFollow(true);
+          }}
+          data-testid="ride-follow"
+          sx={{ ...button, right: 12, px: 2, bgcolor: 'primary.main', color: 'primary.contrastText' }}
+        >
+          <MyLocationIcon />
+          {t('ride.follow')}
+        </ButtonBase>
+      )}
+    </>
+  );
+}
+
+export function RideOnMap({ map }: { map: MlMap }) {
+  return useRiding() ? <Rider map={map} /> : null;
+}

@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { Box, Button, ButtonBase, CircularProgress, IconButton, Typography, useMediaQuery } from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import DownloadIcon from '@mui/icons-material/Download';
 import EditIcon from '@mui/icons-material/Edit';
@@ -7,6 +8,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import { SURFACE_CLASSES, surfaceLabel, type RideStop, type SurfaceClass } from '@bce/geo';
 import type { TFunction } from 'i18next';
 import { useExportGpx, useSaveRoute } from '../../hooks/useRouteActions';
+import { startRide, useCanRide } from '../../hooks/useRide';
 import { useTrip, type Trip } from '../../hooks/useTrip';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtInt, fmtKm } from '../../services/format';
@@ -145,6 +147,16 @@ function Stops({ trip }: { trip: Trip }) {
   );
 }
 
+/** Secondary action next to the main one: icon with a short label under it. */
+function Small({ icon, label, name, onClick, testid }: { icon: ReactNode; label: string; name?: string; onClick: () => void; testid: string }) {
+  return (
+    <ButtonBase onClick={onClick} aria-label={name} data-testid={testid} sx={{ fontFamily: FONT, fontSize: 14, fontWeight: 600, flexDirection: 'column', gap: 0.25, minWidth: 60, minHeight: 56, '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}>
+      {icon}
+      {label}
+    </ButtonBase>
+  );
+}
+
 /** One route: what it takes, where to stop, where it hurts. Opens over the panel it came from. */
 export function TripPanel() {
   const { t } = useI18n();
@@ -156,6 +168,7 @@ export function TripPanel() {
   const openPlanner = useAppStore((s) => s.openPlanner);
   const exportGpx = useExportGpx();
   const saveRoute = useSaveRoute();
+  const canRide = useCanRide();
   if (!trip) return null;
   const close = () => set({ tripOpen: false });
   const title = tripTitle(trip.route, waypoints, t);
@@ -189,11 +202,20 @@ export function TripPanel() {
       )}
       <Surface trip={trip} />
       <Stops trip={trip} />
-      <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
-        <Button variant="contained" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="trip-export" sx={{ flexGrow: '1.4 !important' }}>{t('trip.export')}</Button>
-        {trip.route.kind !== 'gpx' && !saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute(title)} data-testid="trip-save">{t('trip.save')}</Button>}
-        {editable && <Button startIcon={<EditIcon />} onClick={() => openPlanner(true)} data-testid="trip-edit">{t('trip.edit')}</Button>}
-      </Box>
+      {canRide ? (
+        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', px: 1, py: 1.25, bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary' }}>
+          <Small icon={<DownloadIcon />} label="GPX" name={t('trip.export')} onClick={exportGpx} testid="trip-export" />
+          {trip.route.kind !== 'gpx' && !saved && <Small icon={<SaveIcon />} label={t('trip.save')} onClick={() => saveRoute(title)} testid="trip-save" />}
+          {editable && <Small icon={<EditIcon />} label={t('trip.edit')} onClick={() => openPlanner(true)} testid="trip-edit" />}
+          <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={startRide} data-testid="trip-ride" sx={{ ...HEAD, flex: 1, minHeight: 56, mx: 1, fontSize: 24 }}>{t('ride.start')}</Button>
+        </Box>
+      ) : (
+        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
+          <Button variant="contained" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="trip-export" sx={{ flexGrow: '1.4 !important' }}>{t('trip.export')}</Button>
+          {trip.route.kind !== 'gpx' && !saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute(title)} data-testid="trip-save">{t('trip.save')}</Button>}
+          {editable && <Button startIcon={<EditIcon />} onClick={() => openPlanner(true)} data-testid="trip-edit">{t('trip.edit')}</Button>}
+        </Box>
+      )}
     </Box>
   );
 }

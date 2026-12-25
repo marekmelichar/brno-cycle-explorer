@@ -14,6 +14,7 @@ import {
 import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
 import { DEFAULT_PLACES, MAX_PLACES, type MyPlace } from '../services/places';
+import type { Ride } from '../services/ride';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
 /** map = "where to" (home), planner = the route, menu = map and tools; the rest are tools opened from the menu. */
@@ -120,6 +121,8 @@ interface State {
   tripOpen: boolean;
   /** Place chosen on the route screen, metres from the start. */
   tripAt: number | null;
+  /** A ride in progress over the route screen; null when not riding. */
+  ride: Ride | null;
 
   /** The user is changing the plan: points and options are shown, taps on the map add points. */
   planEdit: boolean;
@@ -225,6 +228,7 @@ export const useAppStore = create<State>()(
       analysisOpen: true,
       tripOpen: false,
       tripAt: null,
+      ride: null,
       planEdit: false,
       planDetails: false,
       plannerMode: 'auto',
@@ -253,7 +257,7 @@ export const useAppStore = create<State>()(
 
       set: (p) => set(p),
       setTab: (tab) => set({ tab, tripOpen: false }),
-      openTrip: () => set({ tripOpen: true, tripAt: null, selectedSectionId: null, sheet: 'half' }),
+      openTrip: () => set({ tripOpen: true, tripAt: null, ride: null, selectedSectionId: null, sheet: 'half' }),
       openPlanner: (planEdit) => set({ tab: 'planner', tripOpen: false, planEdit }),
       openMenu: () => set((s) => (s.tab === 'menu' ? {} : { tab: 'menu', menuFrom: { tab: s.tab, trip: s.tripOpen }, tripOpen: false, sheet: 'half' })),
       back: () =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LngLat } from '@bce/shared';
-import { destination, gradeAt, indexAt, keyClimb, nearestOnRoute, pickStops, routePasses, samplePoints, smoothElevations, withRouteElevations, type StopPlace } from '../src';
+import { bearingOnRoute, destination, gradeAt, indexAt, keyClimb, nearestOnRoute, pickStops, positionOnRoute, rideLeft, routePasses, samplePoints, smoothElevations, withRouteElevations, type StopPlace } from '../src';
 
 const START: LngLat = [16.6, 49.2];
 /** Position d metres east of the start, off metres north of the route. */
@@ -87,5 +87,44 @@ describe('stops along the route', () => {
     expect(stops[0].d).toBeGreaterThanOrEqual(1000);
     for (let i = 1; i < stops.length; i++) expect(stops[i].d - stops[i - 1].d).toBeGreaterThanOrEqual(500);
     expect(pickStops([], street)).toEqual([]);
+  });
+});
+
+describe('position during a ride', () => {
+  const there = line(2);
+  const back = samplePoints([[...there, ...[...there].reverse().slice(1)]], 25);
+  it('finds the place on the line and says when it is too far', () => {
+    const pts = samplePoints([there], 25);
+    const p = positionOnRoute(pts, at(700, 12), 650, 50)!;
+    expect(p.d).toBeCloseTo(700, -1);
+    expect(p.off).toBeCloseTo(12, 0);
+    expect(positionOnRoute(pts, at(700, 80), 650, 50)).toBeNull();
+  });
+  it('there and back: keeps the right pass, also around the turning point', () => {
+    let d: number | null = null;
+    // GPS noise across the road; the far end is at 2000 m, the return at 2000–4000 m
+    for (let m = 0; m <= 4000; m += 20) {
+      const x = m <= 2000 ? m : 4000 - m;
+      d = positionOnRoute(back, at(x, (m / 20) % 2 ? 8 : -8), d, 50)!.d;
+      expect(Math.abs(d - m)).toBeLessThan(25);
+    }
+  });
+  it('a loop starts at its beginning and ends at its end', () => {
+    expect(positionOnRoute(back, at(0, 5), null, 50)!.d).toBeLessThan(10);
+    expect(positionOnRoute(back, at(0, 5), 3960, 50)!.d).toBeGreaterThan(3990);
+  });
+  it('catches up after a long gap without signal', () => {
+    expect(positionOnRoute(samplePoints([line(5)], 25), at(4200), 300, 50)!.d).toBeCloseTo(4200, -1);
+  });
+  it('what is left: length, climbing, direction', () => {
+    const hill = samplePoints([line(2)], 50).map((x) => ({ ...x, e: x.d <= 1000 ? 200 + x.d / 20 : 250 }));
+    expect(rideLeft(hill, 0)).toEqual({ share: 1, gain: expect.closeTo(50, 0) });
+    expect(rideLeft(hill, 500).gain).toBeCloseTo(25, 0);
+    expect(rideLeft(hill, 1500)).toEqual({ share: expect.closeTo(0.25, 2), gain: 0 });
+    expect(rideLeft(hill, 2000).share).toBe(0);
+    expect(rideLeft(samplePoints([line(2)], 50), 0).gain).toBeNull();
+    expect(bearingOnRoute(back, 500)).toBeCloseTo(90, 0);
+    expect(bearingOnRoute(back, 3000)).toBeCloseTo(270, 0);
+    expect(bearingOnRoute(back, 4000)).toBeCloseTo(270, 0);
   });
 });
