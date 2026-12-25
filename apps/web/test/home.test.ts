@@ -26,9 +26,9 @@ describe('map modes', () => {
     const { visibleCategories } = store.getState();
     const legend = (m: keyof typeof MAP_MODES, ready = true) => legendParts({ ...MAP_MODES[m], visibleCategories }, ready);
     expect(legend('commute').city).toHaveLength(LEGEND_CITY_TYPES);
-    expect(legend('commute')).toMatchObject({ routes: false, surface: false, stops: false });
-    expect(legend('trip')).toEqual({ city: [], routes: true, surface: false, stops: true });
-    expect(legend('gravel')).toEqual({ city: [], routes: false, surface: true, stops: false });
+    expect(legend('commute')).toMatchObject({ routes: false, surface: false, stops: false, spots: false, trails: false });
+    expect(legend('trip')).toEqual({ city: [], routes: true, surface: false, stops: true, spots: false, trails: false });
+    expect(legend('gravel')).toEqual({ city: [], routes: false, surface: true, stops: false, spots: false, trails: false });
     expect(legend('gravel', false).surface).toBe(false); // no data, nothing to explain
   });
   it('a hidden line type gives its place in the legend to the next one', () => {

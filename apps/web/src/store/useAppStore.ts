@@ -108,6 +108,10 @@ interface State {
   showCycleRoutes: boolean;
   showCycleSurface: boolean;
   showCyclePoi: boolean;
+  /** Pump tracks, dirt parks and skateparks. */
+  showCycleSpots: boolean;
+  /** Trails coloured by difficulty. */
+  showCycleTrails: boolean;
   /** Filter of stops; a missing type counts as shown. */
   cyclePoiTypes: Partial<Record<CyclePoiType, boolean>>;
   /** Clicked place of the cycling overlay. */
@@ -238,6 +242,8 @@ export const useAppStore = create<State>()(
       showNoise: false,
       showTraffic: false,
       ...CYCLE_DEFAULTS,
+      showCycleSpots: false,
+      showCycleTrails: false,
       cycleDetail: null,
       showInfra: true,
       selectedFeatureId: null,
@@ -384,6 +390,8 @@ export const useAppStore = create<State>()(
         showCycleSurface: s.showCycleSurface,
         showCyclePoi: s.showCyclePoi,
         cyclePoiTypes: s.cyclePoiTypes,
+        showCycleSpots: s.showCycleSpots,
+        showCycleTrails: s.showCycleTrails,
         matchOptions: s.matchOptions,
         rideType: s.rideType,
         preference: s.preference,

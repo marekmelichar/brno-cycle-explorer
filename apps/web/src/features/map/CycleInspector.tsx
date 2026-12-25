@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { Box, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
+import { Box, Button, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { surfaceLabel } from '@bce/geo';
 import { useI18n } from '../../i18n';
 import { useAppConfig, useInfrastructure } from '../../hooks/data';
+import { useRoutePlanner } from '../../hooks/routePlanner';
 import { fromTop } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
-import { POI_ICONS, googleMapsUrl, osmUrl, type CycleDetail, type CyclePoiInfo, type CycleRouteInfo, type CycleWayInfo } from './cycleLayers';
+import { POI_ICONS, googleMapsUrl, isSpot, osmUrl, type CycleDetail, type CyclePoiInfo, type CycleRouteInfo, type CycleTrailInfo, type CycleWayInfo } from './cycleLayers';
 
 /** The clicked detail reduced to the layers that are still on. */
 function useCycleDetail(): CycleDetail | null {
@@ -14,9 +15,11 @@ function useCycleDetail(): CycleDetail | null {
   const routes = useAppStore((s) => s.showCycleRoutes);
   const surface = useAppStore((s) => s.showCycleSurface);
   const poi = useAppStore((s) => s.showCyclePoi);
+  const spots = useAppStore((s) => s.showCycleSpots);
+  const trails = useAppStore((s) => s.showCycleTrails);
   if (!d) return null;
-  const shown = { routes: routes ? d.routes : [], way: surface ? d.way : null, poi: poi ? d.poi : null };
-  return shown.routes.length || shown.way || shown.poi ? shown : null;
+  const shown = { routes: routes ? d.routes : [], way: surface ? d.way : null, trail: trails ? d.trail : null, poi: d.poi && (isSpot(d.poi.type) ? spots : poi) ? d.poi : null };
+  return shown.routes.length || shown.way || shown.trail || shown.poi ? shown : null;
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -64,10 +67,37 @@ function Way({ way }: { way: CycleWayInfo }) {
   );
 }
 
+function Trail({ trail }: { trail: CycleTrailInfo }) {
+  const { t, lang } = useI18n();
+  return (
+    <Box data-testid="cycle-detail-trail">
+      <Typography variant="subtitle2">{trail.name ?? t('cycle.trail')}</Typography>
+      <Rows>
+        <Row label={t('cycle.difficulty')}>{t(`cycle.difficultyValue.${trail.level}`)}{trail.scale ? `, S${trail.scale}` : ''}</Row>
+        <Row label={t('cycle.surface')}>{trail.surface ? trail.surface.split(';').map((s) => surfaceLabel(s.trim(), lang)).join(', ') : t('cycle.notInOsm')}</Row>
+        {trail.oneway && <Row label={t('cycle.direction')}>{t('cycle.oneway')}</Row>}
+      </Rows>
+    </Box>
+  );
+}
+
+/** Plans the route to a bike spot, from the device location or from home. */
+function GoThere({ name, position }: { name: string; position: [number, number] }) {
+  const { t } = useI18n();
+  const { goTo } = useRoutePlanner();
+  const set = useAppStore((s) => s.set);
+  const go = () => {
+    set({ tab: 'map', cycleDetail: null });
+    void goTo({ name, position });
+  };
+  return <Button variant="contained" onClick={go} data-testid="spot-go" sx={{ mt: 1 }}>{t('cycle.goThere')}</Button>;
+}
+
 const BUSINESS = new Set(['restaurant', 'cafe', 'pub', 'bike_shop']);
 
 function Poi({ poi }: { poi: CyclePoiInfo }) {
-  const { t } = useI18n();
+  const tripOpen = useAppStore((s) => s.tripOpen);
+  const { t, lang } = useI18n();
   const type = t(`cycle.poi.${poi.type}`);
   return (
     <Box data-testid="cycle-detail-poi">
@@ -77,9 +107,11 @@ function Poi({ poi }: { poi: CyclePoiInfo }) {
       </Box>
       <Rows>
         {poi.name && <Row label={t('cycle.type')}>{type}</Row>}
+        {isSpot(poi.type) && <Row label={t('cycle.surface')}>{poi.surface ? poi.surface.split(';').map((s) => surfaceLabel(s.trim(), lang)).join(', ') : t('cycle.notInOsm')}</Row>}
         {(BUSINESS.has(poi.type) || poi.opening_hours) && <Row label={t('cycle.openingHours')}>{poi.opening_hours ?? t('cycle.notInOsm')}</Row>}
         {poi.type === 'bike_shop' && <Row label={t('cycle.repair')}>{t(`cycle.repairValue.${poi.repair}`, { defaultValue: poi.repair ?? t('cycle.notInOsm') })}</Row>}
       </Rows>
+      {isSpot(poi.type) && !tripOpen && <GoThere name={poi.name ?? type} position={poi.position} />}
       {BUSINESS.has(poi.type) && poi.name && (
         <Link variant="body2" href={googleMapsUrl(poi.name, poi.position)} target="_blank" rel="noreferrer" data-testid="cycle-google-link" sx={{ display: 'inline-block', mt: 0.75 }}>
           {t('cycle.googleMaps')}
@@ -99,6 +131,7 @@ export function CycleDetailBody() {
     <Box data-testid="cycle-detail" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {d.poi && <Poi poi={d.poi} />}
       {d.routes.length > 0 && <Routes routes={d.routes} />}
+      {d.trail && <Trail trail={d.trail} />}
       {d.way && <Way way={d.way} />}
       <Typography variant="caption" color="text.secondary">
         {t('cycle.source')}

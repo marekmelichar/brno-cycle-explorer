@@ -19,11 +19,13 @@ export function currentMode(s: ModeFlags): MapMode | null {
 export const LEGEND_CITY_TYPES = 5;
 
 /** What the legend has to explain: only what is switched on, whatever the mode. */
-export function legendParts(s: ModeFlags & { visibleCategories: Record<InfraCategory, boolean> }, cycleReady: boolean) {
+export function legendParts(s: ModeFlags & { showCycleSpots?: boolean; showCycleTrails?: boolean; visibleCategories: Record<InfraCategory, boolean> }, cycleReady: boolean) {
   return {
     city: s.showInfra ? CATEGORY_ORDER.filter((c) => s.visibleCategories[c]).slice(0, LEGEND_CITY_TYPES) : [],
     routes: cycleReady && s.showCycleRoutes,
     surface: cycleReady && s.showCycleSurface,
     stops: cycleReady && s.showCyclePoi,
+    spots: cycleReady && !!s.showCycleSpots,
+    trails: cycleReady && !!s.showCycleTrails,
   };
 }

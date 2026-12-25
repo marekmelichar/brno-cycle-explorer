@@ -4,24 +4,45 @@ import { SURFACE_CLASSES, type SurfaceClass } from '@bce/geo';
 import type { AppConfig } from '@bce/shared';
 
 /**
- * Cycling overlay from OpenStreetMap: marked routes, surface of ways and stops for cyclists. All of
+ * Cycling overlay from OpenStreetMap: marked routes, surface of ways, stops, bike spots and trails. All of
  * it comes from one PMTiles archive on our own API, read by HTTP ranges (tiles/CycleProfile.java
- * defines the layers). The source is added only when one of the three layers is on, so nothing is
+ * defines the layers). The source is added only when one of the layers is on, so nothing is
  * requested before that.
  */
 export const CYCLE_SOURCE = 'bce-cycle';
 export const CYCLE_ROUTES_LAYER = 'bce-cycle-routes';
 export const CYCLE_REFS_LAYER = 'bce-cycle-refs';
 export const CYCLE_POI_LAYER = 'bce-cycle-poi';
+export const CYCLE_SPOTS_LAYER = 'bce-cycle-spots';
+export const CYCLE_TRAIL_NAMES_LAYER = 'bce-cycle-trail-names';
 export const surfaceLayerId = (c: SurfaceClass) => `bce-cycle-surface-${c}`;
 export const SURFACE_LAYER_IDS = SURFACE_CLASSES.map(surfaceLayerId);
 /** Below these zooms the tiles hold no such features. */
 export const SURFACE_MIN_ZOOM = 11;
 export const POI_MIN_ZOOM = 13;
+export const TRAIL_MIN_ZOOM = 10;
+export const SPOT_MIN_ZOOM = 9;
 const SOURCE_MIN_ZOOM = 7;
 
 export const CYCLE_POI_TYPES = ['water', 'restaurant', 'cafe', 'pub', 'bike_shop', 'repair', 'parking', 'station'] as const;
 export type CyclePoiType = (typeof CYCLE_POI_TYPES)[number];
+/** Places to ride for fun; every type is told apart in the tile build. */
+export const SPOT_TYPES = ['pumptrack', 'dirt', 'skatepark', 'bike_area'] as const;
+export type SpotType = (typeof SPOT_TYPES)[number];
+export const isSpot = (type: string): type is SpotType => (SPOT_TYPES as readonly string[]).includes(type);
+
+/** Difficulty by mtb:scale: S0–S1, S2, S3 and more. */
+export const TRAIL_LEVELS = ['easy', 'medium', 'hard'] as const;
+export type TrailLevel = (typeof TRAIL_LEVELS)[number];
+export const trailLayerId = (l: TrailLevel) => `bce-cycle-trail-${l}`;
+export const TRAIL_LAYER_IDS = TRAIL_LEVELS.map(trailLayerId);
+/** Checked like CYCLE_COLORS; the harder, the more broken the line, so colour is not the only sign. */
+export const TRAIL_COLORS: Record<'light' | 'dark', Record<TrailLevel, string>> = {
+  light: { easy: '#004444', medium: '#993300', hard: '#440011' },
+  dark: { easy: '#668866', medium: '#bbaa77', hard: '#eebb33' },
+};
+export const TRAIL_DASH: Record<TrailLevel, [number, number] | null> = { easy: null, medium: [4, 1], hard: [1.6, 0.8] };
+export const TRAIL_WIDTH = 3;
 
 /**
  * Colours for light and dark basemaps, picked for distance from the infrastructure categories also
@@ -36,7 +57,11 @@ export const SURFACE_DASH: Record<SurfaceClass, [number, number] | null> = { pav
 export const SURFACE_WIDTH: Record<SurfaceClass, number> = { paved: 2.4, gravel: 2.6, rough: 3, unknown: 1.6 };
 
 /** Icons (Material Icons, 24×24), shared by the map, the filter and the detail panel. */
-export const POI_ICONS: Record<CyclePoiType, string> = {
+export const POI_ICONS: Record<CyclePoiType | SpotType, string> = {
+  pumptrack: 'M1 19v-3c3 0 3.2-7 5.5-7S9 14 12 14s3.2-5 5.5-5 2.5 7 5.5 7v3z',
+  dirt: 'M1 19v-3c5 0 7-3 8-9h1v12zM23 19v-3c-5 0-7-3-8-9h-1v12z',
+  bike_area: 'M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z',
+  skatepark: 'M13 3c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2M7.25 22.5c-.41 0-.75.34-.75.75s.34.75.75.75.75-.34.75-.75-.34-.75-.75-.75m8.5 0c-.41 0-.75.34-.75.75s.34.75.75.75.75-.34.75-.75-.34-.75-.75-.75m3.49-3.5c-.24 0-.45.11-.59.3-.55.73-1.42 1.2-2.4 1.2H16v-6l-4.32-2.67 1.8-2.89C14.63 10.78 16.68 12 19 12v-2c-1.85 0-3.44-1.12-4.13-2.72l-.52-1.21C14.16 5.64 13.61 5 12.7 5H7L4.5 9l1.7 1.06L8.1 7h2.35l-2.4 3.84c-.31.5-.39 1.11-.21 1.67l1.34 4.15-3.12 3.76c-.7-.16-1.3-.57-1.71-1.12-.14-.19-.36-.3-.6-.3-.44 0-.75.36-.75.75 0 .15.05.31.15.45.82 1.1 2.13 1.8 3.6 1.8h9.5c1.47 0 2.78-.7 3.6-1.8.1-.14.15-.3.15-.45 0-.39-.32-.75-.76-.75M14 20.5H8.6l2.9-3.5-1-3.3 3.5 2.2z',
   water: 'M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8M7.83 14c.37 0 .67.26.74.62.41 2.22 2.28 2.98 3.64 2.87.43-.02.79.32.79.75 0 .4-.32.73-.72.75-2.13.13-4.62-1.09-5.19-4.12-.08-.45.28-.87.74-.87',
   restaurant: 'M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4',
   cafe: 'M20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.9 2-2V5c0-1.11-.89-2-2-2m0 5h-2V5h2zM4 19h16v2H4z',
@@ -78,6 +103,8 @@ export interface CycleVisibility {
   surface: boolean;
   poi: boolean;
   poiTypes: Partial<Record<CyclePoiType, boolean>>;
+  spots: boolean;
+  trails: boolean;
 }
 
 /** Types shown by the filter; a type the saved settings do not know yet counts as on. */
@@ -85,15 +112,16 @@ export const activePoiTypes = (v: CycleVisibility['poiTypes']) => CYCLE_POI_TYPE
 
 export const poiFilter = (v: CycleVisibility['poiTypes']): FilterSpecification => ['in', ['get', 'type'], ['literal', activePoiTypes(v)]];
 
-/** Round badge with the icon, drawn at pixelRatio 2 (26 css px). */
-function poiImage(type: CyclePoiType, dark: boolean): ImageData {
+/** Badge with the icon, drawn at pixelRatio 2 (26 css px): round for a stop, square for a bike spot. */
+function poiImage(type: CyclePoiType | SpotType, dark: boolean): ImageData {
   const size = 52;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
   const [fill, ink] = dark ? ['#eef1ea', '#1d2120'] : ['#1b2420', '#fbfbf8'];
   ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size / 2 - 3, 0, 2 * Math.PI);
+  if (isSpot(type)) ctx.roundRect(4, 4, size - 8, size - 8, 4);
+  else ctx.arc(size / 2, size / 2, size / 2 - 3, 0, 2 * Math.PI);
   ctx.fillStyle = fill;
   ctx.fill();
   ctx.lineWidth = 4;
@@ -175,6 +203,23 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
     map.addLayer(layer, underAll);
   }
 
+  for (const l of TRAIL_LEVELS) {
+    const dash = TRAIL_DASH[l];
+    map.addLayer(
+      {
+        id: trailLayerId(l),
+        type: 'line',
+        source: CYCLE_SOURCE,
+        'source-layer': 'cycle_trails',
+        minzoom: TRAIL_MIN_ZOOM,
+        filter: ['==', ['get', 'level'], l],
+        layout: { visibility: 'none', 'line-cap': dash ? 'butt' : 'round', 'line-join': 'round' },
+        paint: { 'line-color': TRAIL_COLORS[dark ? 'dark' : 'light'][l], 'line-width': byZoom(TRAIL_WIDTH), ...(dash ? { 'line-dasharray': dash } : {}) },
+      },
+      underAll,
+    );
+  }
+
   // glyphs come from the basemap: use a font it has
   const font = map.getStyle().layers.map((l) => (l.type === 'symbol' ? l.layout?.['text-font'] : undefined)).find((f): f is string[] => Array.isArray(f) && f.every((x) => typeof x === 'string') && f[0] !== 'literal');
   if (font && map.getStyle().glyphs) {
@@ -204,9 +249,22 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
       },
       underRoute,
     );
+    map.addLayer(
+      {
+        id: CYCLE_TRAIL_NAMES_LAYER,
+        type: 'symbol',
+        source: CYCLE_SOURCE,
+        'source-layer': 'cycle_trails',
+        minzoom: 13,
+        filter: ['has', 'name'],
+        layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-offset': [0, 0.9] },
+        paint: { 'text-color': dark ? '#eef1ea' : '#1b2420', 'text-halo-color': dark ? '#14171a' : '#fbfbf8', 'text-halo-width': 1.6 },
+      },
+      underRoute,
+    );
   }
 
-  for (const t of CYCLE_POI_TYPES) {
+  for (const t of [...CYCLE_POI_TYPES, ...SPOT_TYPES]) {
     const id = `bce-poi-${t}`;
     if (!map.hasImage(id)) map.addImage(id, poiImage(t, dark), { pixelRatio: 2 });
   }
@@ -228,12 +286,26 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
     },
     underRoute,
   );
+  // few places, worth a trip: visible from far away, above the labels and icons of the basemap
+  map.addLayer({
+    id: CYCLE_SPOTS_LAYER,
+    type: 'symbol',
+    source: CYCLE_SOURCE,
+    'source-layer': 'cycle_spots',
+    minzoom: SPOT_MIN_ZOOM,
+    layout: {
+      visibility: 'none',
+      'icon-image': ['concat', 'bce-poi-', ['get', 'type']],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 12, 0.8, 15, 1.1],
+      'icon-overlap': 'always',
+    },
+  });
 }
 
 /** Brings the map in line with the settings; called after every style load and every change. */
 export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | undefined, dark: boolean, v: CycleVisibility, opacity: number) {
   if (!map.getSource(CYCLE_SOURCE)) {
-    if (!cfg?.available || !cfg.ready || !(v.routes || v.surface || v.poi)) return;
+    if (!cfg?.available || !cfg.ready || !(v.routes || v.surface || v.poi || v.spots || v.trails)) return;
     addCycleLayers(map, cfg, dark);
   }
   const show = (id: string, on: boolean) => {
@@ -246,6 +318,12 @@ export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | un
     map.setPaintProperty(id, 'line-opacity', 0.9 * opacity);
   }
   show(CYCLE_POI_LAYER, v.poi);
+  show(CYCLE_SPOTS_LAYER, v.spots);
+  show(CYCLE_TRAIL_NAMES_LAYER, v.trails);
+  for (const id of TRAIL_LAYER_IDS) {
+    show(id, v.trails);
+    map.setPaintProperty(id, 'line-opacity', 0.95 * opacity);
+  }
   map.setPaintProperty(CYCLE_ROUTES_LAYER, 'line-opacity', 0.55 * opacity);
   map.setFilter(CYCLE_POI_LAYER, poiFilter(v.poiTypes));
 }
@@ -266,9 +344,17 @@ export interface CycleWayInfo {
   bicycle?: string;
   class: SurfaceClass;
 }
-export interface CyclePoiInfo {
-  type: CyclePoiType;
+export interface CycleTrailInfo {
+  level: TrailLevel;
+  scale?: string;
   name?: string;
+  surface?: string;
+  oneway?: string;
+}
+export interface CyclePoiInfo {
+  type: CyclePoiType | SpotType;
+  name?: string;
+  surface?: string;
   opening_hours?: string;
   repair?: string;
   osm?: string;
@@ -277,6 +363,7 @@ export interface CyclePoiInfo {
 export interface CycleDetail {
   routes: CycleRouteInfo[];
   way: CycleWayInfo | null;
+  trail: CycleTrailInfo | null;
   poi: CyclePoiInfo | null;
 }
 
@@ -295,19 +382,25 @@ const hits = (map: MlMap, p: { x: number; y: number }, r: number, layers: string
   return ids.length ? map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ids }) : [];
 };
 
+/** Many places are named just "Pumptrack" in OSM: that is their type, not a name. */
+export const spotName = (name: string | undefined) => (name && !/^(pump.?tra[ck]k?|skate ?park)$/i.test(name.trim()) ? name : undefined);
+
+/** A bike spot or a stop under the pointer. */
 export function cyclePoiAt(map: MlMap, p: { x: number; y: number }): CyclePoiInfo | null {
-  const f = hits(map, p, 4, [CYCLE_POI_LAYER])[0];
+  const f = hits(map, p, 4, [CYCLE_SPOTS_LAYER])[0] ?? hits(map, p, 4, [CYCLE_POI_LAYER])[0];
   if (!f || f.geometry.type !== 'Point') return null;
-  return { ...(f.properties as Omit<CyclePoiInfo, 'position'>), position: f.geometry.coordinates as [number, number] };
+  const info = f.properties as Omit<CyclePoiInfo, 'position'>;
+  return { ...info, name: isSpot(info.type) ? spotName(info.name) : info.name, position: f.geometry.coordinates as [number, number] };
 }
 
-/** Route and surface under the pointer; the way right under it wins over ways nearby. */
+/** Route, surface and trail under the pointer; the way right under it wins over ways nearby. */
 export function cycleLinesAt(map: MlMap, p: { x: number; y: number }): Omit<CycleDetail, 'poi'> | null {
   const nearest = (layers: string[]) => hits(map, p, 1, layers)[0] ?? hits(map, p, 6, layers)[0];
   const route = nearest([CYCLE_ROUTES_LAYER]);
   const way = nearest(SURFACE_LAYER_IDS);
-  if (!route && !way) return null;
-  return { routes: route ? parseRoutes(route.properties.routes) : [], way: way ? (way.properties as CycleWayInfo) : null };
+  const trail = nearest(TRAIL_LAYER_IDS);
+  if (!route && !way && !trail) return null;
+  return { routes: route ? parseRoutes(route.properties.routes) : [], way: way ? (way.properties as CycleWayInfo) : null, trail: trail ? (trail.properties as CycleTrailInfo) : null };
 }
 
 /** Plain link to a Google Maps search for the business around its position (no API, no key). */
