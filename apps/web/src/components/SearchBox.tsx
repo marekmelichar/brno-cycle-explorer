@@ -74,6 +74,8 @@ export function SearchBox({ onSelect, placeholder: placeholderProp, size = 'smal
         <TextField
           {...params}
           placeholder={placeholder}
+          variant={size === 'medium' ? 'standard' : 'outlined'}
+          sx={size === 'medium' ? { '& .MuiInput-root': { fontSize: 20, minHeight: 52 }, '& .MuiInput-root:before': { borderBottom: '2px solid var(--bce-ink) !important' } } : undefined}
           autoFocus={autoFocus}
           inputProps={{ ...params.inputProps, 'aria-label': placeholder }}
           InputProps={{

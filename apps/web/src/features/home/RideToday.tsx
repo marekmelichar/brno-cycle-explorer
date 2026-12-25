@@ -40,7 +40,7 @@ export function RideToday() {
   ].filter(Boolean).join(' · ');
   if (!advice && !config?.routing.available) return null;
   return (
-    <Box component="section" aria-label={t('rideDay.today')} data-testid="ride-today" sx={{ borderTop: '2px solid', borderColor: 'text.primary' }}>
+    <Box component="section" aria-label={t('rideDay.today')} data-testid="ride-today" sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
       {advice && (
         <Box sx={{ px: 2, pt: 1.5 }}>
           <Typography component="h2" color="text.secondary" sx={{ fontSize: 16 }}>{t(`rideDay.${advice.day}`)}</Typography>
@@ -51,7 +51,7 @@ export function RideToday() {
       {config?.routing.available && (
         <>
           <Typography component="h3" color="text.secondary" sx={{ px: 2, pt: 1.5, pb: 0.75, fontSize: 16 }}>{t('rideDay.loop')}</Typography>
-          <Box sx={{ display: 'flex', gap: 1, px: 2, pb: 2 }}>
+          <Box sx={{ display: 'flex', gap: '2px', px: 2, pb: 2.5 }}>
             {LOOP_MINUTES.map((min) => {
               const km = Math.round((min * 60) / rideTime(1000));
               return (
@@ -59,7 +59,7 @@ export function RideToday() {
                   key={min}
                   onClick={() => goLoop(km)}
                   data-testid={`loop-${min}`}
-                  sx={{ fontFamily: FONT, flex: 1, minHeight: 60, flexDirection: 'column', border: '1.5px solid', borderColor: 'text.primary', borderRadius: '2px', '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 } }}
+                  sx={{ fontFamily: FONT, flex: 1, minHeight: 60, flexDirection: 'column', bgcolor: 'var(--bce-fill)', '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 } }}
                 >
                   {locatingLoop === km ? <CircularProgress size={22} color="inherit" /> : (
                     <>

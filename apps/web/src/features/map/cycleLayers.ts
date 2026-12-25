@@ -30,7 +30,7 @@ export type CyclePoiType = (typeof CYCLE_POI_TYPES)[number];
  */
 export const CYCLE_COLORS: Record<'light' | 'dark', Record<'route' | SurfaceClass, string>> = {
   light: { route: '#774477', paved: '#111166', gravel: '#661100', rough: '#000000', unknown: '#556055' },
-  dark: { route: '#cc88ff', paved: '#ffffff', gravel: '#ffddaa', rough: '#aaff00', unknown: '#7a8a80' },
+  dark: { route: '#cc33aa', paved: '#ffffff', gravel: '#ffddaa', rough: '#aaff00', unknown: '#7a8a80' },
 };
 export const SURFACE_DASH: Record<SurfaceClass, [number, number] | null> = { paved: null, gravel: [3, 1.4], rough: [1, 1], unknown: [0.6, 3] };
 export const SURFACE_WIDTH: Record<SurfaceClass, number> = { paved: 2.4, gravel: 2.6, rough: 3, unknown: 1.6 };

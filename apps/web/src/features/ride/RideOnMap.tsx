@@ -103,11 +103,12 @@ function Rider({ map }: { map: MlMap }) {
             zoomTo.current = ZOOM;
             setFollow(true);
           }}
+          aria-label={t('ride.follow')}
+          title={t('ride.follow')}
           data-testid="ride-follow"
-          sx={{ ...button, top: 80, right: 12, px: 2, bgcolor: 'primary.main', color: 'primary.contrastText' }}
+          sx={{ ...button, top: 80, right: 12, width: 56, bgcolor: 'primary.main', color: 'primary.contrastText' }}
         >
           <MyLocationIcon />
-          {t('ride.follow')}
         </ButtonBase>
       )}
     </>

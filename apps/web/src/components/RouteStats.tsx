@@ -3,13 +3,15 @@ import { useChartStyle } from './chartStyle';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
-import { CATEGORIES, ROUTE_GROUPS, UNMATCHED_COLOR, categoryLabel, groupLabel, unmatchedLabel, type InfraCategory } from '@bce/shared';
+import { ROUTE_GROUPS, UNMATCHED_COLOR, categoryLabel, groupLabel, unmatchedLabel, type InfraCategory } from '@bce/shared';
+import { ChartFills, chartFill, stripes } from './ChartFills';
 import { useI18n } from '../i18n';
 import { elevationReasonText, noteText, qualityText } from '../i18n/format';
 import type { ElevationStats, RouteAnalysis } from '@bce/geo';
 import { fmtDistance, fmtKm, fmtPct } from '../services/format';
 
 const GAP = 2;
+const STRIPE = 'rgba(255,255,255,0.45)';
 
 /** 100 % stacked bar of route groups with a 2 px surface gap between segments. */
 export function GroupBar({ analysis, height = 14 }: { analysis: RouteAnalysis; height?: number }) {
@@ -29,8 +31,7 @@ export function GroupBar({ analysis, height = 14 }: { analysis: RouteAnalysis; h
               flexBasis: 0,
               minWidth: 3,
               bgcolor: ROUTE_GROUPS[g.key].color,
-              backgroundImage:
-                g.key === 'unclassified' ? 'repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,255,255,0.18) 4px 6px)' : undefined,
+              backgroundImage: ROUTE_GROUPS[g.key].striped ? stripes(STRIPE) : undefined,
             }}
           />
         </Tooltip>
@@ -77,7 +78,7 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
     name: c.key === 'unmatched' ? unmatchedLabel(lang) : categoryLabel(c.key as InfraCategory, lang),
     km: c.length / 1000,
     share: c.share,
-    color: c.key === 'unmatched' ? UNMATCHED_COLOR : CATEGORIES[c.key as InfraCategory][chart.dark ? 'colorDark' : 'color'],
+    color: c.key === 'unmatched' ? UNMATCHED_COLOR : chartFill(c.key as InfraCategory, chart.dark),
   }));
   const rec = analysis.reconciliation;
   return (
@@ -103,7 +104,7 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
       <Stack spacing={0.25} sx={{ mt: 1 }} data-testid="group-table">
         {analysis.byGroup.map((g) => (
           <Box key={g.key} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Box sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: ROUTE_GROUPS[g.key].color, flexShrink: 0 }} />
+            <Box sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: ROUTE_GROUPS[g.key].color, backgroundImage: ROUTE_GROUPS[g.key].striped ? stripes(STRIPE) : undefined, flexShrink: 0 }} />
             <Typography variant="body2" sx={{ flex: 1, color: 'text.primary' }}>
               {groupLabel(g.key, lang)}
             </Typography>
@@ -119,6 +120,7 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
 
       {!compact && (
         <>
+          <ChartFills />
           <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
             {t('stats.route.byType')}
           </Typography>

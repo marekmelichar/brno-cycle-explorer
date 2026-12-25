@@ -10,10 +10,10 @@ import { osmClass } from './osm';
 export type ExposureClass = 'car_free' | 'lane' | 'calm' | 'road' | 'unknown';
 
 export const EXPOSURE_CLASSES: Array<{ id: ExposureClass; color: string }> = [
-  { id: 'car_free', color: '#1baf7a' },
-  { id: 'lane', color: '#9085e9' },
-  { id: 'calm', color: '#eda100' },
-  { id: 'road', color: '#e34948' },
+  { id: 'car_free', color: '#2b72d4' },
+  { id: 'lane', color: '#6cb3f0' },
+  { id: 'calm', color: '#d99a00' },
+  { id: 'road', color: '#c9343c' },
   { id: 'unknown', color: '#8a939c' },
 ];
 

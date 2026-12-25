@@ -6,8 +6,8 @@ import { createTheme, type Theme } from '@mui/material/styles';
  * the MUI primary colour (selection, tabs, switches) is ink.
  */
 export const SHEET = {
-  day: { paper: '#fbfbf8', page: '#f1f2ec', ink: '#17201c', soft: '#56605a', line: '#c9ccc3', tint: '#e3ecd6', red: '#d3122d', redHover: '#ae0c23', onRed: '#ffffff' },
-  night: { paper: '#1b1f1e', page: '#141716', ink: '#f1f3ec', soft: '#b0b8b1', line: '#434a46', tint: '#2c3a31', red: '#ff5a66', redHover: '#ff7f88', onRed: '#17201c' },
+  day: { paper: '#fbfbf8', page: '#f1f2ec', ink: '#17201c', soft: '#56605a', line: '#d9dbd3', tint: '#e3ecd6', red: '#d3122d', redHover: '#ae0c23', onRed: '#ffffff' },
+  night: { paper: '#1b1f1e', page: '#141716', ink: '#f1f3ec', soft: '#b0b8b1', line: '#363c39', tint: '#2c3a31', red: '#dc2f3a', redHover: '#ee4550', onRed: '#ffffff' },
 } as const;
 
 export const FONT = '"Sofia Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -41,14 +41,14 @@ export function createAppTheme(night: boolean): Theme {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
-          ':root': { '--bce-paper': c.paper, '--bce-ink': c.ink, '--bce-soft': c.soft, '--bce-red': c.red, '--bce-on-red': c.onRed, '--bce-tint': c.tint, '--bce-rain': night ? '#8cc6de' : '#1f5f80', '--bce-icon-filter': night ? 'invert(1)' : 'none' },
+          ':root': { '--bce-paper': c.paper, '--bce-edge': night ? '#0f1211' : '#c3c7bd', '--bce-fill': night ? '#272c2a' : '#eff0ea', '--bce-ink': c.ink, '--bce-soft': c.soft, '--bce-red': c.red, '--bce-on-red': c.onRed, '--bce-tint': c.tint, '--bce-rain': night ? '#8cc6de' : '#1f5f80', '--bce-icon-filter': night ? 'invert(1)' : 'none' },
         },
       },
       MuiPaper: {
         styleOverrides: {
           root: { backgroundImage: 'none' },
           // floating sheets are outlined like the map frame instead of casting a shadow
-          elevation: ({ ownerState }) => (ownerState.elevation ? { boxShadow: 'none', border: `1.5px solid ${c.ink}` } : {}),
+          elevation: ({ ownerState }) => (ownerState.elevation ? { boxShadow: 'none', border: `1px solid ${night ? '#0f1211' : '#c3c7bd'}` } : {}),
         },
       },
       MuiButton: {

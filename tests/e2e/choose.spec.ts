@@ -19,10 +19,13 @@ async function openPlan(page: Page) {
 test('variants: what the way is like, how they differ, choosing on the map', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await openPlan(page);
-  await expect(page.getByTestId('candidate-car-free')).toHaveCount(2);
-  await expect(page.getByTestId('candidate-car-free').first()).toContainText('% mimo auta');
+  await expect(page.getByTestId('exposure-bar')).toHaveCount(2); // each variant has its bar, the chosen one also the numbers
+  await expect(page.getByTestId('candidate-car-free')).toHaveCount(1);
+  await expect(page.getByTestId('candidate-car-free')).toContainText('% mimo auta');
   await expect(page.getByTestId('candidate-difference')).toHaveCount(1); // only the one that is not chosen
   await expect(page.getByTestId('exposure-key')).toContainText('Klidná ulice');
+  const [a, b] = await page.getByTestId('variant-pin').evaluateAll((pins) => pins.map((p) => p.getBoundingClientRect().toJSON()));
+  expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, 'the times do not cover each other').toBe(true);
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'tests/screenshots/choose-variants.png' });
 

@@ -233,7 +233,9 @@ export function MapView() {
     // overlayOpacity (map slider) scales every overlay so roads and their names show through the lines.
     // Dark casings fade faster (k²), otherwise they would hide the roads even at low opacity.
     const k = s.overlayOpacity;
-    const infraOpacity = s.infraOpacity * k;
+    // a planned route is what one looks at: the city network steps back to a hint
+    const background = s.activeRoute && (s.tab === 'planner' || s.tripOpen || s.tab === 'map') ? 0.28 : 1;
+    const infraOpacity = s.infraOpacity * k * background;
     // While one line is in focus (hover/selection) the others step back; the focus layer redraws it.
     const dim = focusRef.current === null ? 1 : hoverRef.current !== null ? INFRA_HOVER_DIM : INFRA_SELECT_DIM;
     for (const c of CATEGORY_ORDER) {
@@ -266,7 +268,7 @@ export function MapView() {
     map.setPaintProperty('bce-route-unmatched', 'line-dasharray', simple ? [1, 0] : [1.2, 1]);
     map.setPaintProperty('bce-route-unmatched', 'line-width', simple ? ['interpolate', ['linear'], ['zoom'], 11, 3.5, 15, 7] : ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6]);
     const dark = !!basemapRef.current?.dark;
-    map.setPaintProperty('bce-candidates', 'line-color', dark ? '#aeb7b0' : '#5d6862');
+    map.setPaintProperty('bce-candidates', 'line-color', dark ? '#8b938e' : '#7b857f');
     map.setPaintProperty('bce-candidates', 'line-opacity', k);
     map.setPaintProperty('bce-candidates-casing', 'line-color', dark ? '#0b1220' : '#fbfbf8');
     map.setPaintProperty('bce-candidates-casing', 'line-opacity', 0.85 * k * k);
@@ -276,8 +278,9 @@ export function MapView() {
     map.setPaintProperty('bce-route-start', 'circle-stroke-opacity', Math.max(0.5, k));
     map.setPaintProperty('bce-infra-selected', 'line-opacity', 0.75 * k);
     const visibleCats = CATEGORY_ORDER.filter((c) => s.showInfra && s.visibleCategories[c] && c !== 'not_infrastructure');
+    map.setPaintProperty('bce-infra-casing', 'line-color', dark ? '#0b1220' : '#fbfbf8');
     map.setFilter('bce-infra-casing', ['in', ['get', 'category'], ['literal', visibleCats]]);
-    map.setPaintProperty('bce-infra-casing', 'line-opacity', (lineHalo(basemapRef.current) ? 0.85 : 0.45) * infraOpacity * k * dim);
+    map.setPaintProperty('bce-infra-casing', 'line-opacity', (lineHalo(basemapRef.current) ? 0.85 : 0.45) * infraOpacity * k * dim * (background < 1 ? 0 : 1));
     map.setFilter('bce-infra-selected', ['==', ['get', 'id'], s.selectedFeatureId ?? -1]);
   }, []);
 
@@ -393,6 +396,11 @@ export function MapView() {
       setStyleGen((g) => g + 1);
     });
     map.on('zoomend', () => setZoom(map.getZoom()));
+    map.on('rotate', () => {
+      const turned = Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 0.5;
+      map.getContainer().toggleAttribute('data-turned', turned);
+      document.documentElement.style.setProperty('--bce-turned', turned ? '54px' : '0px');
+    });
     map.on('moveend', () => {
       const c = map.getCenter();
       const g = (v: number) => Math.round(v / 0.05) * 0.05;
@@ -497,7 +505,7 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, tripOpen, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, tripOpen, tab, activeRoute, applyLayerState]);
 
   const hasRoute = !!analysis?.sections.length;
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
@@ -515,7 +523,7 @@ export function MapView() {
       const isStart = i === 0;
       const isEnd = i === waypoints.length - 1 && waypoints.length > 1;
       el.className = 'bce-waypoint';
-      el.style.background = isStart ? '#16a34a' : isEnd ? '#dc2626' : '#0ea5e9';
+      el.style.background = isStart ? '#17201c' : isEnd ? '#d3122d' : '#56605a';
       el.textContent = isStart ? i18n.t('wp.start') : isEnd ? i18n.t('wp.end') : String(i);
       el.title = i18n.t('map.waypointTitle', { name: w.name });
       el.setAttribute('aria-label', i18n.t('map.waypointAria', { name: w.name }));

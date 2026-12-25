@@ -34,7 +34,7 @@ export function RouteColorButton() {
 
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
-      <Box sx={{ position: 'absolute', right: 10, top: { xs: 172, md: 246 }, zIndex: 3 }}>
+      <Box sx={{ position: 'absolute', right: 10, top: { xs: 'calc(120px + var(--bce-turned, 0px))', md: 246 }, zIndex: 3 }}>
         <ButtonBase
           onClick={() => setOpen(!open)}
           aria-label={label}
@@ -45,7 +45,7 @@ export function RouteColorButton() {
             width: { xs: 44, md: 40 },
             height: { xs: 44, md: 40 },
             borderRadius: '2px',
-            boxShadow: '0 0 0 1.5px var(--bce-ink)',
+            boxShadow: '0 0 0 1px var(--bce-edge)',
             background: BUTTON_BG[mode],
             color: mode === 'smart' || mode === 'cars' ? 'var(--bce-ink)' : '#fff',
           }}

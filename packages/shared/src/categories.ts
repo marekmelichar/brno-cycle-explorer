@@ -51,9 +51,9 @@ export interface CategoryInfo {
   comfortWeight: number;
 }
 
-// Palette validated with a CVD/contrast checker (adjacent ΔE ≥ 9 deutan, ≥ 15 normal vision).
-// Palette chosen for distinguishability (incl. common colour-vision deficiencies)
-// and supplemented by distinct line styles so colour is never the only cue.
+// The colour says how much the way has to do with cars, the same as on a planned route
+// (EXPOSURE_CLASSES in @bce/geo): blue = away from cars, light blue = a lane, ochre = in the street.
+// Checked for colour blindness (all pairs ΔE ≥ 16). Categories of one colour differ by width and dashes.
 export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
   separated_path: {
     id: 'separated_path',
@@ -61,9 +61,9 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Stezka určená cyklistům (C8) nebo dělená stezka pro chodce a cyklisty (C10), kde má cyklista vlastní vyznačenou část mimo vozovku.',
     en: { label: 'Separated cycle path', description: "Path for cyclists only (C8), or a segregated path (C10) where cyclists have their own marked half, away from the road." },
-    color: '#1baf7a',
-    colorDark: '#199e70',
-    width: 4,
+    color: '#2b72d4',
+    colorDark: '#2b72d4',
+    width: 4.5,
     group: 'dedicated',
     physicallySeparated: true,
     matchable: true,
@@ -76,9 +76,9 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Nedělená stezka pro chodce a cyklisty (C9) nebo stezka pro chodce s povoleným vjezdem cyklistů. Mimo vozovku, ale sdílená s chodci.',
     en: { label: 'Shared path for pedestrians and cyclists', description: "Unsegregated path for pedestrians and cyclists (C9), or a footpath where bikes are allowed. Off the road, but shared with people walking." },
-    color: '#2a78d6',
-    colorDark: '#3987e5',
-    width: 3.5,
+    color: '#2b72d4',
+    colorDark: '#2b72d4',
+    width: 2.75,
     group: 'shared',
     physicallySeparated: true,
     matchable: true,
@@ -91,8 +91,8 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Vyhrazený jízdní pruh pro cyklisty (V14) na vozovce, oddělený plnou čarou. Není fyzicky oddělen od motorové dopravy.',
     en: { label: 'Reserved cycle lane', description: "Cycle lane on the road (V14), marked with a solid line. Not physically separated from motor traffic." },
-    color: '#eb6834',
-    colorDark: '#d95926',
+    color: '#6cb3f0',
+    colorDark: '#6cb3f0',
     width: 3,
     group: 'lane',
     physicallySeparated: false,
@@ -106,8 +106,8 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Ochranný jízdní pruh pro cyklisty vyznačený přerušovanou čarou; motorová vozidla jej smějí za určitých podmínek pojíždět.',
     en: { label: 'Advisory cycle lane', description: "Cycle lane marked with a dashed line; motor vehicles may use it in some situations." },
-    color: '#6250d6',
-    colorDark: '#9085e9',
+    color: '#6cb3f0',
+    colorDark: '#6cb3f0',
     dash: [2, 1.2],
     width: 3,
     group: 'lane',
@@ -122,10 +122,10 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Jízda cyklistů v protisměru jednosměrné ulice (vč. značky E12 a protisměrného pruhu). Jde o běžnou ulici se sdíleným provozem.',
     en: { label: 'Contraflow cycling', description: "Cycling against the traffic in a one-way street (incl. sign E12 and contraflow lanes). A normal street with mixed traffic." },
-    color: '#eda100',
-    colorDark: '#c98500',
+    color: '#d99a00',
+    colorDark: '#d99a00',
     dash: [1, 1],
-    width: 2.5,
+    width: 2.25,
     group: 'other',
     physicallySeparated: false,
     matchable: true,
@@ -138,10 +138,10 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Piktogramový koridor pro cyklisty (V20) – pouze vodorovné značení na běžné vozovce. NEJDE o cyklostezku ani cyklopruh.',
     en: { label: 'Pictogram corridor', description: "Pictogram corridor for cyclists (V20): bike symbols painted on a normal road. NOT a cycle path or a cycle lane." },
-    color: '#e87ba4',
-    colorDark: '#d55181',
+    color: '#d99a00',
+    colorDark: '#d99a00',
     dash: [0.6, 1.6],
-    width: 2.5,
+    width: 2.25,
     group: 'other',
     physicallySeparated: false,
     matchable: true,
@@ -154,10 +154,10 @@ export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
     description:
       'Úsek se zákazem vjezdu všech motorových vozidel (B11). Cyklisté smějí vjet, ale nejde o cyklostezku; povrch a provoz chodců se může lišit.',
     en: { label: 'Road without motor traffic', description: "Section closed to all motor vehicles (B11). Bikes are allowed, but it is not a cycle path; surface and pedestrian traffic vary." },
-    color: '#008300',
-    colorDark: '#008300',
+    color: '#2b72d4',
+    colorDark: '#2b72d4',
     dash: [3, 1.5],
-    width: 3,
+    width: 2.75,
     group: 'other',
     physicallySeparated: true,
     matchable: true,
@@ -226,12 +226,12 @@ export const CATEGORY_ORDER: InfraCategory[] = [
   'not_infrastructure',
 ];
 
-export const ROUTE_GROUPS: Record<RouteGroup, { label: string; labelEn: string; color: string }> = {
+export const ROUTE_GROUPS: Record<RouteGroup, { label: string; labelEn: string; color: string; striped?: boolean }> = {
   dedicated: { label: 'Oddělené cyklostezky', labelEn: 'Separated cycle paths', color: CATEGORIES.separated_path.colorDark },
-  shared: { label: 'Společné stezky s chodci', labelEn: 'Paths shared with pedestrians', color: CATEGORIES.shared_path.colorDark },
+  shared: { label: 'Společné stezky s chodci', labelEn: 'Paths shared with pedestrians', color: CATEGORIES.shared_path.colorDark, striped: true },
   lane: { label: 'Cyklopruhy (na vozovce)', labelEn: 'Cycle lanes (on the road)', color: CATEGORIES.reserved_lane.colorDark },
-  other: { label: 'Ostatní cykloopatření', labelEn: 'Other cycling measures', color: CATEGORIES.protective_lane.colorDark },
-  unclassified: { label: 'Neověřeno / bez odpovídajícího záznamu', labelEn: 'Not verified / no matching record', color: '#7d8790' },
+  other: { label: 'Ostatní cykloopatření', labelEn: 'Other cycling measures', color: CATEGORIES.contraflow.colorDark },
+  unclassified: { label: 'Neověřeno / bez odpovídajícího záznamu', labelEn: 'Not verified / no matching record', color: '#7d8790', striped: true },
 };
 
 export const ROUTE_GROUP_ORDER: RouteGroup[] = ['dedicated', 'shared', 'lane', 'other', 'unclassified'];

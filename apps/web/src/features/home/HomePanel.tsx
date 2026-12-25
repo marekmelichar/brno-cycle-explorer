@@ -57,12 +57,10 @@ function Row({ kind, name, detail, time, on, testid, onClick }: { kind: PlaceKin
         fontFamily: FONT,
         display: 'flex',
         width: '100%',
-        minHeight: 64,
+        minHeight: 56,
         px: 2,
         gap: 1.5,
         textAlign: 'left',
-        borderTop: '1px solid',
-        borderColor: 'divider',
         bgcolor: on ? 'secondary.main' : 'transparent',
         color: on ? 'secondary.contrastText' : 'text.primary',
         '&:hover': { bgcolor: on ? 'secondary.main' : 'action.hover' },
@@ -123,16 +121,16 @@ function Places() {
         return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} on={on} {...info} onClick={() => (on ? openPlanner(false) : goTo({ name: label(p), position }))} />;
       })}
       {unset.length > 0 && (
-        <Box role="group" aria-label={t('home.set')} sx={{ display: 'flex', borderTop: '1px solid', borderColor: 'divider' }}>
+        <Box role="group" aria-label={t('home.set')} sx={{ display: 'flex', flexWrap: 'wrap', px: 1, pb: 1 }}>
           {unset.map((p) => (
             <ButtonBase
               key={p.id}
               onClick={() => setDialog(p)}
               title={t('home.set')}
               data-testid={`place-${p.id}`}
-              sx={{ fontFamily: FONT, flex: 1, minWidth: 0, minHeight: 64, px: 1, gap: 0.75, fontSize: 16, fontWeight: 600, '& + &': { borderLeft: '1px solid', borderColor: 'divider' }, '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+              sx={{ fontFamily: FONT, minWidth: 0, minHeight: 48, px: 1, mr: 1, gap: 1.5, fontSize: 16, color: 'text.secondary', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
             >
-              <AddIcon sx={{ fontSize: 18 }} />
+              <AddIcon sx={{ fontSize: 24 }} />
               <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(p)}</Box>
             </ButtonBase>
           ))}
@@ -172,7 +170,7 @@ function SavedTrip() {
     <ButtonBase
       onClick={open}
       data-testid="saved-trip"
-      sx={{ display: 'block', width: '100%', textAlign: 'left', fontFamily: FONT, px: 2, py: 1.5, borderTop: '2px solid', borderBottom: '1px solid', borderTopColor: 'text.primary', borderBottomColor: 'divider', bgcolor: 'var(--bce-tint)', color: 'text.primary', ...FOCUS }}
+      sx={{ display: 'block', width: '100%', textAlign: 'left', fontFamily: FONT, px: 2, py: 1.5, borderTop: '1px solid', borderColor: 'divider', color: 'text.primary', ...FOCUS }}
     >
       <Box component="span" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 16 }}>
         {t('home.savedTrip')}
@@ -181,7 +179,7 @@ function SavedTrip() {
       <Box component="span" sx={{ ...HEAD, display: 'block', fontWeight: 800, fontSize: 28, mt: 0.5 }}>{route.name}</Box>
       {info.path && (
         <svg aria-hidden="true" width="100%" height={48} viewBox="0 -2 300 48" preserveAspectRatio="none" style={{ display: 'block', margin: '8px 0 6px' }}>
-          <path d={`${info.path}L300 46L0 46Z`} fill="var(--bce-paper)" />
+          <path d={`${info.path}L300 46L0 46Z`} fill="var(--bce-tint)" />
           <path d={info.path} fill="none" stroke="var(--bce-red)" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
         </svg>
       )}
@@ -215,7 +213,7 @@ function OtherSaved() {
               openSavedRoute(r);
             }}
             data-testid="saved-other"
-            sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 56, px: 2, gap: 1.5, textAlign: 'left', borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+            sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 56, px: 2, gap: 1.5, textAlign: 'left', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
           >
             <Box component="span" sx={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</Box>
             <Box component="span" sx={{ fontSize: 16, whiteSpace: 'nowrap' }}>{fmtKm(distance)}</Box>
@@ -253,7 +251,7 @@ export function HomePanel() {
       <ButtonBase
         onClick={() => openPlanner(useAppStore.getState().waypoints.length > 0)}
         data-testid="plan-trip"
-        sx={{ ...HEAD, fontSize: 24, display: 'flex', width: '100%', minHeight: 64, px: 2, gap: 1.5, justifyContent: 'flex-start', textAlign: 'left', borderTop: '1px solid', borderBottom: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+        sx={{ ...HEAD, fontSize: 24, display: 'flex', width: '100%', minHeight: 64, px: 2, gap: 1.5, justifyContent: 'flex-start', textAlign: 'left', borderTop: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
       >
         <RouteIcon />
         <Box component="span" sx={{ flex: 1 }}>{t('home.planTrip')}</Box>
