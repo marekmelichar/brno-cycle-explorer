@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LngLat, RouteCandidate } from '@bce/shared';
-import { haversine } from '@bce/geo';
+import { destination, haversine, loopRadius } from '@bce/geo';
 import { isLoopRequest, planLoops } from '../src/adapters/routing/loops';
 import { RoutingError, type RoutingProvider } from '../src/adapters/routing/types';
 
@@ -62,6 +62,35 @@ describe('loop planner', () => {
       expect(most).toBe(parallel ? 4 : 1);
       expect(r.candidates.map((c) => c.variantCode)).toEqual(['loop.n', 'loop.e', 'loop.s', 'loop.w']);
     }
+  });
+
+  it('turns a direction whose helper point cannot be reached instead of giving it up', async () => {
+    const unreachable = destination(START, 90, 2 * loopRadius(20000)); // the far point of the eastern ring
+    const { engine, calls } = fakeEngine(1.5, (pts) => pts.some((p) => haversine(p, unreachable) < 400));
+    const r = await planLoops({ ...engine, parallel: true }, base);
+    expect(r.warnings).toEqual([]);
+    expect(r.candidates.map((c) => c.variantCode)).toContain('loop.e');
+    expect(calls.length).toBeGreaterThan(4);
+  });
+
+  it('keeps resizing on our own server until the length fits, a few times at most', async () => {
+    // roads get relatively shorter on a bigger ring, so one correction is not enough
+    const { engine, calls } = fakeEngine(1);
+    const once = engine.routeOnce!;
+    const curved: RoutingProvider = { ...engine, routeOnce: async (p, q) => {
+      const c = await once(p, q);
+      return { ...c, distance: 20000 * (c.distance / 26000) ** 0.45 * 0.8 };
+    } };
+    const off = async (parallel: boolean) => Math.max(...(await planLoops({ ...curved, parallel }, base)).candidates.map((c) => Math.abs(c.distance / 20000 - 1)));
+    expect(await off(true)).toBeLessThanOrEqual(0.1);
+    expect(calls.length).toBeLessThanOrEqual(20);
+  });
+
+  it('does not repeat a request when the server is down', async () => {
+    const { engine, calls } = fakeEngine(1.3);
+    const down: RoutingProvider = { ...engine, routeOnce: async (p) => { calls.push(p); throw new RoutingError('down', 502); } };
+    await expect(planLoops(down, base)).rejects.toMatchObject({ statusCode: 502 });
+    expect(calls.length).toBe(4);
   });
 
   it('skips directions that fail and reports them', async () => {
