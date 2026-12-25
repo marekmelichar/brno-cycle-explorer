@@ -78,9 +78,8 @@ function Rider({ map }: { map: MlMap }) {
 
   return (
     <>
-      <ButtonBase onClick={endRide} data-testid="ride-end" sx={{ ...button, left: 12, px: 2, bgcolor: 'background.paper', color: 'text.primary' }}>
+      <ButtonBase onClick={endRide} aria-label={t('ride.end')} title={t('ride.end')} data-testid="ride-end" sx={{ ...button, left: 12, width: 56, bgcolor: 'background.paper', color: 'text.primary' }}>
         <CloseIcon />
-        {t('ride.end')}
       </ButtonBase>
       <ButtonBase
         onClick={() => {

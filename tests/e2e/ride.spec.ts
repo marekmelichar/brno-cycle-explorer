@@ -68,7 +68,10 @@ test('ride: moving the map stops following, one button returns; stops and profil
   await expect(follow).toHaveAccessibleName('Sledovat mě');
   await follow.click();
   await expect(page.getByTestId('ride-follow')).toHaveCount(0);
-  await page.getByTestId('ride-end').click();
+  const end = page.getByTestId('ride-end');
+  await expect(end).toHaveText(''); // an icon only as well
+  await expect(end).toHaveAccessibleName('Ukončit');
+  await end.click();
   await expect(page.getByTestId('trip-panel')).toBeVisible();
 });
 
