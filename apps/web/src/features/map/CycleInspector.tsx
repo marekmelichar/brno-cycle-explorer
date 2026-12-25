@@ -4,6 +4,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { surfaceLabel } from '@bce/geo';
 import { useI18n } from '../../i18n';
 import { useAppConfig, useInfrastructure } from '../../hooks/data';
+import { fromTop } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { POI_ICONS, googleMapsUrl, osmUrl, type CycleDetail, type CyclePoiInfo, type CycleRouteInfo, type CycleWayInfo } from './cycleLayers';
 
@@ -138,7 +139,7 @@ export function CycleInspector() {
     <Paper
       data-testid="cycle-inspector"
       elevation={6}
-      sx={{ position: 'absolute', top: weather ? 56 : 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5, pr: 5 }}
+      sx={{ position: 'absolute', top: fromTop(weather ? 56 : 12), left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5, pr: 5 }}
     >
       <IconButton size="small" aria-label={t('feature.close')} onClick={() => set({ cycleDetail: null })} sx={{ position: 'absolute', top: 6, right: 6 }}>
         <CloseIcon fontSize="small" />

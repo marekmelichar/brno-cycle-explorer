@@ -13,9 +13,15 @@ import './i18n';
 import { NotifierProvider } from './components/Notifier';
 import { RoutePlannerProvider } from './hooks/routePlanner';
 import { listenForInstall } from './services/install';
+import { registerOffline } from './services/offline';
 
 listenForInstall();
-const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
+registerOffline();
+const queryClient = new QueryClient({ defaultOptions: {
+  // 'always': without a signal the stored data must be asked for, and the rest must fail aloud instead of waiting
+  queries: { refetchOnWindowFocus: false, networkMode: 'always' },
+  mutations: { networkMode: 'always' },
+} });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

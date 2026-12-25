@@ -1,0 +1,91 @@
+import { strategyFor, tileKey } from './strategy';
+
+/**
+ * Service worker: the app starts and shows the places seen before also without a signal.
+ * The page itself always comes from the network when there is one, so a reload is always the
+ * current version; the stored copy is only for the way without a signal.
+ */
+
+// the DOM and worker libraries cannot be loaded together; only what is used here
+interface LifeEvent extends Event { waitUntil(p: Promise<unknown>): void }
+interface LoadEvent extends LifeEvent { request: Request; respondWith(r: Promise<Response>): void }
+const sw = self as unknown as {
+  location: Location;
+  clients: { claim(): Promise<void> };
+  addEventListener(type: 'install' | 'activate', f: (e: LifeEvent) => void): void;
+  addEventListener(type: 'fetch', f: (e: LoadEvent) => void): void;
+};
+
+/** Filled in by the build (vite.config.ts): the files of the app and a hash of them. */
+const BUILD = JSON.parse('__BUILD__') as { version: string; files: string[] };
+const SHELL = `bce-shell-${BUILD.version}`;
+const DATA = 'bce-data-1';
+const TILES = 'bce-tiles-1';
+const KEEP = [SHELL, DATA, TILES];
+/** About 100 MB of map; the oldest go first. */
+const MAX_TILES = 3000;
+const PATIENCE_MS = 4000;
+const VERSION = 'x-bce-version';
+
+sw.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(BUILD.files.map((f) => new Request(f, { cache: f.startsWith('/assets/') ? 'default' : 'reload' })))));
+});
+
+sw.addEventListener('activate', (e) => {
+  e.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) if (name.startsWith('bce-') && !KEEP.includes(name)) await caches.delete(name);
+      await sw.clients.claim();
+    })(),
+  );
+});
+
+/** The network, or the stored copy when it fails or a weak signal takes too long. */
+async function networkFirst(request: Request, stored: () => Promise<Response | undefined>, store?: (r: Response) => Promise<void>): Promise<Response> {
+  const net = fetch(request).then(async (r) => {
+    if (r.ok) await store?.(r.clone()).catch(() => undefined); // full storage must not break the page
+    return r;
+  });
+  const late = new Promise<null>((ok) => setTimeout(() => ok(null), PATIENCE_MS));
+  const first = await Promise.race([net.catch(() => null), late]);
+  if (first && first.status < 500) return first;
+  return (await stored()) ?? net;
+}
+
+let puts = 0;
+async function storeTile(key: string, version: string, r: Response) {
+  const cache = await caches.open(TILES);
+  const headers = new Headers({ 'content-type': r.headers.get('content-type') ?? 'application/octet-stream', [VERSION]: version });
+  await cache.put(key, new Response(await r.blob(), { headers }));
+  if (++puts % 100) return;
+  const keys = await cache.keys();
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_TILES))) await cache.delete(k);
+}
+
+async function tile(request: Request, done: (p: Promise<unknown>) => void): Promise<Response> {
+  const { key, version } = tileKey(request.url);
+  const hit = await caches.open(TILES).then((c) => c.match(key)).catch(() => undefined);
+  if (hit && hit.headers.get(VERSION) === version) return hit;
+  try {
+    const r = await fetch(request);
+    if (r.status === 200) done(storeTile(key, version, r.clone()).catch(() => undefined));
+    return r.status >= 500 && hit ? hit : r;
+  } catch (e) {
+    if (hit) return hit;
+    throw e;
+  }
+}
+
+sw.addEventListener('fetch', (e) => {
+  const { request } = e;
+  switch (strategyFor(request, sw.location.origin)) {
+    case 'page':
+      return e.respondWith(networkFirst(request, () => caches.match('/', { cacheName: SHELL })));
+    case 'asset':
+      return e.respondWith(caches.match(request, { cacheName: SHELL, ignoreSearch: true }).then((r) => r ?? fetch(request)));
+    case 'data':
+      return e.respondWith(networkFirst(request, () => caches.match(request.url, { cacheName: DATA }), async (r) => (await caches.open(DATA)).put(request.url, r)));
+    case 'tile':
+      return e.respondWith(tile(request, (p) => e.waitUntil(p)));
+  }
+});

@@ -12,6 +12,7 @@ import type { LngLat, WeatherStep } from '@bce/shared';
 import { useWeather } from '../../hooks/useWeather';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
+import { fromTop } from '../../theme';
 
 /** Below this the wind hardly matters on a bike (≈ 7 km/h). */
 const CALM_MS = 2;
@@ -69,7 +70,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
 
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
-      <Box sx={{ position: 'absolute', top: 10, left: 10, zIndex: 3 }}>
+      <Box sx={{ position: 'absolute', top: fromTop(10), left: 10, zIndex: 3 }}>
         <ButtonBase
           onClick={() => setOpen(!open)}
           aria-expanded={open}

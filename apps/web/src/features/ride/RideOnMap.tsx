@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ButtonBase } from '@mui/material';
+import SaverIcon from '@mui/icons-material/BatterySaverOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import VolumeOffIcon from '@mui/icons-material/VolumeOff';
@@ -10,13 +11,13 @@ import { useNotify } from '../../components/Notifier';
 import { canSpeak, speak, stopSpeech } from '../../services/rideVoice';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
-import { FONT } from '../../theme';
+import { FONT, fromTop } from '../../theme';
 
 const ZOOM = 16.5;
 const PITCH = 40;
 
 const button = {
-  position: 'absolute', top: 12, zIndex: 3, height: 56, gap: 1, fontFamily: FONT, fontWeight: 600, fontSize: 18, borderRadius: '2px',
+  position: 'absolute', top: fromTop(12), zIndex: 3, height: 56, gap: 1, fontFamily: FONT, fontWeight: 600, fontSize: 18, borderRadius: '2px',
   boxShadow: '0 0 0 1.5px var(--bce-ink)', '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 },
 } as const;
 
@@ -59,6 +60,8 @@ function Rider({ map }: { map: MlMap }) {
   }, [map]);
 
   const { fix, bearing, follow } = ride;
+  const dark = useAppStore((s) => s.rideDark);
+  const saver = useAppStore((s) => s.rideSaver);
   useEffect(() => {
     if (!fix) return;
     if (!marker.current) {
@@ -69,18 +72,17 @@ function Rider({ map }: { map: MlMap }) {
       marker.current = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat(fix.p).addTo(map);
     }
     marker.current.setLngLat(fix.p).setRotation(bearing);
-    if (!follow || pinching.current) return;
+    if (!follow || dark || pinching.current) return;
     // low in the free part of the map: more of the way ahead is visible
     const h = map.getContainer().clientHeight;
     const panel = document.querySelector('[data-testid="ride-sheet"]')?.getBoundingClientRect().height ?? 0;
     map.easeTo({ center: fix.p, bearing, pitch: PITCH, zoom: zoomTo.current, offset: [0, (h - panel) * 0.68 - h / 2], duration: 900, easing: (x) => x });
-  }, [map, fix, bearing, follow]);
+  }, [map, fix, bearing, follow, dark]);
 
   return (
     <>
-      <ButtonBase onClick={endRide} data-testid="ride-end" sx={{ ...button, left: 12, px: 2, bgcolor: 'background.paper', color: 'text.primary' }}>
+      <ButtonBase onClick={endRide} aria-label={t('ride.end')} title={t('ride.end')} data-testid="ride-end" sx={{ ...button, left: 12, width: 56, bgcolor: 'background.paper', color: 'text.primary' }}>
         <CloseIcon />
-        {t('ride.end')}
       </ButtonBase>
       <ButtonBase
         onClick={() => {
@@ -97,6 +99,19 @@ function Rider({ map }: { map: MlMap }) {
       >
         {voice ? <VolumeUpIcon /> : <VolumeOffIcon />}
       </ButtonBase>
+      <ButtonBase
+        onClick={() => {
+          useAppStore.getState().set({ rideSaver: !saver });
+          notify(t(saver ? 'ride.saverOff' : 'ride.saverOn'), 'info');
+        }}
+        aria-pressed={saver}
+        aria-label={t('ride.saver')}
+        title={t('ride.saver')}
+        data-testid="ride-saver"
+        sx={{ ...button, top: fromTop(80), left: 12, width: 56, ...(saver ? { bgcolor: 'text.primary', color: 'background.paper' } : { bgcolor: 'background.paper', color: 'text.primary' }) }}
+      >
+        <SaverIcon />
+      </ButtonBase>
       {fix && !follow && (
         <ButtonBase
           onClick={() => {
@@ -106,7 +121,7 @@ function Rider({ map }: { map: MlMap }) {
           aria-label={t('ride.follow')}
           title={t('ride.follow')}
           data-testid="ride-follow"
-          sx={{ ...button, top: 80, right: 12, width: 56, bgcolor: 'primary.main', color: 'primary.contrastText' }}
+          sx={{ ...button, top: fromTop(80), right: 12, width: 56, bgcolor: 'primary.main', color: 'primary.contrastText' }}
         >
           <MyLocationIcon />
         </ButtonBase>

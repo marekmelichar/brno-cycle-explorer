@@ -27,6 +27,7 @@ async function send(url: string, init?: RequestInit & { timeoutMs?: number }): P
   } catch (e) {
     const name = (e as Error)?.name;
     if (name === 'AbortError') throw e;
+    if (!navigator.onLine) throw new ApiError('Telefon je bez internetu. Zkus to, až bude signál.', 0, 'offline');
     throw new ApiError(name === 'TimeoutError' ? 'Server neodpověděl v časovém limitu.' : 'Nelze se spojit se serverem aplikace (API).', 0, name === 'TimeoutError' ? 'timeout' : 'network');
   }
 }

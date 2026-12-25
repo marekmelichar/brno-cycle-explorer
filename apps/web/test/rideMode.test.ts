@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { destination, samplePoints } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
-import { advanceRide, forgetRide, newRide, readStoredRide, remaining, remainingTargets, rideTargets, storeRide, type Fix } from '../src/services/ride';
+import { advanceRide, forgetRide, newRide, readStoredRide, remaining, remainingTargets, rideTargets, storeRide, type Fix, SAVER_AWAKE_MS, saverSleeps } from '../src/services/ride';
 
 const mem = new Map<string, string>();
 vi.stubGlobal('sessionStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) });
@@ -75,5 +75,17 @@ describe('a ride interrupted by the phone', () => {
     expect(readStoredRide()).toBeNull();
     mem.set('bce-ride', '{broken');
     expect(readStoredRide()).toBeNull();
+  });
+});
+
+describe('battery saver screen', () => {
+  const calm = { idle: SAVER_AWAKE_MS, turn: 900, problem: false, finished: false };
+  it('goes black only when there is nothing to see and nothing to solve', () => {
+    expect(saverSleeps(calm)).toBe(true);
+    expect(saverSleeps({ ...calm, turn: null })).toBe(true); // a route without turns
+    expect(saverSleeps({ ...calm, idle: 3000 })).toBe(false);
+    expect(saverSleeps({ ...calm, turn: 150 })).toBe(false);
+    expect(saverSleeps({ ...calm, problem: true })).toBe(false);
+    expect(saverSleeps({ ...calm, finished: true })).toBe(false);
   });
 });

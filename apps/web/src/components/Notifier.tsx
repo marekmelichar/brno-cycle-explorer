@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Toaster, toast } from 'sonner';
 import { useMediaQuery, useTheme } from '@mui/material';
+import { fromTop } from '../theme';
 
 export type NotifySeverity = 'success' | 'error' | 'warning' | 'info';
 type Notify = (msg: string, severity?: NotifySeverity, action?: { label: string; onClick: () => void }) => void;
@@ -26,7 +27,7 @@ export function NotifierProvider({ children }: { children: ReactNode }) {
         closeButton
         position={mobile ? 'top-center' : 'bottom-right'}
         offset={mobile ? 60 : 24}
-        mobileOffset={{ top: 60, left: 12, right: 12 }}
+        mobileOffset={{ top: fromTop(60), left: 12, right: 12 }}
         visibleToasts={3}
         toastOptions={{ style: { fontFamily: typography.fontFamily, fontSize: 14 } }}
       />

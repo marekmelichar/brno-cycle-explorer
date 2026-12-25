@@ -1,3 +1,4 @@
+import { fromTop } from '../../theme';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type Map as MlMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -765,7 +766,7 @@ export function MapView() {
       <Box ref={containerRef} data-testid="map-container" sx={{ position: 'absolute', inset: 0 }} role="region" aria-label={t('map.region')} />
 
       {styleStatus.status === 'loading' && (
-        <Paper elevation={3} sx={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', px: 2, py: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
+        <Paper elevation={3} sx={{ position: 'absolute', top: fromTop(12), left: '50%', transform: 'translateX(-50%)', px: 2, py: 1, display: 'flex', gap: 1, alignItems: 'center' }}>
           <CircularProgress size={16} />
           <Typography variant="body2">{t('map.loadingStyle')}</Typography>
         </Paper>
@@ -797,7 +798,7 @@ export function MapView() {
       {tileWarning && !showError && (
         <Alert
           severity="warning"
-          sx={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 4, maxWidth: 'calc(100% - 120px)' }}
+          sx={{ position: 'absolute', top: fromTop(12), left: '50%', transform: 'translateX(-50%)', zIndex: 4, maxWidth: 'calc(100% - 120px)' }}
           action={
             <Button color="inherit" size="small" onClick={loadBasemap}>
               {t('map.again')}
@@ -833,7 +834,7 @@ export function MapView() {
       {mapReady && mapRef.current && <TripOnMap map={mapRef.current} styleGen={styleGen} />}
       {mapReady && mapRef.current && <RideOnMap map={mapRef.current} />}
       {adding && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
-        <Paper sx={{ position: 'absolute', top: config?.weather.available ? 64 : 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
+        <Paper sx={{ position: 'absolute', top: fromTop(config?.weather.available ? 64 : 12), left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
           <Typography variant="caption">
             {plannerMode === 'auto' ? t('map.hintAuto') : t('map.hintManual')}
           </Typography>

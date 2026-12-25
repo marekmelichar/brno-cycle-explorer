@@ -3,6 +3,7 @@ import { Box, Button, ButtonBase, MenuItem, TextField, ToggleButton, ToggleButto
 import BarChartIcon from '@mui/icons-material/BarChart';
 import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
 import InstallIcon from '@mui/icons-material/AddToHomeScreen';
+import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
@@ -13,6 +14,8 @@ import { Fold } from '../../components/Fold';
 import { SearchBox } from '../../components/SearchBox';
 import { useAppConfig, useInfraProblem } from '../../hooks/data';
 import { useNotify } from '../../components/Notifier';
+import { useCanRide } from '../../hooks/useRide';
+import { canFullscreen, setFullscreen } from '../../services/fullscreen';
 import { useInstall } from '../../services/install';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
@@ -33,12 +36,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Tool({ icon, label, testid, onClick }: { icon: ReactNode; label: string; testid: string; onClick: () => void }) {
+function Tool({ icon, label, testid, pressed, onClick }: { icon: ReactNode; label: string; testid: string; pressed?: boolean; onClick: () => void }) {
   return (
     <ButtonBase
       onClick={onClick}
       data-testid={testid}
-      sx={{ fontFamily: FONT, fontSize: 16, fontWeight: 600, minHeight: 56, px: 1.5, gap: 1.25, justifyContent: 'flex-start', textAlign: 'left', border: '1.5px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}
+      aria-pressed={pressed}
+      sx={{ fontFamily: FONT, fontSize: 16, fontWeight: 600, minHeight: 56, px: 1.5, gap: 1.25, justifyContent: 'flex-start', textAlign: 'left', border: '1.5px solid', borderColor: pressed ? 'text.primary' : 'divider', ...(pressed ? { bgcolor: 'text.primary', color: 'background.paper' } : { '&:hover': { bgcolor: 'action.hover' } }), '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}
     >
       {icon}
       {label}
@@ -89,6 +93,8 @@ function Look() {
 /** What the map shows and what the lines mean, then the tools used once in a while. Opened by "Mapa" on the map. */
 export function MenuPanel() {
   const app = useInstall();
+  const touch = useCanRide();
+  const fullscreen = useAppStore((s) => s.fullscreen);
   const notify = useNotify();
   const { t } = useI18n();
   const { data: config } = useAppConfig();
@@ -110,6 +116,11 @@ export function MenuPanel() {
           <Tool icon={<StairsIcon />} label={t('tabs.stairs')} testid="tool-stairs" onClick={() => setTab('stairs')} />
           <Tool icon={<BarChartIcon />} label={t('tabs.stats')} testid="tool-stats" onClick={() => setTab('stats')} />
           <Tool icon={<SettingsIcon />} label={t('top.settings')} testid="tool-settings" onClick={() => set({ settingsOpen: true })} />
+          {touch && canFullscreen() && (
+            <Box data-fullscreen-switch sx={{ display: 'grid' }}>
+              <Tool icon={<FullscreenIcon />} label={t('menu.fullscreen')} testid="tool-fullscreen" pressed={fullscreen} onClick={() => setFullscreen(!fullscreen)} />
+            </Box>
+          )}
           {app && <Tool icon={<InstallIcon />} label={t('menu.install')} testid="tool-install" onClick={() => (app.by === 'share' ? notify(t('menu.installShare'), 'info') : app.install())} />}
         </Box>
       </Section>

@@ -9,6 +9,7 @@ export const cs = {
   menu: {
     install: "Přidat na plochu",
     installShare: "V Safari klepni na Sdílet a vyber Přidat na plochu.",
+    fullscreen: "Celá obrazovka",
     button: "Mapa",
     title: "Mapa a nástroje",
     tools: "Nástroje",
@@ -108,6 +109,11 @@ export const cs = {
     },
     way: { cycleway: "cyklostezka", path: "stezka", pedestrian: "pěší zóna", steps: "schody", track: "polní nebo lesní cesta" },
     say: { ahead: "Za {{m}} metrů {{what}}", now: "Teď {{what}}", then: "a hned {{what}}", off: "Jsi mimo trasu.", rerouted: "Trasa je přepočítaná." },
+    saver: "Úsporný displej",
+    saverOn: "Mezi odbočkami displej zčerná. Rozsvítí ho dotyk.",
+    saverOff: "Displej zůstane rozsvícený.",
+    wake: "Rozsvítit displej",
+    leftShort: "zbývá {{km}}",
     voice: "Hlasové pokyny",
     voiceOn: "Hlas je zapnutý.",
     noVoice: "Telefon nemá český hlas. Odbočky oznámí jen vibrace, pokud je umí.",
@@ -149,6 +155,7 @@ export const cs = {
     edit: "Upravit",
   },
   app: {
+    offline: "Bez internetu. Mapa ukáže jen dřív prohlédnutá místa, nové trasy až se signálem.",
     back: "Zpět",
     dropGpx: "Pusťte soubor GPX pro import a analýzu",
     collapsePanel: "Sbalit panel",
@@ -167,6 +174,7 @@ export const cs = {
     refreshFailed: "Obnovení selhalo: {{msg}}",
   },
   apiErrors: {
+    offline: "Telefon je bez internetu. Zkus to, až bude signál.",
     network: "Nelze se spojit se serverem aplikace (API).",
     timeout: "Server neodpověděl v časovém limitu.",
     server_error: "Chyba serveru.",

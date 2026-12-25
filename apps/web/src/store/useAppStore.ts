@@ -129,6 +129,12 @@ interface State {
   ride: Ride | null;
   /** Turns are announced aloud. */
   rideVoice: boolean;
+  /** Black screen between turns. */
+  rideSaver: boolean;
+  /** The screen is black right now: the map under it rests. */
+  rideDark: boolean;
+  /** The app covers the bars of the phone (where the browser can do it). */
+  fullscreen: boolean;
 
   /** The user is changing the plan: points and options are shown, taps on the map add points. */
   planEdit: boolean;
@@ -245,6 +251,9 @@ export const useAppStore = create<State>()(
       tripAt: null,
       ride: null,
       rideVoice: true,
+      rideSaver: false,
+      rideDark: false,
+      fullscreen: false,
       wantedVariant: null,
       planEdit: false,
       planDetails: false,
@@ -385,6 +394,8 @@ export const useAppStore = create<State>()(
         stairFilters: s.stairFilters,
         sidebarWidth: s.sidebarWidth,
         rideVoice: s.rideVoice,
+        rideSaver: s.rideSaver,
+        fullscreen: s.fullscreen,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;

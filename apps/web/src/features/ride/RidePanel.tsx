@@ -11,6 +11,7 @@ import { rideTime, routeDestination } from '../../services/places';
 import { remaining, type Ride } from '../../services/ride';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT_HEAD } from '../../theme';
+import { RideSaver } from './RideSaver';
 import { TurnIcon } from './TurnIcon';
 import { PLATE, PLATE_INK } from '../trip/TripProfile';
 
@@ -116,6 +117,7 @@ export function RidePanel() {
   const retry = ride.signal === 'denied' || ride.signal === 'unavailable';
   return (
     <Box ref={box} data-testid="ride-panel" sx={{ px: 2.5, pt: 2, pb: 2.5 }}>
+      <RideSaver next={next} left={left.distance} problem={ride.signal !== 'ok' || !ride.onRoute} finished={finished} />
       {next && !finished && <NextTurn nav={next} />}
       {finished ? (
         <Typography component="h1" data-testid="ride-finished" sx={{ ...HEAD, fontSize: 64 }}>{t('ride.finished')}</Typography>

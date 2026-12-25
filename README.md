@@ -59,6 +59,18 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   the basemap tiles; a way without a name is called by its OSM kind. Off the route, *Přepočítat
   odsud* finds a new way through the rest of the plan; the plan returns when the ride ends. GPX files,
   sketches, Valhalla routes and routes saved earlier have no turns and show only what is left.
+- **Battery saver screen** (the battery button of a ride): between turns the screen goes black and shows
+  only the next turn and what is left; the map rests. It lights up 200 m before a turn, on a lasting
+  problem and after a touch. It saves on OLED displays; the display itself stays on, because a phone
+  stops the location of a web page when it goes off.
+- **Full screen** ("Mapa" → "Celá obrazovka", phones and tablets): hides the bars of the phone. A browser allows it
+  only after a touch, so after a start the first touch turns it on. Not offered on iPhones, which do
+  not support it for web pages.
+- **Without a signal**: a service worker (`apps/web/src/offline/`) stores the app, the city data and the
+  parts of the map seen before (up to 3,000 tiles), so the app starts and a ride goes on offline.
+  New routes, search, weather, traffic and the OSM cycling overlay need a connection. Positions,
+  routes and searches are never stored by it. The page always comes from the network first, so a
+  reload shows the current version. It runs only in the built app, not in `npm run dev`.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and
