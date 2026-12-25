@@ -14,6 +14,6 @@ describe('terrain config', () => {
     });
   });
   it('the cycling basemap is the default', () => {
-    expect(loadConfig({}).defaultBasemap).toBe('bce-topo');
+    expect(loadConfig({}).defaultBasemap).toBe('bce-cycling');
   });
 });

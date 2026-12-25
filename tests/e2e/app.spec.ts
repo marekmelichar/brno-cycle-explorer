@@ -225,8 +225,8 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-dark.png' });
     // restore default for later tests (persisted in localStorage)
     await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Topo/ }).click();
-    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-topo-night');
+    await page.getByRole('option', { name: /Cyklo/ }).click();
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling-night');
     // hill shading is added again after the switch
     await waitForMapReady(page);
     expect(await page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-hillshade'))).toBe(true);
@@ -240,9 +240,13 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const map = page.getByTestId('map-container');
     const land = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'));
     const contours = () => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-contour-lines'] }).length);
-    // night is the default
+    // night and Cyklo are the defaults; Topo is a choice
+    await expect(map).toHaveAttribute('data-basemap', 'bce-cycling-night');
+    await page.getByTestId('basemap-select').click();
+    await page.getByRole('option', { name: /Topo/ }).click();
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
-    expect(await land()).toBe('#232726');
+    await expect.poll(land).toBe('#232726');
+    await waitForMapReady(page);
     await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
     await page.screenshot({ path: 'tests/screenshots/desktop-night.png' });
     await page.getByTestId('night-toggle').click();
@@ -260,8 +264,6 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Cyklo/ }).click();
     // night (default) and day sheet of the same basemap
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling-night');
     await waitForMapReady(page);

@@ -53,11 +53,12 @@ export const DEFAULT_ARCGIS_URL =
 
 const OFM_ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data z <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 
+/** The first one is the default (unless DEFAULT_BASEMAP says otherwise). */
 export const DEFAULT_BASEMAPS: BasemapStyle[] = [
-  { id: 'bce-topo', label: 'Topo (OpenFreeMap, vrstevnice)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'topo' },
-  { id: 'bce-topo-night', label: 'Topo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'topo', nightOf: 'bce-topo' },
   { id: 'bce-cycling', label: 'Cyklo (OpenFreeMap, zvýrazněné stezky)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'cycling' },
   { id: 'bce-cycling-night', label: 'Cyklo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'cycling', nightOf: 'bce-cycling' },
+  { id: 'bce-topo', label: 'Topo (OpenFreeMap, vrstevnice)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'topo' },
+  { id: 'bce-topo-night', label: 'Topo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'topo', nightOf: 'bce-topo' },
   { id: 'ofm-liberty', label: 'Světlá (OpenFreeMap Liberty)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR },
   { id: 'ofm-positron', label: 'Světlá minimalistická (Positron)', url: 'https://tiles.openfreemap.org/styles/positron', dark: false, attribution: OFM_ATTR },
   { id: 'ofm-dark', label: 'Tmavá (OpenFreeMap Dark)', url: 'https://tiles.openfreemap.org/styles/dark', dark: true, attribution: OFM_ATTR },
