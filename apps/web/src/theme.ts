@@ -39,7 +39,7 @@ export function createAppTheme(night: boolean): Theme {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
-          ':root': { '--bce-paper': c.paper, '--bce-ink': c.ink, '--bce-soft': c.soft, '--bce-red': c.red, '--bce-rain': night ? '#8cc6de' : '#1f5f80', '--bce-icon-filter': night ? 'invert(1)' : 'none' },
+          ':root': { '--bce-paper': c.paper, '--bce-ink': c.ink, '--bce-soft': c.soft, '--bce-red': c.red, '--bce-on-red': c.onRed, '--bce-tint': c.tint, '--bce-rain': night ? '#8cc6de' : '#1f5f80', '--bce-icon-filter': night ? 'invert(1)' : 'none' },
         },
       },
       MuiPaper: {

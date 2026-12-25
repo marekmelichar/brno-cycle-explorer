@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type Map as MlMap, type MapGeoJSONFeature, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Alert, Box, Button, CircularProgress, Paper, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Paper, Typography, useMediaQuery } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraCategory } from '@bce/shared';
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
@@ -13,6 +13,10 @@ import { useRouteNoise } from '../../hooks/useRouteNoise';
 import { useTraffic } from '../../hooks/useTraffic';
 import { LegendStack, NoiseMapLegend, RouteNoiseLegend, SlopeLegend, TrafficLegend, trafficLabel } from './MapLegends';
 import { WeatherChip } from './WeatherChip';
+import { MapModesCard } from '../home/MapModes';
+import { PLACE_PATHS } from '../home/PlaceIcon';
+import { useRoutePlanner } from '../../hooks/routePlanner';
+import { routeDestination } from '../../services/places';
 import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
 import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, styleForBasemap, terrainSpec } from './basemapStyle';
 import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
@@ -40,6 +44,13 @@ const STYLE_TIMEOUT_MS = 15000;
 /** Zoom cap when fitting to one point: about 2 km across on a phone, so you can still see where you are. */
 const SINGLE_POINT_ZOOM = 15;
 
+/** Desktop: height of the legends in the bottom-left corner (they are wide), so a fitted route stays above them
+ * (with room for the attribution and the analysis bar that opens under the map). */
+function legendClearance(): number {
+  const stack = document.querySelector('[data-testid="legend-stack"]')?.getBoundingClientRect();
+  return Math.min(Math.max(60, (stack?.height ?? 0) + 120), window.innerHeight * 0.45);
+}
+
 async function fetchStyle(url: string): Promise<StyleSpecification> {
   let res: Response;
   try {
@@ -61,6 +72,9 @@ export function MapView() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const desktop = useMediaQuery('(min-width:900px)');
+  const places = useAppStore((s) => s.places);
+  const { goTo } = useRoutePlanner();
   /** Infrastructure feature under the pointer; the focused one is hover ?? selected. */
   const hoverRef = useRef<number | null>(null);
   const focusRef = useRef<number | null>(null);
@@ -304,6 +318,8 @@ export function MapView() {
       cooperativeGestures: false,
     });
     mapRef.current = map;
+    // phones start with the sheet half open: keep the city centre in the free part of the map
+    if (window.innerWidth < 900 && useAppStore.getState().sheet === 'half') map.panBy([0, window.innerHeight * 0.2], { animate: false });
     setMapHandle(map);
     (window as unknown as { __bceMap?: MlMap }).__bceMap = map;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -480,6 +496,31 @@ export function MapView() {
     });
   }, [waypoints, lang]);
 
+  // ---------- my places (home screen only: elsewhere they would catch clicks meant for the map) ----------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || tab !== 'map') return;
+    const target = routeDestination(places, waypoints);
+    const pins = places.flatMap((p) => {
+      if (!p.position) return [];
+      const position = p.position;
+      const name = p.name ?? i18n.t(`home.kind.${p.kind}`);
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `bce-place${p.id === target?.id ? ' bce-place-on' : ''}`;
+      el.dataset.testid = `pin-${p.id}`;
+      el.title = name;
+      el.setAttribute('aria-label', i18n.t('home.pin', { name }));
+      el.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PLACE_PATHS[p.kind] ?? PLACE_PATHS.other}"/></svg>`;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation(); // not a click on the map under the pin
+        goTo({ name, position });
+      });
+      return [new maplibregl.Marker({ element: el }).setLngLat(position).addTo(map)];
+    });
+    return () => pins.forEach((m) => m.remove());
+  }, [places, waypoints, tab, lang, mapReady, goTo]);
+
   // ---------- fit bounds ----------
   useEffect(() => {
     const map = mapRef.current;
@@ -493,7 +534,7 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' || useAppStore.getState().routeColorMode === 'noise' ? 130 : 70, bottom: window.innerHeight * 0.45, left: 30, right: 30 } : 60, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' || useAppStore.getState().routeColorMode === 'noise' ? 130 : 70, bottom: window.innerHeight * 0.47, left: 30, right: 64 } : { top: 60, left: 60, right: 80, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
 
@@ -711,8 +752,9 @@ export function MapView() {
       <CycleInspector />
       <SeeThroughButton />
       <TerrainButton />
-      {config?.weather.available && <WeatherChip center={weatherAt} />}
+      {config?.weather.available && !(desktop && tab === 'map') && <WeatherChip center={weatherAt} />}
       <LegendStack>
+        <MapModesCard />
         {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
         {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}

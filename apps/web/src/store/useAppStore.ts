@@ -13,6 +13,7 @@ import {
 } from '@bce/shared';
 import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
+import { DEFAULT_PLACES, MAX_PLACES, type MyPlace } from '../services/places';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
 export type SidebarTab = 'map' | 'planner' | 'gpx' | 'stats' | 'stairs';
@@ -58,6 +59,9 @@ export interface SavedRoute {
   kind: ActiveRoute['kind'];
   lines: LngLat[][];
   waypoints: Waypoint[];
+  /** Missing for routes saved before the home screen existed. */
+  elevations?: Array<number | null> | null;
+  distance?: number;
 }
 
 export interface GpxInfo {
@@ -123,6 +127,8 @@ interface State {
   candidates: RouteCandidate[];
   selectedCandidateId: string | null;
   savedRoutes: SavedRoute[];
+  /** The user's own destinations; stored in this browser only. */
+  places: MyPlace[];
 
   stairFilters: StairFilters;
   stairSort: 'size' | 'distance';
@@ -154,6 +160,9 @@ interface State {
   fitTo: (bounds: [number, number, number, number]) => void;
   saveRoute: (r: SavedRoute) => void;
   deleteSavedRoute: (id: string) => void;
+  /** Adds the place, or replaces the one with the same id. */
+  savePlace: (p: MyPlace) => void;
+  deletePlace: (id: string) => void;
   resetSettings: () => void;
 }
 
@@ -198,6 +207,7 @@ export const useAppStore = create<State>()(
       candidates: [],
       selectedCandidateId: null,
       savedRoutes: [],
+      places: DEFAULT_PLACES,
       stairFilters: DEFAULT_STAIR_FILTERS,
       stairSort: 'size',
       stairOrigin: null,
@@ -205,7 +215,7 @@ export const useAppStore = create<State>()(
       tileStairs: [],
       fitRequest: null,
       settingsOpen: false,
-      sheet: 'peek',
+      sheet: 'half',
       sidebarWidth: 400,
       sourcesOpen: false,
 
@@ -254,16 +264,20 @@ export const useAppStore = create<State>()(
       fitTo: (bounds) => set({ fitRequest: { bounds, at: Date.now() } }),
       saveRoute: (r) => set((s) => ({ savedRoutes: [r, ...s.savedRoutes.filter((x) => x.id !== r.id)].slice(0, 10) })),
       deleteSavedRoute: (id) => set((s) => ({ savedRoutes: s.savedRoutes.filter((x) => x.id !== id) })),
+      savePlace: (p) =>
+        set((s) => ({ places: s.places.some((x) => x.id === p.id) ? s.places.map((x) => (x.id === p.id ? p : x)) : [...s.places, p].slice(0, MAX_PLACES) })),
+      deletePlace: (id) => set((s) => ({ places: s.places.filter((x) => x.id !== id) })),
       resetSettings: () => set({ matchOptions: DEFAULT_MATCH_OPTIONS, visibleCategories: defaultVisible, infraOpacity: 0.9, showInfra: true, overlayOpacity: 1 }),
     }),
     {
       name: 'bce-settings-v1',
-      version: 6,
+      version: 7,
       // v2 changed the default matching tolerance – drop old matching options, keep the rest.
       // v4 turned relief shading off by default (saved values were mostly the old default) and
       // removed the direction animation (its saved flag is dropped).
       // v5 added the OSM cycling overlay, off by default.
       // v6: the topo sheet became the default basemap; relief shading is part of it, so it is on again.
+      // v7 added my places (home, work, climbing wall), empty until the user sets them.
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
@@ -271,6 +285,7 @@ export const useAppStore = create<State>()(
           ...(version < 4 ? { hillshade: false } : {}),
           ...(version < 5 ? CYCLE_DEFAULTS : {}),
           ...(version < 6 ? { hillshade: true } : {}),
+          ...(version < 7 ? { places: DEFAULT_PLACES } : {}),
           routeFlow: undefined,
           seeThrough: undefined,
         }) as unknown as State,
@@ -295,6 +310,7 @@ export const useAppStore = create<State>()(
         engine: s.engine,
         targetKm: s.targetKm,
         savedRoutes: s.savedRoutes,
+        places: s.places,
         stairFilters: s.stairFilters,
         sidebarWidth: s.sidebarWidth,
       }),

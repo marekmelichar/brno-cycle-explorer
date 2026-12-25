@@ -5,6 +5,13 @@ body { overscroll-behavior: none; }
   color: #fff; font: 700 14px/26px "Sofia Sans", system-ui, sans-serif; text-align: center;
   border: 2px solid #fff; box-shadow: 0 0 0 1.5px #17201c; cursor: grab;
 }
+/* My places: ink pins, red for the destination of the route; above the numbered route points. */
+.bce-place {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 3px solid var(--bce-paper); background: var(--bce-ink); color: var(--bce-paper); z-index: 2;
+}
+.bce-place-on { background: var(--bce-red); color: var(--bce-on-red); }
+.bce-place:focus-visible { outline: 3px solid var(--bce-red); outline-offset: 2px; }
 .maplibregl-map { font-family: "Sofia Sans", system-ui, sans-serif; }
 /* Map controls as cells of the sheet frame; --bce-* come from the theme (day / night). */
 .maplibregl-map .maplibregl-ctrl-group:not(:empty) { background: var(--bce-paper); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--bce-ink); }

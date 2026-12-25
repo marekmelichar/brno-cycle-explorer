@@ -68,6 +68,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     // 8: toggle a category off and on
     const before = await page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-infra-shared_path'] }).length);
     expect(before).toBeGreaterThan(0);
+    await page.getByTestId('layers-toggle').click(); // single layers are folded on the home screen
     await page.getByTestId('toggle-shared_path').click();
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-infra-shared_path', 'visibility'))).toBe('none');
     await expect.poll(() => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-infra-shared_path'] }).length)).toBe(0);

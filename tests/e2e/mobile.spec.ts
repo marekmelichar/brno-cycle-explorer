@@ -5,6 +5,7 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.goto('/');
   await waitForMapReady(page);
+  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
   const box = await page.getByTestId('map-container').boundingBox();
   const vp = page.viewportSize()!;
   expect(box!.width).toBe(vp.width);
@@ -18,6 +19,7 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await page.screenshot({ path: 'tests/screenshots/mobile-map.png' });
   // the layer list explains route colours, incl. the white dashes for unmatched sections
   await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
+  await page.getByTestId('layers-toggle').click();
   await expect(page.getByTestId('route-colour-note')).toContainText('Neověřeno');
   await page.getByTestId('tab-gpx').click();
   await page.getByTestId('gpx-input').setInputFiles('tests/fixtures/rullerovo-riviera.gpx');
@@ -64,6 +66,7 @@ test('mobile planner: two taps on the map calculate the route automatically', as
   const errors = collectConsoleErrors(page);
   await page.goto('/');
   await waitForMapReady(page);
+  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
   const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
   test.skip(!cfg.routing.available, 'routing not configured');
   await page.getByTestId('tab-planner').click();
@@ -90,6 +93,7 @@ test('mobile planner: two taps on the map calculate the route automatically', as
 test('mobile: a dropped connection while routing shows a retry, and recovers', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
+  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
   const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
   test.skip(!cfg.routing.available, 'routing not configured');
   // the first route request dies mid-flight (as when iOS suspends the browser)
@@ -146,6 +150,7 @@ test.describe('mobile: shared link + my location', () => {
 test('mobile: five tabs fit, and picking a staircase lowers the sheet to show it on the map', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
+  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
   for (const id of ['tab-map', 'tab-planner', 'tab-gpx', 'tab-stairs', 'tab-stats']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
   await page.getByTestId('tab-stairs').click();
   await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 15 }));

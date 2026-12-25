@@ -1,6 +1,7 @@
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Slider, TextField, Typography } from '@mui/material';
 import { DEFAULT_MATCH_OPTIONS, type MatchOptions } from '@bce/geo';
 import { useAppConfig } from '../hooks/data';
+import { DEFAULT_PLACES } from '../services/places';
 import { useAppStore } from '../store/useAppStore';
 import { pickableBasemaps } from '../features/map/basemaps';
 import { useNotify } from './Notifier';
@@ -85,7 +86,7 @@ export function SettingsDialog() {
           color="error"
           onClick={() => {
             localStorage.removeItem('bce-settings-v1');
-            set({ savedRoutes: [] });
+            set({ savedRoutes: [], places: DEFAULT_PLACES });
             reset();
             notify(t('settings.cleared'), 'success');
           }}

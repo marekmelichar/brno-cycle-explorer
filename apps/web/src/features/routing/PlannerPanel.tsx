@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import {
   Alert,
   Box,
@@ -38,9 +37,8 @@ import ClearAllIcon from '@mui/icons-material/ClearAll';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import ShareIcon from '@mui/icons-material/Share';
-import { EXAMPLE_ROUTE, type RideType, type RouteCandidate, type RoutePreference, type RouteResponse } from '@bce/shared';
+import { EXAMPLE_ROUTE, type RideType, type RouteCandidate, type RoutePreference } from '@bce/shared';
 import { analyzeRoute, elevationStats, scoreRoute, type RouteAnalysis, type RouteScore } from '@bce/geo';
-import { api, ApiError, apiErrorText } from '../../services/api';
 import { engineLabel, enginesDescription, variantLabel } from '../../services/variant';
 import { useAppConfig, useInfraIndex } from '../../hooks/data';
 import { newWaypointId, useAppStore } from '../../store/useAppStore';
@@ -49,6 +47,8 @@ import { GroupBar, RouteStats } from '../../components/RouteStats';
 import { useNotify } from '../../components/Notifier';
 import { useI18n } from '../../i18n';
 import { useExportGpx } from '../../hooks/useRouteActions';
+import { useRoutePlanner } from '../../hooks/routePlanner';
+import { openSavedRoute } from '../../services/savedRoutes';
 import { useCanSharePlan, useLocationStart, useSharePlan } from '../../hooks/usePlanSharing';
 import { fmtDistance, fmtDuration, fmtKm, fmtPct } from '../../services/format';
 import { unverifiedOsmBreakdown } from '../../services/osm';
@@ -87,6 +87,7 @@ export function PlannerPanel() {
   const { data: config } = useAppConfig();
   const { data: traffic } = useTraffic();
   const index = useInfraIndex();
+  const { calculate, calculating, selectCandidate } = useRoutePlanner();
   const routingAvailable = !!config?.routing.available;
   const engines = config?.routing.engines ?? [];
   const engine = engines.some((e) => e.id === s.engine) ? s.engine : config?.routing.defaultEngine ?? null;
@@ -111,100 +112,6 @@ export function PlannerPanel() {
     const margin = best.noise!.quietShare - best.noise!.loudShare - (next.noise!.quietShare - next.noise!.loudShare);
     return margin >= 0.1 ? best.id : null;
   }, [s.candidates]);
-
-  const selectCandidate = (c: RouteCandidate) => {
-    s.set({
-      selectedCandidateId: c.id,
-      activeRoute: { kind: 'calculated', name: t('planner.plannedName'), lines: [c.coordinates], elevations: c.elevation, meta: { variant: variantLabel(c, t) }, osm: c.osm ?? null, engineDistance: c.distance },
-      selectedSectionId: null,
-      analysisOpen: false, // planner: map first, section table on demand
-    });
-  };
-
-  const routeMut = useMutation({ mutationFn: api.route });
-
-  const handleRouteResult = (res: RouteResponse, fit: boolean) => {
-    if (!res.candidates.length) {
-      notify(t('planner.noRoute'), 'warning');
-      return;
-    }
-    useAppStore.getState().set({ candidates: res.candidates });
-    // pick best-scored candidate
-    const st = useAppStore.getState();
-    const minDist = Math.min(...res.candidates.map((c) => c.distance));
-    const best = [...res.candidates]
-      .map((c) => {
-        const a = index ? analyzeRoute([c.coordinates], index, st.matchOptions) : null;
-        const g = c.elevation ? elevationStats(c.elevation)?.gain ?? null : null;
-        return { c, sc: a ? scoreRoute(a, st.preference, { elevationGain: g, shortestDistance: minDist }).score : 0 };
-      })
-      .sort((a, b) => b.sc - a.sc)[0].c;
-    selectCandidate(best);
-    if (fit) {
-      const b = linesBounds([best.coordinates]);
-      if (b) st.fitTo(b);
-    }
-    if (res.warnings.length) notify(res.warnings.join(' '), 'warning');
-  };
-
-  /** fit: zoom to the result (explicit calculations); automatic recalculations keep the view. */
-  const calculate = (wps = s.waypoints, fit = true) => {
-    const loop = s.roundTrip && wps.length === 1;
-    if (wps.length < 2 && !loop) {
-      notify(t('planner.needTwo'), 'info');
-      return;
-    }
-    s.set({ routeDirty: false });
-    // TanStack Query runs per-call callbacks only for the latest mutate(): older responses are dropped.
-    routeMut.mutate(
-      {
-        waypoints: wps.map((w) => w.position),
-        rideType: s.rideType,
-        preference: s.preference,
-        roundTrip: s.roundTrip,
-        engine: engine ?? undefined,
-        ...(loop ? { targetDistance: s.targetKm * 1000 } : {}),
-      },
-      {
-        onSuccess: (res) => handleRouteResult(res, fit),
-        onError: (e) => {
-          const retry = { label: t('planner.retry'), onClick: () => calculate(useAppStore.getState().waypoints, fit) };
-          if (e instanceof ApiError && (e.code === 'network' || e.code === 'timeout')) {
-            // Phones drop requests when the browser goes to the background: recalculate on return.
-            interruptedRef.current = true;
-            notify(t('planner.interrupted'), 'warning', retry);
-          } else {
-            notify(apiErrorText(e, t), 'error', retry);
-          }
-        },
-      },
-    );
-  };
-
-  // After a dropped connection, recalculate as soon as the page is visible again.
-  const interruptedRef = useRef(false);
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible' || !interruptedRef.current) return;
-      interruptedRef.current = false;
-      useAppStore.getState().set({ routeDirty: true });
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('online', onVisible);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('online', onVisible);
-    };
-  }, []);
-
-  // Automatic (re)calculation once there are two points, whenever points or options change.
-  useEffect(() => {
-    const enough = s.waypoints.length >= 2 || (s.roundTrip && s.waypoints.length === 1);
-    if (!s.routeDirty || s.plannerMode !== 'auto' || !routingAvailable || !enough) return;
-    const t = setTimeout(() => calculate(useAppStore.getState().waypoints, false), 700);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.routeDirty, s.waypoints, s.roundTrip, s.rideType, s.preference, engine, s.plannerMode, routingAvailable]);
 
   const loadExample = () => {
     const wps = EXAMPLE_ROUTE.waypoints.map((w) => ({ id: newWaypointId(), position: w.position, name: w.name }));
@@ -234,7 +141,7 @@ export function PlannerPanel() {
     if (!r || r.kind === 'gpx') return;
     const when = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
     const name = r.kind === 'manual' ? t('planner.savedNameManual', { when }) : t('planner.savedNameCalc', { when });
-    s.saveRoute({ id: `r-${Date.now()}`, name, savedAt: new Date().toISOString(), kind: r.kind, lines: r.lines, waypoints: s.waypoints });
+    s.saveRoute({ id: `r-${Date.now()}`, name, savedAt: new Date().toISOString(), kind: r.kind, lines: r.lines, waypoints: s.waypoints, elevations: r.elevations, distance: selected?.c.distance });
     notify(t('planner.saved'), 'success');
   };
 
@@ -547,17 +454,7 @@ export function PlannerPanel() {
                 <Button
                   size="small"
                   sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
-                  onClick={() => {
-                    s.set({
-                      activeRoute: { kind: r.kind, name: r.name, lines: r.lines, elevations: null },
-                      waypoints: r.waypoints,
-                      candidates: [],
-                      selectedCandidateId: null,
-                      selectedSectionId: null,
-                    });
-                    const b = linesBounds(r.lines);
-                    if (b) s.fitTo(b);
-                  }}
+                  onClick={() => openSavedRoute(r)}
                 >
                   {r.name}
                 </Button>
@@ -588,7 +485,7 @@ export function PlannerPanel() {
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="body2" noWrap data-testid="planner-status" sx={{ fontWeight: selected ? 700 : 400 }}>
-              {routeMut.isPending
+              {calculating
                 ? s.roundTrip && s.waypoints.length === 1
                   ? t('planner.st.loops')
                   : t('planner.st.calculating')
@@ -604,20 +501,20 @@ export function PlannerPanel() {
                         ? t('planner.st.unavailable')
                         : t('planner.st.none')}
             </Typography>
-            {selected?.analysis && !routeMut.isPending && (
+            {selected?.analysis && !calculating && (
               <Typography variant="caption" color="text.secondary" noWrap component="div">
                 {t('planner.st.offRoad', { pct: fmtPct(selected.analysis.byGroup.filter((g) => g.key === 'dedicated' || g.key === 'shared').reduce((a, g) => a + g.share, 0)) })}
                 {scored.length > 1 && t('planner.st.more', { n: scored.length })}
               </Typography>
             )}
           </Box>
-          {routeMut.isPending && <CircularProgress size={20} />}
+          {calculating && <CircularProgress size={20} />}
           <Tooltip title={t('planner.recalc')}>
             <span>
               <IconButton
                 aria-label={t('planner.recalc')}
                 data-testid="calculate-route"
-                disabled={!routingAvailable || routeMut.isPending || (s.waypoints.length < 2 && !(s.roundTrip && s.waypoints.length === 1))}
+                disabled={!routingAvailable || calculating || (s.waypoints.length < 2 && !(s.roundTrip && s.waypoints.length === 1))}
                 onClick={() => calculate()}
               >
                 <DirectionsBikeIcon />
