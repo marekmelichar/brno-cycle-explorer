@@ -1,4 +1,4 @@
-import { Box, ButtonBase, Paper, Typography, useMediaQuery } from '@mui/material';
+import { Box, ButtonBase, Typography } from '@mui/material';
 import { CATEGORY_ORDER, categoryLabel } from '@bce/shared';
 import { LineSwatch } from '../../components/LineSwatch';
 import { useAppConfig } from '../../hooks/data';
@@ -33,7 +33,7 @@ export function MapModes() {
             data-testid={`mode-${m}`}
             sx={{
               flex: 1,
-              height: 44,
+              height: 48,
               px: 1.5,
               fontFamily: FONT_HEAD,
               fontWeight: 700,
@@ -69,25 +69,5 @@ export function InfraLegend() {
         </Box>
       ))}
     </Box>
-  );
-}
-
-/** Desktop: the switch with the legend of city paths in the bottom-left corner of the map. */
-export function MapModesCard() {
-  const desktop = useMediaQuery('(min-width:900px)');
-  const { data: config } = useAppConfig();
-  const showInfra = useAppStore((s) => s.showInfra);
-  const visible = useAppStore((s) => s.visibleCategories);
-  if (!desktop || !config?.cycle.available) return null;
-  const legend = showInfra && CATEGORY_ORDER.some((c) => visible[c]);
-  return (
-    <Paper elevation={3} sx={{ width: 400, maxWidth: '100%', overflow: 'hidden' }}>
-      <MapModes />
-      {legend && (
-        <Box sx={{ px: 1.25, py: 0.75, borderTop: '1.5px solid', borderColor: 'text.primary' }}>
-          <InfraLegend />
-        </Box>
-      )}
-    </Paper>
   );
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { analysePixels, collectConsoleErrors, renderedCounts, waitForMapReady } from './helpers';
+import { analysePixels, collectConsoleErrors, goHome, openMenu, openTool, renderedCounts, waitForMapReady } from './helpers';
 
 test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   const errors = collectConsoleErrors(page);
@@ -18,12 +18,12 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await expect(page.getByTestId('bottom-sheet')).toBeVisible();
   await page.screenshot({ path: 'tests/screenshots/mobile-map.png' });
   // the layer list explains route colours, incl. the white dashes for unmatched sections
-  await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
+  await openMenu(page); // opens the collapsed sheet, too
   await page.getByTestId('layers-toggle').click();
   await expect(page.getByTestId('route-colour-note')).toContainText('Neověřeno');
-  await page.getByTestId('tab-gpx').click();
+  await openTool(page, 'gpx');
   await page.getByTestId('gpx-input').setInputFiles('tests/fixtures/rullerovo-riviera.gpx');
-  // Sonner toast confirms the import, below the top bar (not covering it)
+  // Sonner toast confirms the import, below the buttons at the top of the map (not covering them)
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Načtena trasa' });
   await expect(toast).toBeVisible();
   expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(52);
@@ -40,8 +40,8 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await list.getByRole('button').first().click();
   await expect(page.getByTestId('section-detail')).toContainText('Proč:');
 
-  // the section list belongs to Plánovač/GPX only, not Statistiky
-  await page.getByTestId('tab-stats').click();
+  // the section list belongs to a route only, not to the statistics
+  await openTool(page, 'stats');
   await expect(page.getByTestId('analysis-panel')).toHaveCount(0);
 
   // collapsed sheet shows a one-line route summary; tapping it opens the sheet
@@ -54,10 +54,8 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Rozbalit panel', exact: true })).toBeVisible();
 
   // place search on the phone
-  await page.getByTestId('mobile-search-button').click();
-  await expect(page.getByTestId('mobile-search').getByRole('combobox')).toBeFocused();
-  await page.getByLabel('Zavřít hledání').click();
-  await expect(page.getByTestId('mobile-search')).toHaveCount(0);
+  await openMenu(page);
+  await expect(page.getByTestId('menu-panel').getByRole('combobox', { name: 'Hledat místo nebo adresu…' })).toBeEditable();
 
   expect(errors).toEqual([]);
 });
@@ -66,10 +64,10 @@ test('mobile planner: two taps on the map calculate the route automatically', as
   const errors = collectConsoleErrors(page);
   await page.goto('/');
   await waitForMapReady(page);
-  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
   const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
   test.skip(!cfg.routing.available, 'routing not configured');
-  await page.getByTestId('tab-planner').click();
+  await page.getByTestId('plan-trip').click();
+  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // room for tapping
   await expect(page.getByTestId('planner-hint')).toBeVisible();
   const box = (await page.getByTestId('map-container').boundingBox())!;
   // two points in central Brno, well inside the visible map above the collapsed sheet
@@ -80,20 +78,21 @@ test('mobile planner: two taps on the map calculate the route automatically', as
   await page.mouse.click(box.x + b.x, box.y + b.y);
   // no button press: the route is calculated automatically; the fixed action bar shows it
   await expect(page.getByTestId('planner-status')).toContainText(/\d+,\d km/, { timeout: 90_000 });
+  await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
   await expect(page.getByTestId('planner-actions')).toBeInViewport();
+  await page.screenshot({ path: 'tests/screenshots/mobile-auto-route.png' });
+  await page.getByTestId('plan-edit').click();
   // points get a street name instead of "Bod 1" (Nominatim reverse, only on user action)
   await expect(page.getByLabel('Název bodu 1')).not.toHaveValue('Bod 1', { timeout: 20_000 });
-  await page.screenshot({ path: 'tests/screenshots/mobile-auto-route.png' });
-  // collapsed sheet: one-line summary of the new route
+  // collapsed sheet: the header still says where and how long
   await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // one tap from half-open
-  await expect(page.getByTestId('peek-summary')).toBeVisible();
+  await expect(page.getByTestId('planner-status')).toBeInViewport();
   expect(errors).toEqual([]);
 });
 
 test('mobile: a dropped connection while routing shows a retry, and recovers', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
-  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
   const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
   test.skip(!cfg.routing.available, 'routing not configured');
   // the first route request dies mid-flight (as when iOS suspends the browser)
@@ -104,7 +103,8 @@ test('mobile: a dropped connection while routing shows a retry, and recovers', a
       await route.abort('connectionreset');
     } else await route.continue();
   });
-  await page.getByTestId('tab-planner').click();
+  await page.getByTestId('plan-trip').click();
+  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // room for tapping
   const box = (await page.getByTestId('map-container').boundingBox())!;
   const a = await page.evaluate(() => (window as any).__bceMap.project([16.6, 49.195]));
   const b = await page.evaluate(() => (window as any).__bceMap.project([16.612, 49.2]));
@@ -119,19 +119,21 @@ test('mobile: a dropped connection while routing shows a retry, and recovers', a
 test.describe('mobile: shared link + my location', () => {
   test.use({ permissions: ['geolocation'], geolocation: { latitude: 49.2003, longitude: 16.6081 } });
 
-  test('a shared link opens the planner with a share button in the action bar', async ({ page }) => {
+  test('a shared link opens the planner with the main buttons in view', async ({ page }) => {
     const errors = collectConsoleErrors(page);
     await page.goto('/?wp=16.6,49.195;16.612,49.2&n=Start|C%C3%ADl');
     await waitForMapReady(page);
     const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
     test.skip(!cfg.routing.available, 'routing not configured');
-    await expect(page.getByTestId('tab-planner')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('planner-panel')).toBeAttached();
     await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
     await expect(page.getByTestId('planner-status')).toContainText(/\d+,\d km/, { timeout: 90_000 });
     // all action-bar buttons fit on a phone screen
-    for (const id of ['calculate-route', 'planner-share-icon']) await expect(page.getByTestId(id)).toBeInViewport();
+    for (const id of ['plan-edit', 'calculate-route', 'planner-trip']) await expect(page.getByTestId(id)).toBeInViewport();
     const bar = (await page.getByTestId('planner-actions').boundingBox())!;
     expect(bar.x + bar.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+    await page.getByTestId('planner-share').scrollIntoViewIfNeeded();
+    await expect(page.getByTestId('planner-share')).toBeInViewport();
     await page.mouse.move(5, 5); // no leftover hover tooltip in the screenshot
     await page.screenshot({ path: 'tests/screenshots/mobile-shared-route.png' });
     expect(errors).toEqual([]);
@@ -140,21 +142,26 @@ test.describe('mobile: shared link + my location', () => {
   test('"my location" button sets the start', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('tab-planner').click();
+    await page.getByTestId('plan-trip').click();
     await page.getByTestId('location-start').click();
     await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(1);
     await expect(page.locator('.bce-waypoint').first()).toHaveText('S');
   });
 });
 
-test('mobile: five tabs fit, and picking a staircase lowers the sheet to show it on the map', async ({ page }) => {
+test('mobile: big targets on the home screen and in the menu; picking a staircase lowers the sheet to show it on the map', async ({ page }) => {
   await page.goto('/');
   await waitForMapReady(page);
-  await page.getByRole('button', { name: 'Sbalit panel', exact: true }).click(); // the home screen starts half open
-  for (const id of ['tab-map', 'tab-planner', 'tab-gpx', 'tab-stairs', 'tab-stats']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
-  await page.getByTestId('tab-stairs').click();
+  const height = async (id: string) => (await page.getByTestId(id).boundingBox())!.height;
+  for (const id of ['place-home', 'place-work', 'place-wall']) expect(await height(id)).toBeGreaterThanOrEqual(60);
+  expect(await height('menu-button')).toBeGreaterThanOrEqual(44);
+  // every tool is in view right after opening the menu
+  await openMenu(page);
+  for (const id of ['tool-gpx', 'tool-stairs', 'tool-stats', 'tool-settings']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
+  await goHome(page);
+  await openTool(page, 'stairs');
   await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 15 }));
-  // tapping the tab opened the sheet to half; expand it fully
+  // opening the menu left the sheet half open; expand it fully
   await page.getByRole('button', { name: 'Rozbalit panel', exact: true }).click();
   await page.getByTestId('stair-item').first().click({ timeout: 60_000 });
   const sheet = (await page.getByTestId('bottom-sheet').boundingBox())!;

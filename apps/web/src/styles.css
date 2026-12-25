@@ -15,7 +15,9 @@ body { overscroll-behavior: none; }
 .maplibregl-map { font-family: "Sofia Sans", system-ui, sans-serif; }
 /* Map controls as cells of the sheet frame; --bce-* come from the theme (day / night). */
 .maplibregl-map .maplibregl-ctrl-group:not(:empty) { background: var(--bce-paper); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--bce-ink); }
-.maplibregl-map .maplibregl-ctrl-group button { width: 32px; height: 32px; }
+/* the "Mapa" button sits above the controls */
+.maplibregl-map .maplibregl-ctrl-top-right { top: 54px; }
+.maplibregl-map .maplibregl-ctrl-group button { width: 40px; height: 40px; }
 .maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: var(--bce-icon-filter); }
 .maplibregl-map .maplibregl-ctrl-scale { background: color-mix(in srgb, var(--bce-paper) 85%, transparent); color: var(--bce-ink); border-color: var(--bce-ink); }
 .maplibregl-map .maplibregl-ctrl-attrib { font-size: 11px; }
@@ -23,6 +25,10 @@ body { overscroll-behavior: none; }
 .maplibregl-map .maplibregl-ctrl-attrib a { color: inherit; }
 .maplibregl-map .maplibregl-ctrl-attrib-button { filter: var(--bce-icon-filter); }
 @media (max-width: 899px) {
+  /* fingers: bigger buttons, and no zoom buttons (pinch or double tap) */
+  .maplibregl-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-zoom-in, .maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-zoom-out { display: none; }
+  .bce-waypoint { width: 34px; height: 34px; font-size: 16px; line-height: 30px; box-sizing: border-box; }
   .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { bottom: var(--bce-sheet-peek, 78px); }
 }
 :focus-visible { outline: 2px solid var(--bce-red); outline-offset: 2px; }

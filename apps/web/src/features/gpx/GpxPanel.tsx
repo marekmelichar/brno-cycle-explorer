@@ -149,7 +149,7 @@ export function GpxPanel() {
             <Button size="small" startIcon={<CenterFocusStrongIcon />} onClick={() => { const b = active && linesBounds(active.lines); if (b) fitTo(b); }}>
               {t('gpxPanel.zoom')}
             </Button>
-            <Button size="small" startIcon={<DownloadIcon />} onClick={exportGpx}>
+            <Button size="small" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="gpx-export">
               {t('gpxPanel.export')}
             </Button>
             <Button size="small" startIcon={<EditRoadIcon />} onClick={useInPlanner}>

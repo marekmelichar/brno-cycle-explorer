@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { collectConsoleErrors, waitForMapReady } from './helpers';
+import { collectConsoleErrors, goHome, waitForMapReady } from './helpers';
 
 test('route screen: stops, profile linked to the map, save and reopen', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.goto('/');
   await waitForMapReady(page);
-  await page.getByTestId('tab-planner').click();
+  await page.getByTestId('plan-trip').click();
   await page.getByTestId('load-example').click();
   await page.getByTestId('planner-trip').click({ timeout: 90_000 });
 
@@ -31,8 +31,8 @@ test('route screen: stops, profile linked to the map, save and reopen', async ({
   await expect(page.getByTestId('trip-save')).toHaveCount(0);
   const title = await page.getByTestId('trip-title').innerText();
   await page.getByTestId('trip-back').click();
-  await expect(page.getByTestId('tab-planner')).toHaveAttribute('aria-selected', 'true');
-  await page.getByTestId('tab-map').click();
+  await expect(page.getByTestId('planner-panel')).toBeVisible();
+  await goHome(page);
   await page.getByTestId('saved-trip').click();
   await expect(page.getByTestId('trip-title')).toHaveText(title);
   expect(errors).toEqual([]);

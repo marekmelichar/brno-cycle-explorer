@@ -16,7 +16,8 @@ import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPo
 import { DEFAULT_PLACES, MAX_PLACES, type MyPlace } from '../services/places';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
-export type SidebarTab = 'map' | 'planner' | 'gpx' | 'stats' | 'stairs';
+/** map = "where to" (home), planner = the route, menu = map and tools; the rest are tools opened from the menu. */
+export type SidebarTab = 'map' | 'planner' | 'menu' | 'gpx' | 'stats' | 'stairs';
 
 export interface StairFilters {
   minSteps: number;
@@ -79,6 +80,8 @@ export type RouteColorMode = 'smart' | 'simple' | 'slope' | 'noise';
 
 interface State {
   tab: SidebarTab;
+  /** Where the back button of the menu leads. */
+  menuFrom: { tab: SidebarTab; trip: boolean };
   basemapId: string | null;
   /** Night sheet: dark interface and, for basemaps that have one, the night map. */
   night: boolean;
@@ -118,6 +121,10 @@ interface State {
   /** Place chosen on the route screen, metres from the start. */
   tripAt: number | null;
 
+  /** The user is changing the plan: points and options are shown, taps on the map add points. */
+  planEdit: boolean;
+  /** Numbers and sections of the planned route are unfolded. */
+  planDetails: boolean;
   plannerMode: PlannerMode;
   waypoints: Waypoint[];
   manualLine: LngLat[];
@@ -155,6 +162,11 @@ interface State {
   set: (p: Partial<State>) => void;
   setTab: (t: SidebarTab) => void;
   openTrip: () => void;
+  openPlanner: (edit: boolean) => void;
+  openMenu: () => void;
+  /** One step up: tool → menu → where the menu was opened, route → home. */
+  back: () => void;
+  reverseWaypoints: () => void;
   toggleCategory: (c: InfraCategory) => void;
   setAllCategories: (v: boolean) => void;
   addWaypoint: (p: LngLat, name?: string) => void;
@@ -178,10 +190,19 @@ const defaultVisible = Object.fromEntries(CATEGORY_ORDER.map((c) => [c, CATEGORI
 let wpCounter = 0;
 export const newWaypointId = () => `wp-${Date.now().toString(36)}-${wpCounter++}`;
 
+type PlanState = Pick<State, 'waypoints' | 'roundTrip' | 'plannerMode' | 'planEdit'>;
+/** Enough points for the router. */
+export const canRoute = (s: Pick<State, 'waypoints' | 'roundTrip'>) => s.waypoints.length >= 2 || (s.roundTrip && s.waypoints.length === 1);
+/** The planner shows the points and options instead of the result. */
+export const isEditingPlan = (s: PlanState) => s.planEdit || s.plannerMode === 'manual' || !canRoute(s);
+/** A tap on the map adds a point. Never while only looking at a finished route: a stray tap would change it. */
+export const isAddingPoints = (s: PlanState & Pick<State, 'tab' | 'tripOpen'>) => s.tab === 'planner' && !s.tripOpen && isEditingPlan(s);
+
 export const useAppStore = create<State>()(
   persist(
     (set) => ({
       tab: 'map',
+      menuFrom: { tab: 'map', trip: false },
       basemapId: null,
       night: true,
       visibleCategories: defaultVisible,
@@ -204,6 +225,8 @@ export const useAppStore = create<State>()(
       analysisOpen: true,
       tripOpen: false,
       tripAt: null,
+      planEdit: false,
+      planDetails: false,
       plannerMode: 'auto',
       waypoints: [],
       manualLine: [],
@@ -231,16 +254,27 @@ export const useAppStore = create<State>()(
       set: (p) => set(p),
       setTab: (tab) => set({ tab, tripOpen: false }),
       openTrip: () => set({ tripOpen: true, tripAt: null, selectedSectionId: null, sheet: 'half' }),
+      openPlanner: (planEdit) => set({ tab: 'planner', tripOpen: false, planEdit }),
+      openMenu: () => set((s) => (s.tab === 'menu' ? {} : { tab: 'menu', menuFrom: { tab: s.tab, trip: s.tripOpen }, tripOpen: false, sheet: 'half' })),
+      back: () =>
+        set((s) => {
+          if (s.tab === 'planner') return { tab: 'map', planEdit: false };
+          if (s.tab === 'menu') return { tab: s.menuFrom.tab, tripOpen: s.menuFrom.trip && !!s.activeRoute };
+          // from a tool to the menu; the menu must not lead back to the same tool
+          if (s.tab !== 'map') return { tab: 'menu', ...(s.menuFrom.tab === 'map' || s.menuFrom.tab === 'planner' ? {} : { menuFrom: { tab: 'map' as const, trip: false } }) };
+          return {};
+        }),
+      reverseWaypoints: () => set((s) => ({ waypoints: [...s.waypoints].reverse(), candidates: [], selectedCandidateId: null, routeDirty: true })),
       toggleCategory: (c) => set((s) => ({ visibleCategories: { ...s.visibleCategories, [c]: !s.visibleCategories[c] } })),
       setAllCategories: (v) =>
         set({ visibleCategories: Object.fromEntries(CATEGORY_ORDER.map((c) => [c, c === 'not_infrastructure' ? false : v])) as Record<InfraCategory, boolean> }),
       addWaypoint: (p, name) =>
-        set((s) => ({
-          waypoints: [...s.waypoints, { id: newWaypointId(), position: p, name: name ?? `Bod ${s.waypoints.length + 1}`, autoName: name === undefined }],
-          candidates: [],
-          selectedCandidateId: null,
-          routeDirty: true,
-        })),
+        set((s) => {
+          const waypoints = [...s.waypoints, { id: newWaypointId(), position: p, name: name ?? `Bod ${s.waypoints.length + 1}`, autoName: name === undefined }];
+          // the point that completes the plan ends editing: the next thing to see is the route
+          const complete = !canRoute(s) && canRoute({ waypoints, roundTrip: s.roundTrip });
+          return { waypoints, candidates: [], selectedCandidateId: null, routeDirty: true, ...(complete ? { planEdit: false } : {}) };
+        }),
       setLocationStart: (p, name) => {
         const id = newWaypointId();
         set((s) => {

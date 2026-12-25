@@ -1,0 +1,41 @@
+import { ButtonBase } from '@mui/material';
+import LayersIcon from '@mui/icons-material/LayersOutlined';
+import { useI18n } from '../../i18n';
+import { useAppStore } from '../../store/useAppStore';
+import { FONT } from '../../theme';
+
+/** Opens the panel with everything that is not the ride itself: map modes, layers, tools, settings. */
+export function MenuButton() {
+  const { t } = useI18n();
+  const open = useAppStore((s) => s.tab === 'menu');
+  const openMenu = useAppStore((s) => s.openMenu);
+  const back = useAppStore((s) => s.back);
+  return (
+    <ButtonBase
+      onClick={open ? back : openMenu}
+      aria-expanded={open}
+      title={t('menu.title')}
+      data-testid="menu-button"
+      sx={{
+        position: 'absolute',
+        top: 10,
+        right: 10,
+        zIndex: 3,
+        height: 44,
+        px: 1.5,
+        gap: 1,
+        fontFamily: FONT,
+        fontWeight: 600,
+        fontSize: 16,
+        borderRadius: '2px',
+        bgcolor: open ? 'primary.main' : 'background.paper',
+        color: open ? 'primary.contrastText' : 'text.primary',
+        boxShadow: '0 0 0 1.5px var(--bce-ink)',
+        '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 },
+      }}
+    >
+      <LayersIcon />
+      {t('menu.button')}
+    </ButtonBase>
+  );
+}

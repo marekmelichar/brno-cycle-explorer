@@ -11,6 +11,7 @@ export function openSavedRoute(r: SavedRoute) {
     selectedCandidateId: null,
     selectedSectionId: null,
     routeDirty: false,
+    planEdit: false,
   });
   const b = linesBounds(r.lines);
   if (b) s.fitTo(b);

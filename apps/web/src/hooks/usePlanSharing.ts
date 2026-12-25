@@ -81,6 +81,7 @@ export function useSharedPlanImport() {
     const st = useAppStore.getState();
     st.set({
       tab: 'planner',
+      planEdit: false,
       sheet: 'peek', // a shared route opens on the map, not under the sheet
       plannerMode: 'auto',
       waypoints,

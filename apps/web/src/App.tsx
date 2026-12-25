@@ -1,16 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Box, IconButton, Paper, Tab, Tabs, useMediaQuery } from '@mui/material';
-import MapIcon from '@mui/icons-material/Map';
-import RouteIcon from '@mui/icons-material/Route';
-import TimelineIcon from '@mui/icons-material/Timeline';
-import BarChartIcon from '@mui/icons-material/BarChart';
-import StairsIcon from '@mui/icons-material/Stairs';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Box, IconButton, Paper, Typography, useMediaQuery } from '@mui/material';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { TopBar } from './components/TopBar';
+import { PanelHeader } from './components/PanelHeader';
 import { useI18n } from './i18n';
 import { MapView } from './features/map/MapView';
 import { HomePanel } from './features/home/HomePanel';
+import { MenuPanel } from './features/menu/MenuPanel';
+import { usePlanStatus } from './features/routing/usePlanStatus';
 import { PlannerPanel } from './features/routing/PlannerPanel';
 import { GpxPanel } from './features/gpx/GpxPanel';
 import { AnalysisPanel } from './features/gpx/AnalysisPanel';
@@ -27,19 +24,14 @@ import { useTripOpen } from './hooks/useTrip';
 import { TripPanel, TripProfilePanel } from './features/trip/TripPanel';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
-const TABS: Array<{ id: SidebarTab; label: string; short: string; icon: ReactNode }> = [
-  { id: 'map', label: 'tabs.map', short: 'tabs.mapShort', icon: <MapIcon fontSize="small" /> },
-  { id: 'planner', label: 'tabs.planner', short: 'tabs.plannerShort', icon: <RouteIcon fontSize="small" /> },
-  { id: 'gpx', label: 'tabs.gpx', short: 'tabs.gpxShort', icon: <TimelineIcon fontSize="small" /> },
-  { id: 'stairs', label: 'tabs.stairs', short: 'tabs.stairsShort', icon: <StairsIcon fontSize="small" /> },
-  { id: 'stats', label: 'tabs.stats', short: 'tabs.statsShort', icon: <BarChartIcon fontSize="small" /> },
-];
+const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stats: 'tabs.stats', stairs: 'tabs.stairs' } as const;
 
-function TabContent({ tab }: { tab: SidebarTab }) {
+function PanelContent({ tab }: { tab: SidebarTab }) {
   return (
     <>
       {tab === 'map' && <HomePanel />}
       {tab === 'planner' && <PlannerPanel />}
+      {tab === 'menu' && <MenuPanel />}
       {tab === 'gpx' && <GpxPanel />}
       {tab === 'stats' && <StatsPanel />}
       {tab === 'stairs' && <StairsPanel />}
@@ -47,34 +39,33 @@ function TabContent({ tab }: { tab: SidebarTab }) {
   );
 }
 
-function SidebarTabs({ compact }: { compact?: boolean }) {
-  const { t: tr } = useI18n();
-  const tab = useAppStore((s) => s.tab);
-  const setTab = useAppStore((s) => s.setTab);
+/** Back, title and one line of status; home and the route screen have a heading of their own. */
+function Header({ tab, children }: { tab: Exclude<SidebarTab, 'map'>; children?: ReactNode }) {
+  const { t } = useI18n();
+  const back = useAppStore((s) => s.back);
+  const plan = usePlanStatus();
+  const planner = tab === 'planner';
   return (
-    <Tabs
-      value={tab}
-      onChange={(_, v) => setTab(v)}
-      variant="fullWidth"
-      aria-label={tr('app.tabsLabel')}
-      sx={{ borderBottom: '1px solid', borderColor: 'divider', flexShrink: 0 }}
+    <PanelHeader
+      title={planner ? plan.title : t(TITLES[tab])}
+      status={planner && <Typography noWrap color="text.secondary" role="status" data-testid="planner-status" sx={{ fontSize: 16, lineHeight: 1.2 }}>{plan.status}</Typography>}
+      onBack={back}
     >
-      {TABS.map((t) => (
-        <Tab
-          key={t.id}
-          value={t.id}
-          icon={t.icon as React.ReactElement}
-          iconPosition={compact ? 'start' : 'top'}
-          label={tr(compact ? t.short : t.label)}
-          id={`tab-${t.id}`}
-          aria-controls="sidebar-panel"
-          data-testid={`tab-${t.id}`}
-          // 5 tabs on a 360–412 px phone: drop MUI's 90 px minimum width
-          sx={compact ? { gap: 0.5, fontSize: 16, minHeight: 48, minWidth: 0, px: 0.5, "& .MuiTab-iconWrapper": { mr: 0 } } : { gap: 0.25, fontSize: 15.5, lineHeight: 1.05, minHeight: 58, py: 0.75, "& .MuiTab-iconWrapper": { mb: 0.25 } }}
-        />
-      ))}
-    </Tabs>
+      {children}
+    </PanelHeader>
   );
+}
+
+/** The panel changed under a keyboard or screen reader user: continue in the new one, not at the top of the page. */
+function usePanelFocus(panel: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef(panel);
+  useEffect(() => {
+    if (last.current === panel) return;
+    last.current = panel;
+    if (!document.activeElement || document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, [panel]);
+  return ref;
 }
 
 function useWindowDrop() {
@@ -120,25 +111,49 @@ export function App() {
   const setSheet = (v: 'peek' | 'half' | 'full') => useAppStore.getState().set({ sheet: v });
   const trip = useTripOpen();
   const hasSummary = !!useActiveAnalysis();
-  // collapsed sheet = handle (30) + tabs (48) [+ route summary (44)]
-  // the route screen has no tabs
-  const peekHeight = (hasSummary ? 122 : 78) - (trip ? 48 : 0);
+  // home and the route screen start with their own content, under a row with the handle only
+  const plain = trip || tab === 'map';
+  // the planner says the length in its header
+  const summary = hasSummary && (trip || tab !== 'planner');
+  // collapsed sheet = first row [+ route summary]
+  const peekHeight = (plain ? 44 : 60) + (summary ? 44 : 0);
+  // sections of the route: always for a file, on demand for a plan, never over other panels
+  const sections = useAppStore((s) => s.tab === 'gpx' || (s.tab === 'planner' && s.activeRoute?.kind !== 'gpx' && (s.planDetails || s.selectedSectionId !== null)));
+  const panelKey = trip ? 'trip' : tab;
+  const panelRef = usePanelFocus(panelKey);
   useEffect(() => {
     // keep the map's bottom controls (scale, attribution) above the collapsed sheet
     document.documentElement.style.setProperty('--bce-sheet-peek', `${peekHeight}px`);
   }, [peekHeight]);
   const drop = useWindowDrop();
   useSharedPlanImport();
+  const move = (v: 'peek' | 'half' | 'full') => (e: MouseEvent) => {
+    e.stopPropagation();
+    setSheet(v);
+  };
+  const sheetButtons = (
+    <>
+      {sheet !== 'peek' && (
+        <IconButton aria-label={t('app.collapsePanel')} onClick={move('peek')} sx={{ width: 44, height: 44, color: 'text.primary' }}>
+          <ExpandMoreIcon />
+        </IconButton>
+      )}
+      {sheet !== 'full' && (
+        <IconButton aria-label={t('app.expandPanel')} onClick={move(sheet === 'peek' ? 'half' : 'full')} sx={{ width: 44, height: 44, color: 'text.primary' }}>
+          <ExpandLessIcon />
+        </IconButton>
+      )}
+    </>
+  );
 
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', overflow: 'hidden' }}>
-      <TopBar />
       {desktop ? (
         <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
           <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
-            {!trip && <SidebarTabs />}
-            <Box key={trip ? 'trip' : 'tabs'} id="sidebar-panel" {...(trip ? {} : { role: 'tabpanel', 'aria-labelledby': `tab-${tab}` })} sx={{ flex: 1, overflow: 'auto' }}>
-              {trip ? <TripPanel /> : <TabContent tab={tab} />}
+            {!trip && tab !== 'map' && <Header tab={tab} />}
+            <Box key={panelKey} ref={panelRef} tabIndex={-1} id="sidebar-panel" sx={{ flex: 1, overflow: 'auto', '&:focus': { outline: 'none' } }}>
+              {trip ? <TripPanel /> : <PanelContent tab={tab} />}
             </Box>
             <SidebarResizer />
           </Box>
@@ -147,7 +162,7 @@ export function App() {
               <MapView />
               {drop.dragging && <DropOverlay />}
             </Box>
-            {trip ? <TripProfilePanel /> : <AnalysisPanel />}
+            {trip ? <TripProfilePanel /> : sections && <AnalysisPanel />}
           </Box>
         </Box>
       ) : (
@@ -162,60 +177,35 @@ export function App() {
               left: 0,
               right: 0,
               bottom: 0,
-              height: sheet === 'peek' ? peekHeight : sheet === 'half' ? '48%' : '88%',
+              height: sheet === 'peek' ? peekHeight : sheet === 'half' ? '52%' : '88%',
               transition: 'height .25s ease',
-              borderTopLeftRadius: 16,
-              borderTopRightRadius: 16,
-              borderBottomLeftRadius: 0,
-              borderBottomRightRadius: 0,
+              // not 0: with a fully square sheet Chromium without a GPU drops the map canvas above it
+              borderRadius: '2px 2px 0 0',
+              borderTop: '2px solid',
+              borderColor: 'text.primary',
               display: 'flex',
               flexDirection: 'column',
               zIndex: 4,
               pb: 'env(safe-area-inset-bottom)',
             }}
           >
-            <Box
-              sx={{ display: 'flex', alignItems: 'center', height: 30, px: 1, cursor: 'pointer', flexShrink: 0 }}
-              onClick={() => setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek')}
-            >
-              <Box sx={{ width: sheet === 'half' ? 68 : 34 }} />
-              <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-                <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: 'text.secondary' }} />
+            {plain ? (
+              <Box sx={{ display: 'flex', alignItems: 'center', height: 44, px: 0.5, cursor: 'pointer', flexShrink: 0 }} onClick={() => setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek')}>
+                <Box sx={{ width: sheet === 'half' ? 88 : 44 }} />
+                <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+                  <Box sx={{ width: 40, height: 4, bgcolor: 'text.secondary' }} />
+                </Box>
+                {sheetButtons}
               </Box>
-              {sheet !== 'peek' && (
-                <IconButton
-                  size="small"
-                  aria-label={t('app.collapsePanel')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSheet('peek');
-                  }}
-                >
-                  <ExpandMoreIcon />
-                </IconButton>
-              )}
-              {sheet !== 'full' && (
-                <IconButton
-                  size="small"
-                  aria-label={t('app.expandPanel')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSheet(sheet === 'peek' ? 'half' : 'full');
-                  }}
-                >
-                  <ExpandLessIcon />
-                </IconButton>
-              )}
-            </Box>
-            {sheet === 'peek' && <RouteSummaryBar onOpen={() => setSheet('half')} />}
-            {!trip && (
-              <Box onClick={() => sheet === 'peek' && setSheet('half')}>
-                <SidebarTabs compact />
+            ) : (
+              <Box onClick={() => sheet === 'peek' && setSheet('half')} sx={{ flexShrink: 0 }}>
+                <Header tab={tab as Exclude<SidebarTab, 'map'>}>{sheetButtons}</Header>
               </Box>
             )}
-            <Box key={trip ? 'trip' : 'tabs'} id="sidebar-panel" role={trip ? undefined : 'tabpanel'} sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
-              {trip ? <TripPanel /> : <TabContent tab={tab} />}
-              {!trip && (tab === 'planner' || tab === 'gpx') && <AnalysisPanel />}
+            {sheet === 'peek' && summary && <RouteSummaryBar onOpen={() => setSheet('half')} />}
+            <Box key={panelKey} ref={panelRef} tabIndex={-1} id="sidebar-panel" sx={{ flex: 1, overflow: 'auto', minHeight: 0, '&:focus': { outline: 'none' } }}>
+              {trip ? <TripPanel /> : <PanelContent tab={tab} />}
+              {!trip && sections && <AnalysisPanel />}
             </Box>
           </Paper>
         </Box>

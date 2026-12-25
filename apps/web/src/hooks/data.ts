@@ -30,6 +30,12 @@ export function useInfrastructure() {
   });
 }
 
+/** The city data is missing or its last update failed. */
+export function useInfraProblem(): boolean {
+  const { data, error } = useInfrastructure();
+  return !!error || (!!data && !data.meta.refreshing && (data.meta.featureCount === 0 || !!data.meta.lastError));
+}
+
 export function useRefreshInfrastructure() {
   const qc = useQueryClient();
   return useMutation({

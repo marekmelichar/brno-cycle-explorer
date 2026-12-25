@@ -15,12 +15,14 @@ test.describe('share link + start from my location', () => {
     const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
 
     // the plan is in the planner, the address bar is clean again
+    await page.getByTestId('plan-edit').click();
     await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(2);
     await expect(page.getByLabel('Název bodu 1')).toHaveValue('Start testu');
     await expect(page.getByLabel('Název bodu 2')).toHaveValue('Cíl testu');
     await expect(page.getByLabel('Typ jízdy')).toContainText('Sportovní jízda');
     await expect(page.getByLabel('Preference trasy')).toContainText('Nejkratší trasa');
     expect(new URL(page.url()).search).toBe('');
+    await page.getByTestId('plan-done').click();
 
     test.skip(!cfg.routing.available, 'routing not configured');
     // recalculated automatically, no button press
@@ -39,7 +41,7 @@ test.describe('share link + start from my location', () => {
     // the copied link works in a fresh tab
     const other = await context.newPage();
     await other.goto(link);
-    await expect(other.getByTestId('waypoint-list').locator('li')).toHaveCount(2);
+    await expect(other.locator('.bce-waypoint')).toHaveCount(2);
     await expect(other.getByTestId('planner-status')).toContainText(/\d+,\d km/, { timeout: 90_000 });
     expect(errors).toEqual([]);
   });
@@ -48,7 +50,7 @@ test.describe('share link + start from my location', () => {
     const errors = collectConsoleErrors(page);
     await page.goto('/?wp=abc&ride=sport');
     await waitForMapReady(page);
-    await expect(page.getByTestId('tab-map')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('home-panel')).toBeVisible();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'z odkazu' })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -57,7 +59,7 @@ test.describe('share link + start from my location', () => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('tab-planner').click();
+    await page.getByTestId('plan-trip').click();
     await page.getByTestId('location-start').click();
     await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(1);
     await expect(page.locator('.bce-waypoint').first()).toHaveText('S');
@@ -70,6 +72,7 @@ test.describe('share link + start from my location', () => {
     expect(await page.evaluate(() => (window as any).__bceMap.getZoom())).toBeCloseTo(15, 1);
     const b = await page.evaluate(() => (window as any).__bceMap.project([16.6115, 49.2012]));
     await page.mouse.click(box.x + b.x, box.y + b.y);
+    await page.getByTestId('plan-edit').click();
     await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(2);
 
     // a new location replaces the old location start instead of adding a point
@@ -87,7 +90,7 @@ test.describe('share link + start from my location', () => {
     });
     await page.goto('/');
     await waitForMapReady(page);
-    await page.getByTestId('tab-planner').click();
+    await page.getByTestId('plan-trip').click();
     await page.getByTestId('location-start').click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Přístup k poloze je zakázán' })).toBeVisible();
     await expect(page.getByTestId('waypoint-list').locator('li')).toHaveCount(0);

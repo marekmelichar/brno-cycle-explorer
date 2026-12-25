@@ -29,7 +29,7 @@ export function LegendStack({ children }: { children: ReactNode }) {
         alignItems: 'flex-start',
         pointerEvents: 'none',
         '& > *': { pointerEvents: 'auto' },
-        ...(mobile ? { top: 52, flexDirection: 'column', width: 'calc(100% - 80px)' } : { bottom, flexDirection: 'column-reverse' }),
+        ...(mobile ? { top: 62, flexDirection: 'column', width: 'calc(100% - 80px)' } : { bottom, flexDirection: 'column-reverse' }),
       }}
     >
       {children}
