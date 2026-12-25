@@ -100,8 +100,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   engines, both over the real OSM network, selectable in the plan options ("Směrovač"):
   - **BRouter** (default): custom variants of BRouter's trekking profile, changing only its
     documented parameters (`avoid_unsafe`, `consider_traffic`, `consider_noise`, `consider_river`,
-    `uphillcost`, rider power for the time estimate), uploaded to the server, plus built-in
-    profiles (`safety`, `trekking`, `fastbike`, `shortest`) and alternatives. BRouter also returns
+    `uphillcost`, rider power for the time estimate), uploaded to the server (`safety` is one of
+    them: the official image does not have it), plus built-in profiles (`trekking`, `fastbike`,
+    `shortest`) and alternatives. BRouter also returns
     the **OSM tags of every way** on the route: sections with no municipal record are described
     as e.g. "Neověřeno · OSM: klidná ulice, asfalt", and the planner shows the unverified length
     by OSM way class. These are labelled as OSM data, never as official records.

@@ -11,7 +11,7 @@ export interface BrouterVariant {
   label: string;
   /** Language-neutral id, translated in the UI */
   code: string;
-  /** Built-in profile name on the server, OR a custom profile = trekking + `assigns`. */
+  /** Built-in profile name (it must exist in the official BRouter image too), OR a custom profile = trekking + `assigns`. */
   builtin?: string;
   assigns?: Assigns;
   alternatives?: number;
@@ -39,6 +39,12 @@ const RIDER: Record<RideType, Assigns> = {
 };
 
 /**
+ * BRouter's "safety" profile: trekking with this one switch. brouter.de has it as a built-in profile,
+ * the official image (our own server) does not, so it is uploaded like the other custom variants.
+ */
+const SAFETY: Assigns = { avoid_unsafe: true };
+
+/**
  * Variants per preference. Custom variants change only documented trekking parameters:
  * avoid_unsafe (avoid standard roads), consider_traffic / consider_noise / consider_river,
  * uphillcost/uphillcutoff (climbing), bikerPower/totalMass (travel time).
@@ -50,12 +56,12 @@ export function brouterVariants(pref: RoutePreference, ride: RideType): BrouterV
       return [
         { label: 'BRouter: klidná trasa (mimo silnice, u řek, v tichu)', code: 'brouter.pleasant', assigns: { ...r, avoid_unsafe: true, consider_traffic: true, consider_noise: true, consider_river: true }, alternatives: 1 },
         { label: 'BRouter: mimo silnice', code: 'brouter.quiet', assigns: { ...r, avoid_unsafe: true, consider_traffic: true } },
-        { label: 'BRouter: profil safety', code: 'brouter.safety', builtin: 'safety' },
+        { label: 'BRouter: profil safety', code: 'brouter.safety', assigns: SAFETY },
       ];
     case 'min_roads':
       return [
         { label: 'BRouter: mimo silnice', code: 'brouter.quiet', assigns: { ...r, avoid_unsafe: true, consider_traffic: true }, alternatives: 1 },
-        { label: 'BRouter: profil safety', code: 'brouter.safety', builtin: 'safety' },
+        { label: 'BRouter: profil safety', code: 'brouter.safety', assigns: SAFETY },
       ];
     case 'min_climb':
       return [
