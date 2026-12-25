@@ -63,7 +63,10 @@ test('ride: moving the map stops following, one button returns; stops and profil
   await page.mouse.down();
   await page.mouse.move(120, 330, { steps: 5 });
   await page.mouse.up();
-  await page.getByTestId('ride-follow').click();
+  const follow = page.getByTestId('ride-follow');
+  await expect(follow).toHaveText(''); // an icon only, the name is for screen readers
+  await expect(follow).toHaveAccessibleName('Sledovat mě');
+  await follow.click();
   await expect(page.getByTestId('ride-follow')).toHaveCount(0);
   await page.getByTestId('ride-end').click();
   await expect(page.getByTestId('trip-panel')).toBeVisible();
