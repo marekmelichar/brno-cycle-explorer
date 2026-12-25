@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
+import RouteIcon from '@mui/icons-material/AltRoute';
 import type { TFunction } from 'i18next';
 import { useRideTracking, useWakeLock, endRide } from '../../hooks/useRide';
+import { roundMetres, useNavigation, useReroute, type Navigation } from '../../hooks/useNavigation';
 import { useTrip, type Trip } from '../../hooks/useTrip';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtInt, fmtKm } from '../../services/format';
@@ -9,6 +11,7 @@ import { rideTime, routeDestination } from '../../services/places';
 import { remaining, type Ride } from '../../services/ride';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT_HEAD } from '../../theme';
+import { TurnIcon } from './TurnIcon';
 import { PLATE, PLATE_INK } from '../trip/TripProfile';
 
 const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
@@ -51,6 +54,27 @@ function RideProfile({ trip, d }: { trip: Trip; d: number | null }) {
   );
 }
 
+/** The next turn: which way, how far and into which street. */
+function NextTurn({ nav }: { nav: Navigation }) {
+  const { t } = useI18n();
+  const { turn, distance, way, then } = nav;
+  return (
+    <Box data-testid="ride-turn" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+      <TurnIcon turn={turn} size={84} label={t(`ride.turn.${turn.kind}`, { n: turn.exit })} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box data-testid="ride-turn-distance" sx={{ ...HEAD, fontSize: 'clamp(48px, 17vw, 68px)', lineHeight: 0.95, whiteSpace: 'nowrap' }}>{distance < 15 ? t('ride.now') : distance < 975 ? `${roundMetres(distance)} m` : fmtKm(distance)}</Box>
+        {way && <Box data-testid="ride-turn-way" sx={{ fontSize: 22, fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{way}</Box>}
+      </Box>
+      {then && (
+        <Box data-testid="ride-turn-then" sx={{ textAlign: 'center', fontSize: 15, fontWeight: 600, lineHeight: 1.2 }}>
+          {t('ride.then')}
+          <TurnIcon turn={then} size={40} label={t(`ride.turn.${then.kind}`, { n: then.exit })} />
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 /** One line under the numbers: a problem with the position first, then the climbing ahead. */
 function statusText(ride: Ride, gain: number | null, finished: boolean, t: TFunction): { text: string; problem: boolean } {
   if (ride.signal !== 'ok') return { text: t(`ride.signal.${ride.signal}`), problem: ride.signal !== 'waiting' };
@@ -71,6 +95,8 @@ export function RidePanel() {
   const box = useRef<HTMLDivElement>(null);
   useRideTracking(trip, attempt);
   useWakeLock();
+  const { hasTurns, next } = useNavigation(trip);
+  const { reroute, rerouting } = useReroute(trip);
   const shown = !!trip && !!ride;
   useEffect(() => {
     const el = box.current;
@@ -82,14 +108,24 @@ export function RidePanel() {
   }, [shown]);
   if (!trip || !ride) return null;
   const left = remaining(trip, ride.d);
+  const finished = left.finished;
   const status = statusText(ride, left.gain, left.finished, t);
   const dest = trip.route.kind === 'gpx' ? null : routeDestination(places, waypoints);
   const kind = dest && dest.name === null ? dest.kind : 'other';
+  const canReroute = ride.signal === 'ok' && !ride.onRoute && trip.route.kind === 'calculated';
   const retry = ride.signal === 'denied' || ride.signal === 'unavailable';
   return (
     <Box ref={box} data-testid="ride-panel" sx={{ px: 2.5, pt: 2, pb: 2.5 }}>
-      {left.finished ? (
+      {next && !finished && <NextTurn nav={next} />}
+      {finished ? (
         <Typography component="h1" data-testid="ride-finished" sx={{ ...HEAD, fontSize: 64 }}>{t('ride.finished')}</Typography>
+      ) : hasTurns ? (
+        // the turn is the headline; what is left fits one line under it
+        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, ...(next ? { mt: 1.5, pt: 1.25, borderTop: '1.5px solid', borderColor: 'divider' } : {}) }}>
+          <Typography component="h1" color="text.secondary" sx={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.2 }}>{t(`ride.to.${kind}`)}</Typography>
+          <Box data-testid="ride-left" sx={{ ...HEAD, fontSize: 34, whiteSpace: 'nowrap' }}>{fmtKm(left.distance)}</Box>
+          <Box data-testid="ride-time" sx={{ ...HEAD, fontSize: 34, whiteSpace: 'nowrap' }}>~{fmtDuration(rideTime(left.distance))}</Box>
+        </Box>
       ) : (
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 2 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -101,8 +137,13 @@ export function RidePanel() {
       )}
       <RideProfile trip={trip} d={ride.d} />
       <Typography role="status" data-testid="ride-status" sx={{ mt: 1.25, fontSize: 20, lineHeight: 1.25, fontWeight: 700, ...(status.problem ? { pl: 1.25, borderLeft: '5px solid', borderColor: 'secondary.main' } : {}) }}>{status.text}</Typography>
+      {canReroute && (
+        <Button variant="contained" fullWidth startIcon={<RouteIcon />} disabled={rerouting} onClick={reroute} data-testid="ride-reroute" sx={{ ...HEAD, mt: 1.5, minHeight: 60, fontSize: 26 }}>
+          {t(rerouting ? 'ride.rerouting' : 'ride.reroute')}
+        </Button>
+      )}
       {retry && <Button variant="outlined" fullWidth onClick={() => setAttempt(attempt + 1)} data-testid="ride-retry" sx={{ mt: 1.5, minHeight: 56, fontSize: 18 }}>{t('ride.retry')}</Button>}
-      {left.finished && <Button variant="contained" fullWidth onClick={endRide} data-testid="ride-done" sx={{ ...HEAD, mt: 1.5, minHeight: 60, fontSize: 28 }}>{t('ride.end')}</Button>}
+      {finished && <Button variant="contained" fullWidth onClick={endRide} data-testid="ride-done" sx={{ ...HEAD, mt: 1.5, minHeight: 60, fontSize: 28 }}>{t('ride.end')}</Button>}
     </Box>
   );
 }

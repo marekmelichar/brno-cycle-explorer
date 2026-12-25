@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { haversine, interpolate, type ExposureClass } from '@bce/geo';
 import type { AppConfig, LngLat, RouteCandidate } from '@bce/shared';
+import type { ActiveRoute } from '../store/useAppStore';
 import { fmtDistance } from './format';
 
 /** Candidate variant label in the UI language (server sends Czech text + a language-neutral code). */
@@ -129,3 +130,16 @@ export function labelPoints(lines: LngLat[][]): LngLat[] {
     return best;
   });
 }
+
+/** The calculated variant as the route shown on the map. */
+export const routeOfCandidate = (c: RouteCandidate, t: TFunction): ActiveRoute => ({
+  kind: 'calculated',
+  name: t('planner.plannedName'),
+  lines: [c.coordinates],
+  elevations: c.elevation,
+  meta: { variant: variantLabel(c, t) },
+  osm: c.osm ?? null,
+  engineDistance: c.distance,
+  turns: c.turns ?? null,
+  variantCode: c.variantCode,
+});

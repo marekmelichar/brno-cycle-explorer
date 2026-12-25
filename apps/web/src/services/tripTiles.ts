@@ -36,7 +36,7 @@ const REF_SHARE = 0.15;
 const MAX_TILES = 250;
 
 /** Position in tile units: x/y of the tile plus the fraction inside it. */
-function tilePos([lng, lat]: LngLat, z: number): [number, number] {
+export function tilePos([lng, lat]: LngLat, z: number): [number, number] {
   const n = 2 ** z;
   const r = (lat * Math.PI) / 180;
   return [((lng + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n];
@@ -44,11 +44,11 @@ function tilePos([lng, lat]: LngLat, z: number): [number, number] {
 
 type Props = Record<string, string | number | boolean>;
 /** Properties of the line nearest to each point (tile units), or null when none is within `within`. */
-function nearestLines(layer: VectorTileLayer | undefined, pts: Array<[number, number]>, within: number): Array<Props | null> {
+export function nearestLines(layer: VectorTileLayer | undefined, pts: Array<[number, number]>, within: number, accept?: (p: Props) => boolean): Array<Props | null> {
   const best = pts.map(() => ({ off: within, props: null as Props | null }));
   for (let f = 0; f < (layer?.length ?? 0); f++) {
     const feature = layer!.feature(f);
-    if (feature.type !== 2) continue;
+    if (feature.type !== 2 || (accept && !accept(feature.properties))) continue;
     for (const line of feature.loadGeometry())
       for (let i = 1; i < line.length; i++) {
         const a = line[i - 1];

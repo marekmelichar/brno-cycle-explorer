@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useMediaQuery } from '@mui/material';
 import { advanceRide, forgetRide, newRide, readStoredRide, storeRide, type RideSignal } from '../services/ride';
+import { unlockSpeech } from '../services/rideVoice';
 import { linesBounds } from '../services/geometry';
 import { useAppStore } from '../store/useAppStore';
 import type { Trip } from './useTrip';
@@ -32,7 +33,7 @@ export function useRideTracking(trip: Trip | null, attempt: number) {
         set({ ride });
         if (s.activeRoute && Date.now() - saved.current > 10_000) {
           saved.current = Date.now();
-          storeRide({ route: s.activeRoute, waypoints: s.waypoints, d: ride.d });
+          storeRide({ route: s.activeRoute, waypoints: s.waypoints, d: ride.d, targets: ride.targets, planned: ride.planned });
         }
       },
       (e) => signal(e.code !== 1 && useAppStore.getState().ride?.fix ? 'lost' : ERRORS[e.code] ?? 'unavailable'),
@@ -70,6 +71,7 @@ export function useWakeLock() {
 export function startRide() {
   const s = useAppStore.getState();
   if (!s.activeRoute) return;
+  if (s.rideVoice) unlockSpeech();
   s.set({ ride: newRide(s.tripOpen), tripOpen: true, tripAt: null, selectedSectionId: null, selectedFeatureId: null, cycleDetail: null });
   storeRide({ route: s.activeRoute, waypoints: s.waypoints, d: null });
 }
@@ -77,8 +79,9 @@ export function startRide() {
 export function endRide() {
   const s = useAppStore.getState();
   forgetRide();
-  s.set({ ride: null, tripOpen: !!s.ride?.fromTrip, sheet: 'half' });
-  const b = s.activeRoute && linesBounds(s.activeRoute.lines);
+  const route = s.ride?.planned ?? s.activeRoute;
+  s.set({ ride: null, activeRoute: route, tripOpen: !!s.ride?.fromTrip, sheet: 'half' });
+  const b = route && linesBounds(route.lines);
   if (b) s.fitTo(b);
 }
 
@@ -91,6 +94,6 @@ export function useRideRecovery() {
     const r = readStoredRide();
     // a shared link opened in the same tab is a new plan
     if (!r || useAppStore.getState().waypoints.length) return;
-    useAppStore.getState().set({ tab: 'planner', activeRoute: r.route, waypoints: r.waypoints, routeDirty: false, tripOpen: true, ride: newRide(true, r.d) });
+    useAppStore.getState().set({ tab: 'planner', activeRoute: r.route, waypoints: r.waypoints, routeDirty: false, tripOpen: true, ride: newRide(true, r.d, { targets: r.targets ?? null, planned: r.planned ?? null }) });
   }, []);
 }

@@ -165,6 +165,20 @@ export interface OsmInterval {
   tags: Record<string, string>;
 }
 
+export type TurnKind =
+  | 'left' | 'slight_left' | 'sharp_left' | 'keep_left'
+  | 'right' | 'slight_right' | 'sharp_right' | 'keep_right'
+  | 'uturn' | 'roundabout';
+
+/** A place where the rider has to do something; everywhere else the way goes on. */
+export interface RouteTurn {
+  /** Index of the vertex in the coordinates of the route. */
+  i: number;
+  kind: TurnKind;
+  /** Which exit of a roundabout. */
+  exit?: number;
+}
+
 export interface RouteCandidate {
   id: string;
   /** Description of how the candidate was produced (e.g. engine parameters), Czech */
@@ -183,6 +197,8 @@ export interface RouteCandidate {
   provider: string;
   /** OSM way tags along the route (BRouter only); null when the engine does not report them. */
   osm?: OsmInterval[] | null;
+  /** Turn instructions (BRouter only). */
+  turns?: RouteTurn[] | null;
   /** Share of the route below 55 dB / at 65 dB and more (traffic noise); absent without noise data. */
   noise?: { quietShare: number; loudShare: number } | null;
 }

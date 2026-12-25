@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { analyzeRoute, elevationStats, haversine, scoreRoute } from '@bce/geo';
 import type { LngLat, RouteCandidate, RouteResponse } from '@bce/shared';
 import { api, ApiError, apiErrorText } from '../services/api';
-import { variantLabel } from '../services/variant';
+import { routeOfCandidate } from '../services/variant';
 import { linesBounds } from '../services/geometry';
 import { ARRIVED_M } from '../services/places';
 import { nameWaypoint } from '../services/waypointNames';
@@ -74,7 +74,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const selectCandidate = (c: RouteCandidate) => {
     useAppStore.getState().set({
       selectedCandidateId: c.id,
-      activeRoute: { kind: 'calculated', name: t('planner.plannedName'), lines: [c.coordinates], elevations: c.elevation, meta: { variant: variantLabel(c, t) }, osm: c.osm ?? null, engineDistance: c.distance },
+      activeRoute: routeOfCandidate(c, t),
       selectedSectionId: null,
       analysisOpen: false, // planner: map first, section table on demand
     });

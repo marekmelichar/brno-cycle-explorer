@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrouterProvider, applyAssigns, brouterVariants, isPublicBrouter, messagesToIntervals, parseBrouterTrack } from '../src/adapters/routing/brouter';
+import { BrouterProvider, applyAssigns, brouterVariants, isPublicBrouter, hintsToTurns, messagesToIntervals, parseBrouterTrack } from '../src/adapters/routing/brouter';
 import { TREKKING_PROFILE } from '../src/adapters/routing/brouter-trekking-profile';
 import { MultiRoutingProvider } from '../src/adapters/routing/multi';
 import { parseEngines } from '../src/config';
@@ -55,6 +55,13 @@ describe('BRouter response parsing', () => {
     ]);
     expect(messagesToIntervals(undefined)).toEqual([]);
     expect(messagesToIntervals([['Longitude']])).toEqual([]);
+  });
+  it('turns voice hints into turn instructions and leaves out what is no turn', () => {
+    const hints = [[0, 2, 0, 5, -90], [1, 2, 0, 12, -102], [4, 1, 0, 155, -2], [6, 3, 0, 98, -7], [9, 6, 0, 807, 47], [12, 13, 2, 60, 80], [14, 14, -3, 60, -80], [16, 18, 0, 9, 20], [18, 16, 0, 9, 0], [20, 15, 0, 9, 180], [29, 5, 0, 9, 90]];
+    expect(hintsToTurns(hints, 30)).toEqual([
+      { i: 1, kind: 'left' }, { i: 9, kind: 'slight_right' }, { i: 12, kind: 'roundabout', exit: 2 }, { i: 14, kind: 'roundabout', exit: 3 }, { i: 16, kind: 'keep_right' }, { i: 20, kind: 'uturn' },
+    ]);
+    expect(hintsToTurns(undefined, 30)).toEqual([]);
   });
   it('parses geometry, elevation, length and time', () => {
     const t = parseBrouterTrack(track() as never);

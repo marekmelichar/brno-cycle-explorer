@@ -2,8 +2,12 @@ import { useEffect, useRef } from 'react';
 import { ButtonBase } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
+import VolumeOffIcon from '@mui/icons-material/VolumeOff';
+import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import maplibregl, { type Map as MlMap } from 'maplibre-gl';
 import { endRide, useRiding } from '../../hooks/useRide';
+import { useNotify } from '../../components/Notifier';
+import { canSpeak, speak, stopSpeech } from '../../services/rideVoice';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT } from '../../theme';
@@ -18,7 +22,9 @@ const button = {
 
 /** The rider on the map: the map turns so that the way ahead is up, until the user moves it. */
 function Rider({ map }: { map: MlMap }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const notify = useNotify();
+  const voice = useAppStore((s) => s.rideVoice);
   const ride = useAppStore((s) => s.ride)!;
   const marker = useRef<maplibregl.Marker | null>(null);
   /** Kept through every move: a new position interrupts the previous move before it reaches it. */
@@ -76,6 +82,21 @@ function Rider({ map }: { map: MlMap }) {
         <CloseIcon />
         {t('ride.end')}
       </ButtonBase>
+      <ButtonBase
+        onClick={() => {
+          const on = !voice;
+          useAppStore.getState().set({ rideVoice: on });
+          if (!on) stopSpeech();
+          else if (canSpeak(lang)) speak(t('ride.voiceOn'), lang);
+          else notify(t('ride.noVoice'), 'info');
+        }}
+        aria-pressed={voice}
+        aria-label={t('ride.voice')}
+        data-testid="ride-voice"
+        sx={{ ...button, right: 12, width: 56, bgcolor: 'background.paper', color: 'text.primary' }}
+      >
+        {voice ? <VolumeUpIcon /> : <VolumeOffIcon />}
+      </ButtonBase>
       {fix && !follow && (
         <ButtonBase
           onClick={() => {
@@ -83,7 +104,7 @@ function Rider({ map }: { map: MlMap }) {
             setFollow(true);
           }}
           data-testid="ride-follow"
-          sx={{ ...button, right: 12, px: 2, bgcolor: 'primary.main', color: 'primary.contrastText' }}
+          sx={{ ...button, top: 80, right: 12, px: 2, bgcolor: 'primary.main', color: 'primary.contrastText' }}
         >
           <MyLocationIcon />
           {t('ride.follow')}

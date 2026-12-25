@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { destination, samplePoints } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
-import { advanceRide, forgetRide, newRide, readStoredRide, remaining, storeRide, type Fix } from '../src/services/ride';
+import { advanceRide, forgetRide, newRide, readStoredRide, remaining, remainingTargets, rideTargets, storeRide, type Fix } from '../src/services/ride';
 
 const mem = new Map<string, string>();
 vi.stubGlobal('sessionStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) });
@@ -36,6 +36,29 @@ describe('ride', () => {
     expect(half.gain).toBeLessThan(60);
     expect(remaining(trip, 1980)).toMatchObject({ finished: true });
     expect(remaining({ ...trip, gain: null }, 0).gain).toBeNull();
+  });
+});
+
+describe('recalculating from the current place', () => {
+  const wp = (d: number) => ({ id: `${d}`, position: east(d, 20), name: '', autoName: false });
+  it('leads through what is still ahead', () => {
+    const targets = rideTargets(points, [wp(0), wp(500), wp(1500), wp(2000)]);
+    expect(targets).toHaveLength(3);
+    expect(remainingTargets(points, targets, 100)).toEqual(targets);
+    expect(remainingTargets(points, targets, 700)).toEqual(targets.slice(1));
+    expect(remainingTargets(points, targets, 1900)).toEqual(targets.slice(2));
+    expect(remainingTargets(points, targets, null)).toEqual(targets);
+  });
+  it('keeps the shape of a loop, which has only a start', () => {
+    const targets = rideTargets(points, [wp(0)]);
+    expect(targets).toHaveLength(7);
+    expect(remainingTargets(points, targets, 1000)).toHaveLength(4);
+  });
+  it('a round trip through more points ends at its start', () => {
+    const there = samplePoints([[START, east(1000), START]], 25);
+    const targets = rideTargets(there, [wp(0), wp(1000)]);
+    expect(targets).toHaveLength(2);
+    expect(remainingTargets(there, targets, 1200)).toHaveLength(1);
   });
 });
 
