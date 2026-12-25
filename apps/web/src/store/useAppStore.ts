@@ -62,6 +62,8 @@ export interface SavedRoute {
   /** Missing for routes saved before the home screen existed. */
   elevations?: Array<number | null> | null;
   distance?: number;
+  /** Way tags for the surface on the route screen; missing for older routes and other engines. */
+  osm?: OsmInterval[] | null;
 }
 
 export interface GpxInfo {
@@ -111,6 +113,10 @@ interface State {
   activeRoute: ActiveRoute | null;
   selectedSectionId: number | null;
   analysisOpen: boolean;
+  /** The route screen covers the current panel. */
+  tripOpen: boolean;
+  /** Place chosen on the route screen, metres from the start. */
+  tripAt: number | null;
 
   plannerMode: PlannerMode;
   waypoints: Waypoint[];
@@ -148,6 +154,7 @@ interface State {
 
   set: (p: Partial<State>) => void;
   setTab: (t: SidebarTab) => void;
+  openTrip: () => void;
   toggleCategory: (c: InfraCategory) => void;
   setAllCategories: (v: boolean) => void;
   addWaypoint: (p: LngLat, name?: string) => void;
@@ -195,6 +202,8 @@ export const useAppStore = create<State>()(
       activeRoute: null,
       selectedSectionId: null,
       analysisOpen: true,
+      tripOpen: false,
+      tripAt: null,
       plannerMode: 'auto',
       waypoints: [],
       manualLine: [],
@@ -220,7 +229,8 @@ export const useAppStore = create<State>()(
       sourcesOpen: false,
 
       set: (p) => set(p),
-      setTab: (tab) => set({ tab }),
+      setTab: (tab) => set({ tab, tripOpen: false }),
+      openTrip: () => set({ tripOpen: true, tripAt: null, selectedSectionId: null, sheet: 'half' }),
       toggleCategory: (c) => set((s) => ({ visibleCategories: { ...s.visibleCategories, [c]: !s.visibleCategories[c] } })),
       setAllCategories: (v) =>
         set({ visibleCategories: Object.fromEntries(CATEGORY_ORDER.map((c) => [c, c === 'not_infrastructure' ? false : v])) as Record<InfraCategory, boolean> }),
@@ -258,6 +268,7 @@ export const useAppStore = create<State>()(
           candidates: [],
           selectedCandidateId: null,
           routeDirty: false,
+          tripOpen: false,
           activeRoute: s.activeRoute && s.activeRoute.kind !== 'gpx' ? null : s.activeRoute,
           selectedSectionId: null,
         })),

@@ -36,6 +36,7 @@ export function useGpxImport() {
           selectedSectionId: null,
           analysisOpen: true,
           tab: 'gpx',
+          tripOpen: false,
         });
         const b = linesBounds(lines);
         if (b) s.fitTo(b);
@@ -47,6 +48,24 @@ export function useGpxImport() {
       }
     },
     [notify],
+  );
+}
+
+/** Saves the shown route in this browser, under the given name or the time of saving. */
+export function useSaveRoute() {
+  const notify = useNotify();
+  const { t, lang } = useI18n();
+  return useCallback(
+    (title?: string) => {
+      const s = useAppStore.getState();
+      const r = s.activeRoute;
+      if (!r || r.kind === 'gpx') return;
+      const when = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
+      const name = title ?? (r.kind === 'manual' ? t('planner.savedNameManual', { when }) : t('planner.savedNameCalc', { when }));
+      s.saveRoute({ id: `r-${Date.now()}`, name, savedAt: new Date().toISOString(), kind: r.kind, lines: r.lines, waypoints: s.waypoints, elevations: r.elevations, distance: r.engineDistance, osm: r.osm });
+      notify(t('planner.saved'), 'success');
+    },
+    [notify, t, lang],
   );
 }
 

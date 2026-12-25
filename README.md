@@ -23,6 +23,11 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   the device location, or from home when location is not available. Places are stored only in the
   browser. Distances before the click are a local estimate (straight line × 1.3); times are always
   an estimate at 16 km/h. Single city layers and the data status are folded at the end.
+- **Route screen** (*Detail trasy*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
+  marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
+  the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. Works for planned,
+  saved and GPX routes. The time is one estimate at 16 km/h everywhere in the app, because each
+  router counts it differently. Stops and marked routes come from the cycling overlay tiles.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and

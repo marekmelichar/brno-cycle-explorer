@@ -175,6 +175,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     const wps = [start, end];
     st.set({
       plannerMode: 'auto',
+      tripOpen: false,
       roundTrip: false,
       waypoints: wps,
       manualLine: [],

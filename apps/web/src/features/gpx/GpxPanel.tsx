@@ -3,6 +3,7 @@ import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
 import EditRoadIcon from '@mui/icons-material/EditRoad';
 import { elevationStats } from '@bce/geo';
@@ -73,6 +74,7 @@ export function GpxPanel() {
   const set = useAppStore((s) => s.set);
   const fitTo = useAppStore((s) => s.fitTo);
   const analysis = useActiveAnalysis();
+  const openTrip = useAppStore((s) => s.openTrip);
   const exportGpx = useExportGpx();
   const { data: infra } = useInfrastructure();
   const isGpx = active?.kind === 'gpx';
@@ -120,6 +122,11 @@ export function GpxPanel() {
             </Alert>
           )}
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {isGpx && (
+              <Button size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={openTrip} data-testid="gpx-trip">
+                {t('trip.show')}
+              </Button>
+            )}
             {!isGpx && (
               <Button
                 size="small"

@@ -82,6 +82,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   src('bce-manual', data.manual);
   src('bce-selected-section', data.selectedSection);
   src('bce-route-start', data.routeStart);
+  src('bce-route-climb', EMPTY_FC); // filled by TripOnMap
   src('bce-stairs', data.stairs);
   src('bce-stairs-selected', data.selectedStair);
   // Images are part of the style: re-add after every basemap switch.
@@ -263,6 +264,16 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     'icon-padding': 0,
   };
   add({ id: 'bce-route-arrows', type: 'symbol', source: 'bce-route', layout: arrowLayout });
+  // the hardest climb, on the route screen only
+  for (const [id, color, width] of [['bce-route-climb-casing', '#14140f', 1.5], ['bce-route-climb', '#ffd21f', 1]] as const)
+    add({
+      id,
+      type: 'line',
+      source: 'bce-route-climb',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': color, 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5 * width, 15, 9 * width] },
+    });
+
   add({
     id: 'bce-route-start',
     type: 'circle',

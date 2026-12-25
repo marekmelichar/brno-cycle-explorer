@@ -26,6 +26,7 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import DirectionsBikeIcon from '@mui/icons-material/DirectionsBike';
@@ -46,8 +47,9 @@ import { SearchBox } from '../../components/SearchBox';
 import { GroupBar, RouteStats } from '../../components/RouteStats';
 import { useNotify } from '../../components/Notifier';
 import { useI18n } from '../../i18n';
-import { useExportGpx } from '../../hooks/useRouteActions';
+import { useExportGpx, useSaveRoute } from '../../hooks/useRouteActions';
 import { useRoutePlanner } from '../../hooks/routePlanner';
+import { rideTime } from '../../services/places';
 import { openSavedRoute } from '../../services/savedRoutes';
 import { useCanSharePlan, useLocationStart, useSharePlan } from '../../hooks/usePlanSharing';
 import { fmtDistance, fmtDuration, fmtKm, fmtPct } from '../../services/format';
@@ -81,6 +83,7 @@ export function PlannerPanel() {
   const notify = useNotify();
   const { t, lang } = useI18n();
   const exportGpx = useExportGpx();
+  const saveRoute = useSaveRoute();
   const sharePlan = useSharePlan();
   const canShare = useCanSharePlan();
   const locationStart = useLocationStart();
@@ -134,15 +137,6 @@ export function PlannerPanel() {
       candidates: [],
       selectedCandidateId: null,
     });
-  };
-
-  const saveCurrent = () => {
-    const r = s.activeRoute;
-    if (!r || r.kind === 'gpx') return;
-    const when = new Date().toLocaleString(lang === 'en' ? 'en-GB' : 'cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
-    const name = r.kind === 'manual' ? t('planner.savedNameManual', { when }) : t('planner.savedNameCalc', { when });
-    s.saveRoute({ id: `r-${Date.now()}`, name, savedAt: new Date().toISOString(), kind: r.kind, lines: r.lines, waypoints: s.waypoints, elevations: r.elevations, distance: selected?.c.distance });
-    notify(t('planner.saved'), 'success');
   };
 
   const selected = scored.find((x) => x.c.id === s.selectedCandidateId);
@@ -326,7 +320,7 @@ export function PlannerPanel() {
                             {t('planner.variant', { n: i + 1 })} · <b>{fmtKm(c.distance)}</b>
                           </Typography>
                           <Typography variant="caption" color="text.secondary" noWrap component="div">
-                            ~{fmtDuration(c.duration)}
+                            ~{fmtDuration(rideTime(c.distance))}
                             {gain !== null && ` · ↑ ${Math.round(gain)} m`}
                             {c.targetDistance ? ` · ${t('planner.loopTarget', { km: fmtKm(c.targetDistance) })}` : ''}
                           </Typography>
@@ -392,11 +386,14 @@ export function PlannerPanel() {
       )}
 
       {s.activeRoute && s.activeRoute.kind !== 'gpx' && (
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button size="small" variant="outlined" endIcon={<ArrowForwardIcon />} onClick={s.openTrip} data-testid="planner-trip">
+            {t('trip.show')}
+          </Button>
           <Button size="small" startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="planner-export">
             {t('planner.export')}
           </Button>
-          <Button size="small" startIcon={<SaveIcon />} onClick={saveCurrent}>
+          <Button size="small" startIcon={<SaveIcon />} onClick={() => saveRoute()}>
             {t('planner.save')}
           </Button>
           {canShare && (
@@ -496,7 +493,7 @@ export function PlannerPanel() {
                   : s.waypoints.length === 1 && !s.roundTrip
                     ? t('planner.st.tapEnd')
                     : selected
-                      ? `${fmtKm(selected.c.distance)} · ~${fmtDuration(selected.c.duration)}`
+                      ? `${fmtKm(selected.c.distance)} · ~${fmtDuration(rideTime(selected.c.distance))}`
                       : !routingAvailable
                         ? t('planner.st.unavailable')
                         : t('planner.st.none')}
