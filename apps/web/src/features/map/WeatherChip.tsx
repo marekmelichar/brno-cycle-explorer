@@ -16,27 +16,23 @@ import { useI18n } from '../../i18n';
 /** Below this the wind hardly matters on a bike (≈ 7 km/h). */
 const CALM_MS = 2;
 
-/** MET Norway symbol code → emoji (the code family is enough; day/night suffix only for clear sky). */
-export function weatherEmoji(symbol: string | null): string {
-  if (!symbol) return '·';
-  const s = symbol.replace(/_(day|night|polartwilight)$/, '');
-  const night = symbol.endsWith('_night');
-  if (s.includes('thunder')) return '⛈️';
-  if (s.includes('snow')) return '🌨️';
-  if (s.includes('sleet')) return '🌨️';
-  if (s.includes('rainshowers')) return '🌦️';
-  if (s.includes('rain')) return '🌧️';
-  if (s === 'fog') return '🌫️';
-  if (s === 'cloudy') return '☁️';
-  if (s === 'partlycloudy') return night ? '☁️' : '⛅';
-  if (s === 'fair') return night ? '🌙' : '🌤️';
-  if (s === 'clearsky') return night ? '🌙' : '☀️';
-  return '·';
+const SIGNS = { storm: StormIcon, snow: SnowIcon, rain: RainIcon, cloud: CloudIcon, night: NightIcon, sun: ClearIcon };
+
+/** MET Norway symbol code → sign (the code family is enough; day/night matters only for a clear sky). */
+export function weatherSign(symbol: string | null): keyof typeof SIGNS | null {
+  if (!symbol) return null;
+  if (symbol.includes('thunder')) return 'storm';
+  if (/snow|sleet/.test(symbol)) return 'snow';
+  if (symbol.includes('rain')) return 'rain';
+  if (/cloudy|fog/.test(symbol)) return 'cloud';
+  if (/^(fair|clearsky)/.test(symbol)) return symbol.endsWith('_night') ? 'night' : 'sun';
+  return null;
 }
 
 function Sign({ symbol, size = 19 }: { symbol: string | null; size?: number }) {
-  const s = symbol ?? '';
-  const Icon = s.includes('thunder') ? StormIcon : /snow|sleet/.test(s) ? SnowIcon : s.includes('rain') ? RainIcon : /cloudy|fog/.test(s) ? CloudIcon : s.endsWith('_night') ? NightIcon : ClearIcon;
+  const sign = weatherSign(symbol);
+  if (!sign) return null;
+  const Icon = SIGNS[sign];
   return <Icon sx={{ fontSize: size, display: 'block' }} aria-hidden="true" />;
 }
 

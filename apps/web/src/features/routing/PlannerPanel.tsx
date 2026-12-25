@@ -85,12 +85,12 @@ function Variants({ variants }: { variants: Variant[] }) {
               {exposure && free && on && (
                 <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.25 }}>
                   <ExposureBar lengths={exposure} />
-                  <Box component="span" data-testid="candidate-car-free" sx={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                  <Box component="span" data-testid="candidate-car-free" sx={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                     {t(free.atLeast ? 'cars.shareAtLeast' : 'cars.share', { pct: free.pct })}
                   </Box>
                 </Box>
               )}
-              {difference && <Box component="span" data-testid="candidate-difference" sx={{ display: 'block', mt: 0.25, fontSize: 15, lineHeight: 1.3, color: 'text.secondary' }}>{difference}</Box>}
+              {difference && <Box component="span" data-testid="candidate-difference" sx={{ display: 'block', mt: 0.5, fontSize: 16, lineHeight: 1.25, color: 'text.secondary' }}>{difference}</Box>}
               {traffic && <RouteTrafficWarning lines={[c.coordinates]} incidents={traffic.incidents} plain={on} />}
             </ButtonBase>
             {on && exposure && <Box sx={{ bgcolor: 'var(--bce-fill)', pb: 1 }}><ExposureKey lengths={exposure} /></Box>}
@@ -131,7 +131,7 @@ function Details({ selected }: { selected?: Variant }) {
   const elevation = useMemo(() => (active?.elevations ? elevationStats(active.elevations) : null), [active?.elevations]);
   const osm = useMemo(() => (open && active?.kind === 'calculated' ? unverifiedOsmBreakdown(active, analysis) : null), [open, active, analysis]);
   return (
-    <Fold id="plan-details" title={t('planner.details')} open={open} onToggle={() => set(open ? { planDetails: false } : { planDetails: true, sheet: 'full' })} testid="plan-details-toggle">
+    <Fold id="plan-details" title={t('planner.details')} open={open} onToggle={() => set(open ? { planDetails: false } : { planDetails: true, sheet: 'full' })} testid="plan-details-toggle" quiet>
       <Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {analysis && <RouteStats analysis={analysis} elevation={elevation} compact />}
         {selected && (
@@ -254,7 +254,7 @@ export function PlannerPanel() {
             </>
           ) : (
             <>
-              {auto && <Button onClick={() => set({ planEdit: true })} data-testid="plan-edit" sx={{ minHeight: 56, px: 2 }}>{t('trip.edit')}</Button>}
+              {auto && <Button onClick={() => set({ planEdit: true })} data-testid="plan-edit" sx={{ minHeight: 56, px: 2, fontSize: 16 }}>{t('trip.edit')}</Button>}
               {!ready && !busy ? (
                 <Button variant="contained" startIcon={<RefreshIcon />} onClick={() => calculate()} disabled={!config?.routing.available} data-testid="calculate-route" sx={{ ...big, flex: 1 }}>{t('planner.recalc')}</Button>
               ) : (

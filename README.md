@@ -69,7 +69,10 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   counted as separated paths.
 - **Map layers**: each category can be turned on or off. You can set opacity. Hovering highlights a
   line and clicking shows its **original attributes**. The layer list has line samples (colour +
-  dash pattern). The palette was checked for colour-blind safety.
+  dash pattern). The colour says the same as on a planned route: blue = away from
+  cars, light blue = a cycle lane, ochre = in the street; width, dashes and (in charts) texture tell
+  the types of one colour apart. The palette was checked for colour-blind safety. While a route is
+  shown, the city network steps back.
 - **Traffic noise**: the city's strategic noise map 2022 (Lden, roads + rail + trams) as a map
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
@@ -120,9 +123,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     the **OSM tags of every way** on the route: sections with no municipal record are described
     as e.g. "Neověřeno · OSM: klidná ulice, asfalt", and the planner shows the unverified length
     by OSM way class. These are labelled as OSM data, never as official records.
-  - **Choosing a variant**: every variant shows how much of it is away from cars, in a cycle lane, on
+  - **Choosing a variant**: every variant has a bar of how much of it is away from cars, in a cycle lane, on
     a quiet street, on a road or not verified (`packages/geo/src/exposure.ts`: city records first,
-    OSM tags for the rest, never a guess), and how it differs from the chosen one. The map draws the
+    OSM tags for the rest, never a guess); the chosen one adds the numbers, the others how they differ. The map draws the
     chosen route in the same colours (the palette button switches to infrastructure, one colour,
     slope or noise) and the other variants in grey with their times; a tap chooses one.
   - **Valhalla** (bicycle costing, several `use_roads`/`use_hills` variants and alternatives).

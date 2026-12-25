@@ -51,9 +51,9 @@ export interface CategoryInfo {
   comfortWeight: number;
 }
 
-// Palette validated with a CVD/contrast checker (adjacent ΔE ≥ 9 deutan, ≥ 15 normal vision).
-// Palette chosen for distinguishability (incl. common colour-vision deficiencies)
-// and supplemented by distinct line styles so colour is never the only cue.
+// The colour says how much the way has to do with cars, the same as on a planned route
+// (EXPOSURE_CLASSES in @bce/geo): blue = away from cars, light blue = a lane, ochre = in the street.
+// Checked for colour blindness (all pairs ΔE ≥ 16). Categories of one colour differ by width and dashes.
 export const CATEGORIES: Record<InfraCategory, CategoryInfo> = {
   separated_path: {
     id: 'separated_path',
@@ -226,12 +226,12 @@ export const CATEGORY_ORDER: InfraCategory[] = [
   'not_infrastructure',
 ];
 
-export const ROUTE_GROUPS: Record<RouteGroup, { label: string; labelEn: string; color: string }> = {
+export const ROUTE_GROUPS: Record<RouteGroup, { label: string; labelEn: string; color: string; striped?: boolean }> = {
   dedicated: { label: 'Oddělené cyklostezky', labelEn: 'Separated cycle paths', color: CATEGORIES.separated_path.colorDark },
-  shared: { label: 'Společné stezky s chodci', labelEn: 'Paths shared with pedestrians', color: CATEGORIES.shared_path.colorDark },
+  shared: { label: 'Společné stezky s chodci', labelEn: 'Paths shared with pedestrians', color: CATEGORIES.shared_path.colorDark, striped: true },
   lane: { label: 'Cyklopruhy (na vozovce)', labelEn: 'Cycle lanes (on the road)', color: CATEGORIES.reserved_lane.colorDark },
-  other: { label: 'Ostatní cykloopatření', labelEn: 'Other cycling measures', color: CATEGORIES.protective_lane.colorDark },
-  unclassified: { label: 'Neověřeno / bez odpovídajícího záznamu', labelEn: 'Not verified / no matching record', color: '#7d8790' },
+  other: { label: 'Ostatní cykloopatření', labelEn: 'Other cycling measures', color: CATEGORIES.contraflow.colorDark },
+  unclassified: { label: 'Neověřeno / bez odpovídajícího záznamu', labelEn: 'Not verified / no matching record', color: '#7d8790', striped: true },
 };
 
 export const ROUTE_GROUP_ORDER: RouteGroup[] = ['dedicated', 'shared', 'lane', 'other', 'unclassified'];

@@ -19,6 +19,7 @@ import { dataWarningText } from '../../i18n/format';
 import { useDatasetStats, useInfrastructure } from '../../hooks/data';
 import { fmtDate, fmtDateTime, fmtInt, fmtKm } from '../../services/format';
 import { FONT_HEAD } from '../../theme';
+import { ChartFills, chartFill } from '../../components/ChartFills';
 import { useChartStyle } from '../../components/chartStyle';
 import { Fold } from '../../components/Fold';
 import { LineSwatch } from '../../components/LineSwatch';
@@ -59,6 +60,7 @@ export function StatsPanel() {
 
   return (
     <Stack spacing={2} sx={{ px: 2, pb: 2 }} data-testid="stats-panel">
+      <ChartFills />
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
         <Tile label={t('stats.dedup')} value={fmtKm(stats.dedupLength)} sub={t('stats.dedupSub', { v: fmtKm(stats.overlapLength) })} />
         <Tile label={t('stats.recorded')} value={fmtKm(stats.geodesicLength)} sub={t('stats.recordedSub')} />
@@ -91,7 +93,7 @@ export function StatsPanel() {
                 />
                 <Bar dataKey="km" radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {catData.map((d) => (
-                    <Cell key={d.key} fill={CATEGORIES[d.key as InfraCategory][chart.dark ? 'colorDark' : 'color']} />
+                    <Cell key={d.key} fill={chartFill(d.key as InfraCategory, chart.dark)} />
                   ))}
                 </Bar>
               </BarChart>
@@ -141,7 +143,7 @@ export function StatsPanel() {
                 />
                 <Legend wrapperStyle={{ fontSize: 13 }} formatter={(v: string) => <span style={{ color: chart.axis }}>{CATEGORIES[v as InfraCategory] ? categoryLabel(v as InfraCategory, lang) : v}</span>} />
                 {yearCats.map((c) => (
-                  <Bar key={c} dataKey={c} stackId="y" fill={CATEGORIES[c][chart.dark ? 'colorDark' : 'color']} stroke={chart.paper} strokeWidth={1} isAnimationActive={false} />
+                  <Bar key={c} dataKey={c} stackId="y" fill={chartFill(c, chart.dark)} stroke={chart.paper} strokeWidth={1} isAnimationActive={false} />
                 ))}
               </BarChart>
             </ResponsiveContainer>

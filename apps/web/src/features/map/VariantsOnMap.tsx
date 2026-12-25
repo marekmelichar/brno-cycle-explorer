@@ -8,11 +8,17 @@ import { fmtDuration } from '../../services/format';
 import { labelPoints } from '../../services/variant';
 import { isEditingPlan, useAppStore } from '../../store/useAppStore';
 
-/** Room a label needs around itself, px. */
-const [LABEL_W, LABEL_H] = [92, 48];
+/** Half of a label with the room around it, px. */
+const [HALF_W, HALF_H] = [46, 24];
+/** Where a label may stand: on the line, or beside it. */
+const SIDES = [[0, 0], [0, -30], [0, 30], [54, 0], [-54, 0], [46, -26], [-46, -26], [46, 26], [-46, 26]] as const;
+interface Place { at: LngLat; offset: [number, number] }
 
-/** Moves labels along their lines until they do not cover each other, the ends of the route or the edge of the free map; null where there is no room. */
-function freePlaces(map: MlMap, lines: LngLat[][], wanted: LngLat[]): Array<LngLat | null> {
+/**
+ * Places the labels along their lines so that they cover neither each other, nor the ends of the
+ * route, nor more of the lines than needed; null where there is no room.
+ */
+function freePlaces(map: MlMap, lines: LngLat[][], wanted: LngLat[]): Array<Place | null> {
   const every = <T,>(l: T[], n: number) => l.filter((_, k) => k % Math.max(1, Math.floor(l.length / n)) === 0);
   const drawn = lines.map((l) => every(l, 150).map((p) => map.project(p)));
   const el = map.getContainer();
@@ -21,24 +27,30 @@ function freePlaces(map: MlMap, lines: LngLat[][], wanted: LngLat[]): Array<LngL
   const taken = lines.length ? [map.project(lines[0][0]), map.project(lines[0][lines[0].length - 1])] : [];
   return lines.map((line, i) => {
     const target = map.project(wanted[i]);
-    let best = wanted[i];
-    let bestCost = Infinity;
-    for (const p of [wanted[i], ...every(line, 80)]) {
-      const q = map.project(p);
-      const covers = taken.filter((o) => Math.abs(o.x - q.x) < LABEL_W && Math.abs(o.y - q.y) < LABEL_H).length;
-      const outside = q.x < 50 || q.x > el.clientWidth - (phone ? 100 : 60) || q.y < 80 || q.y > bottom;
-      // a label should not hide the lines of the others
-      const hides = drawn.reduce((n, l, j) => n + (j === i ? 0 : l.filter((o) => Math.abs(o.x - q.x) < LABEL_W / 2 && Math.abs(o.y - q.y) < LABEL_H / 2).length), 0);
-      const cost = covers * 10000 + hides * 150 + (outside ? 5000 : 0) + Math.hypot(q.x - target.x, q.y - target.y);
-      if (cost < bestCost) [best, bestCost] = [p, cost];
+    let best: Place | null = null;
+    let bestCost = 10000; // more = it would cover another label or an end of the route
+    for (const at of [wanted[i], ...every(line, 60)]) {
+      const p = map.project(at);
+      // on a stretch shared with another variant nobody could tell whose time it is
+      const shared = drawn.some((l, j) => j !== i && l.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 14));
+      for (const [dx, dy] of SIDES) {
+        const [x, y] = [p.x + dx, p.y + dy];
+        const covers = taken.filter((o) => Math.abs(o.x - x) < HALF_W * 2 && Math.abs(o.y - y) < HALF_H * 2).length;
+        const outside = x < 50 || x > el.clientWidth - (phone ? 100 : 60) || y < 80 || y > bottom;
+        const hides = drawn.reduce((n, l) => n + l.filter((o) => Math.abs(o.x - x) < HALF_W && Math.abs(o.y - y) < HALF_H - 4).length, 0);
+        const cost = covers * 10000 + hides * 40 + (shared ? 300 : 0) + (outside ? 5000 : 0) + Math.hypot(p.x - target.x, p.y - target.y);
+        if (cost < bestCost) [best, bestCost] = [{ at, offset: [dx, dy] }, cost];
+      }
     }
-    if (bestCost >= 10000) return null;
-    taken.push(map.project(best));
+    if (best) {
+      const p = map.project(best.at);
+      taken.push(p.add(new maplibregl.Point(...best.offset)));
+    }
     return best;
   });
 }
 
-/** Time of each variant on its line, where the lines are farthest apart; a tap chooses the variant. */
+/** Time of each variant at its line, where the lines are farthest apart; a tap chooses the variant. */
 export function VariantsOnMap({ map }: { map: MlMap }) {
   const { t } = useI18n();
   const { selectCandidate } = useRoutePlanner();
@@ -66,7 +78,7 @@ export function VariantsOnMap({ map }: { map: MlMap }) {
       return new maplibregl.Marker({ element: el }).setLngLat(at[i]).addTo(map);
     });
     const place = () => freePlaces(map, lines, at).forEach((p, i) => {
-      if (p) markers[i].setLngLat(p);
+      if (p) markers[i].setLngLat(p.at).setOffset(p.offset);
       markers[i].getElement().style.display = p ? '' : 'none'; // its time stays in the list
     });
     place();
