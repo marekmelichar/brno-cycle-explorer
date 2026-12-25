@@ -15,6 +15,8 @@ export interface ApiConfig {
   routingEngines: Array<'brouter' | 'valhalla'>;
   valhallaUrl: string;
   brouterUrl: string;
+  /** Backup for our own BRouter (down, or no data for the place); null = none. */
+  brouterFallbackUrl: string | null;
   routingTimeoutMs: number;
   geocoderUrl: string;
   geocoderUserAgent: string;
@@ -127,6 +129,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     routingEngines: parseEngines(env),
     valhallaUrl: (env.VALHALLA_URL ?? 'https://valhalla1.openstreetmap.de').replace(/\/$/, ''),
     brouterUrl: (env.BROUTER_URL ?? 'https://brouter.de').replace(/\/$/, ''),
+    brouterFallbackUrl: env.BROUTER_FALLBACK_URL?.replace(/\/$/, '') || null,
     routingTimeoutMs: num(env.ROUTING_TIMEOUT_MS, 30000),
     geocoderUrl: (env.GEOCODER_URL ?? 'https://nominatim.openstreetmap.org').replace(/\/$/, ''),
     geocoderUserAgent: env.GEOCODER_USER_AGENT ?? 'BrnoCycleExplorer/1.0 (self-hosted open-source app)',

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BrouterProvider, applyAssigns, brouterVariants, messagesToIntervals, parseBrouterTrack } from '../src/adapters/routing/brouter';
+import { BrouterProvider, applyAssigns, brouterVariants, isPublicBrouter, messagesToIntervals, parseBrouterTrack } from '../src/adapters/routing/brouter';
 import { TREKKING_PROFILE } from '../src/adapters/routing/brouter-trekking-profile';
 import { MultiRoutingProvider } from '../src/adapters/routing/multi';
 import { parseEngines } from '../src/config';
-import type { RoutingProvider } from '../src/adapters/routing/types';
+import { FallbackRoutingProvider } from '../src/adapters/routing/fallback';
+import { RoutingError, type RoutingProvider } from '../src/adapters/routing/types';
 
 const MESSAGES = [
   ['Longitude', 'Latitude', 'Elevation', 'Distance', 'CostPerKm', 'ElevCost', 'TurnCost', 'NodeCost', 'InitialCost', 'WayTags', 'NodeTags', 'Time', 'Energy'],
@@ -139,5 +140,96 @@ describe('engine selection', () => {
     expect(parseEngines({ ROUTING_PROVIDER: 'none' })).toEqual([]);
     expect(parseEngines({ ROUTING_PROVIDER: 'valhalla' })).toEqual(['valhalla']);
     expect(parseEngines({ ROUTING_ENGINES: 'valhalla, brouter,foo,valhalla' })).toEqual(['valhalla', 'brouter']);
+  });
+});
+
+describe('own BRouter', () => {
+  const REQ = { waypoints: [[16.6, 49.19], [16.59, 49.192]] as [number, number][], rideType: 'ebike' as const, preference: 'max_paths' as const };
+
+  /** Answers later for the earlier requests, and names uploads like the real server: by the clock. */
+  function ownServer() {
+    let running = 0;
+    const seen = { most: 0, uploadsAtOnce: 0, uploads: 0, profiles: [] as string[] };
+    let uploading = 0;
+    let known = new Set<string>();
+    const fetchFn = async (url: string) => {
+      if (url.endsWith('/brouter/profile')) {
+        seen.uploads++;
+        seen.uploadsAtOnce = Math.max(seen.uploadsAtOnce, ++uploading);
+        await new Promise((r) => setTimeout(r, 5));
+        uploading--;
+        const id = `custom_${seen.uploads}`;
+        known.add(id);
+        return new Response(JSON.stringify({ profileid: id }));
+      }
+      const q = new URL(url).searchParams;
+      const profile = q.get('profile')!;
+      seen.profiles.push(profile);
+      seen.most = Math.max(seen.most, ++running);
+      const alt = Number(q.get('alternativeidx'));
+      await new Promise((r) => setTimeout(r, 30 - alt * 20));
+      running--;
+      if (profile.startsWith('custom_') && !known.has(profile)) return new Response('', { status: 500 });
+      const n = profile === 'safety' ? 5 : Number(profile.slice(7)) + alt * 10;
+      return new Response(JSON.stringify(track(n * 0.01, 350 + n * 50)));
+    };
+    return { fetchFn, seen, forget: () => (known = new Set()) };
+  }
+
+  it('runs the variants side by side, keeps their order, uploads profiles one by one', async () => {
+    const s = ownServer();
+    const p = new BrouterProvider('http://own:17777', 1000, s.fetchFn, 1100, true);
+    const r = await p.route(REQ);
+    expect(r.candidates.map((c) => c.id)).toEqual(['b0-0', 'b0-1', 'b1-0', 'b2-0']);
+    expect(s.seen.most).toBeGreaterThan(1);
+    expect(s.seen).toMatchObject({ uploads: 2, uploadsAtOnce: 1 });
+    await p.route(REQ);
+    expect(s.seen.uploads).toBe(2);
+    // the container was replaced: every profile is uploaded again, once
+    s.forget();
+    expect((await p.route(REQ)).candidates).toHaveLength(4);
+    expect(s.seen.uploads).toBe(4);
+    expect(p.description).not.toContain('own:17777');
+  });
+
+  it('knows the public server', () => {
+    expect(isPublicBrouter('https://brouter.de')).toBe(true);
+    expect(isPublicBrouter('http://cyklo-brouter:17777')).toBe(false);
+  });
+
+  const provider = (id: string, route: () => Promise<never> | Promise<{ provider: string; attribution: string; candidates: []; warnings: [] }>) => {
+    const p = { id, available: true as const, description: id, attribution: id, calls: 0, route: () => (p.calls++, route()) };
+    return p;
+  };
+  const answer = (id: string) => async () => ({ provider: id, attribution: id, candidates: [] as [], warnings: [] as [] });
+
+  it('asks the backup when the own server is down, and does not try it again right away', async () => {
+    const own = provider('own', async () => { throw new RoutingError('fetch failed', 502); });
+    const backup = provider('backup', answer('backup'));
+    const warnings: string[] = [];
+    const f = new FallbackRoutingProvider(own, backup, (r) => warnings.push(r));
+    expect((await f.route(REQ)).provider).toBe('backup');
+    expect((await f.route(REQ)).provider).toBe('backup');
+    expect(own.calls).toBe(1);
+    expect(warnings).toEqual(['fetch failed']);
+  });
+
+  it('asks the backup for a place without data, but still trusts the own server for others', async () => {
+    const s = async () => new Response('datafile E10_N50.rd5 not found\n', { status: 400 });
+    const own = new BrouterProvider('http://own:17777', 1000, s, 0, true);
+    const backup = provider('backup', answer('backup'));
+    const f = new FallbackRoutingProvider(own, backup);
+    const builtin = { ...REQ, preference: 'shortest' as const };
+    await f.route(builtin);
+    await f.route(builtin);
+    expect(backup.calls).toBe(2);
+  });
+
+  it('no route between the points is an answer: the backup is not asked', async () => {
+    const s = async () => new Response('no track found at pass=0', { status: 400 });
+    const backup = provider('backup', answer('backup'));
+    const f = new FallbackRoutingProvider(new BrouterProvider('http://own:17777', 1000, s, 0, true), backup);
+    await expect(f.route({ ...REQ, preference: 'shortest' })).rejects.toMatchObject({ statusCode: 422 });
+    expect(backup.calls).toBe(0);
   });
 });

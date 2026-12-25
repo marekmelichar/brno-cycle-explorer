@@ -221,7 +221,8 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `CACHE_DIR` | `./data-cache` | Dataset cache |
 | `DATA_REFRESH_INTERVAL_HOURS` | 24 | Automatic refresh |
 | `ROUTING_ENGINES` | `brouter,valhalla` | Enabled engines, first = default (`ROUTING_PROVIDER=none` turns routing off) |
-| `BROUTER_URL` | `https://brouter.de` | BRouter server |
+| `BROUTER_URL` | `https://brouter.de` | BRouter server; any other address is taken as your own one (requests run side by side) |
+| `BROUTER_FALLBACK_URL` | – | Backup for your own BRouter when it is down or has no data for the place |
 | `VALHALLA_URL` | `https://valhalla1.openstreetmap.de` | Valhalla server |
 | `GEOCODER_URL` / `GEOCODER_USER_AGENT` | Nominatim | Search |
 | `BASEMAP_STYLES` | Cyklo + OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
@@ -236,9 +237,16 @@ No API keys are needed for the basemap, the official data, routing or search.
 ### External routing dependency
 
 BRouter uses the **public brouter.de server** by default (no SLA, limited capacity; the app sends
-at most one request per ~1.1 s and caches uploaded profiles for 30 min). For production traffic,
-run BRouter yourself (Java; the Brno area needs the segment file `E15_N45.rd5`) and set
-`BROUTER_URL`. Valhalla stays available as the second engine.
+at most one request per ~1.1 s and caches uploaded profiles for 30 min). A route takes 4–6 requests,
+which was 11–30 s and more when measured in December 2026.
+
+Production runs **its own BRouter** (`docker-compose.prod.yml`): the official image, plus a small
+container that downloads the map data `E15_N45.rd5` (15–20° E, 45–50° N, ~130 MB) and renews it weekly.
+The same variants take under a second in the city; the first route of each ride type and preference
+after a restart takes about 3 s (profile upload). When it is down or a route leaves that area, the API
+asks `BROUTER_FALLBACK_URL` (brouter.de). Upgrading the image: check that `CUSTOMPROFILESPATH` still
+works, and that the version of `lookups.dat` matches the data. Valhalla stays available as the second
+engine.
 
 
 By default, automatic routing uses the **public FOSSGIS Valhalla instance**
