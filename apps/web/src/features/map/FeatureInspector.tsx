@@ -39,7 +39,7 @@ export function FeatureInspector() {
             <ZoomInIcon fontSize="small" />
           </IconButton>
         </Tooltip>
-        <IconButton size="small" aria-label={t('feature.close')} onClick={() => set({ selectedFeatureId: null })}>
+        <IconButton size="small" aria-label={t('feature.close')} onClick={() => set({ selectedFeatureId: null, cycleDetail: null })}>
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>

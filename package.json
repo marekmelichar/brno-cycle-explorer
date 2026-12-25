@@ -16,11 +16,13 @@
     "test:e2e": "playwright test --trace off"
   },
   "devDependencies": {
+    "@mapbox/vector-tile": "^2.0.5",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.6",
     "@types/pngjs": "^6.0.5",
     "@xmldom/xmldom": "^0.9.12",
     "concurrently": "^10.0.7",
+    "pbf": "^4.0.2",
     "pngjs": "^7.0.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",

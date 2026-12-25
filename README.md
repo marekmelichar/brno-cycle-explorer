@@ -237,7 +237,8 @@ that the data is not available. GitHub pauses scheduled workflows in a public re
 without activity; the layer then keeps its last data, and the legend shows their date.
 
 **Area.** `bbox` in `tiles/config.json` (now 16.0,48.75,17.2,49.6) is the only place to change. The
-extract already covers the whole country. The API and the web take the area from `cycle.json`.
+extract already covers the whole country. Every build prints what it holds at `samplePlaces` and fails
+if one of them is empty. The API and the web take the area from `cycle.json`.
 
 **Local build** (Java 25+, Node 20+, about 1 GB download):
 
