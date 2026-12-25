@@ -58,11 +58,11 @@ function createArrowImage(): { width: number; height: number; data: Uint8Clamped
   };
   chevron();
   ctx.strokeStyle = '#0b1220';
-  ctx.lineWidth = 12;
+  ctx.lineWidth = 9;
   ctx.stroke();
   chevron();
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 6.5;
+  ctx.lineWidth = 4.5;
   ctx.stroke();
   const img = ctx.getImageData(0, 0, size, size);
   return { width: size, height: size, data: img.data };
@@ -207,14 +207,14 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     type: 'line',
     source: 'bce-candidates',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 9] },
+    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7] },
   });
   add({
     id: 'bce-candidates',
     type: 'line',
     source: 'bce-candidates',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#aeb7b0', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6] },
+    paint: { 'line-color': '#8b938e', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 15, 4] },
   });
 
   add({
@@ -263,9 +263,9 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   // waypoint order, GPX tracks their recording order), so loops show which way round they go.
   const arrowLayout = {
     'symbol-placement': 'line' as const,
-    'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 11, 70, 16, 110] as ExpressionSpecification,
+    'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 11, 120, 16, 190] as ExpressionSpecification,
     'icon-image': ARROW_IMAGE,
-    'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.75, 15, 1.05, 18, 1.3] as ExpressionSpecification,
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.55, 15, 0.8, 18, 1.1] as ExpressionSpecification,
     'icon-rotation-alignment': 'map' as const,
     'icon-allow-overlap': true,
     'icon-ignore-placement': true,

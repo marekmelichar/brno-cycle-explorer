@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, ClickAwayListener, Paper, Typography } from '@mui/material';
+import ClearIcon from '@mui/icons-material/WbSunnyOutlined';
+import NightIcon from '@mui/icons-material/BedtimeOutlined';
+import CloudIcon from '@mui/icons-material/CloudOutlined';
+import RainIcon from '@mui/icons-material/UmbrellaOutlined';
+import SnowIcon from '@mui/icons-material/AcUnit';
+import StormIcon from '@mui/icons-material/BoltOutlined';
 import NavigationIcon from '@mui/icons-material/Navigation';
 import { windExposure } from '@bce/geo';
 import type { LngLat, WeatherStep } from '@bce/shared';
@@ -26,6 +32,12 @@ export function weatherEmoji(symbol: string | null): string {
   if (s === 'fair') return night ? '🌙' : '🌤️';
   if (s === 'clearsky') return night ? '🌙' : '☀️';
   return '·';
+}
+
+function Sign({ symbol, size = 19 }: { symbol: string | null; size?: number }) {
+  const s = symbol ?? '';
+  const Icon = s.includes('thunder') ? StormIcon : /snow|sleet/.test(s) ? SnowIcon : s.includes('rain') ? RainIcon : /cloudy|fog/.test(s) ? CloudIcon : s.endsWith('_night') ? NightIcon : ClearIcon;
+  return <Icon sx={{ fontSize: size, display: 'block' }} aria-hidden="true" />;
 }
 
 /** Arrow pointing where the wind blows TO (the way it pushes you). */
@@ -75,7 +87,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
             borderRadius: '2px',
             bgcolor: 'background.paper',
             color: 'text.primary',
-            boxShadow: '0 0 0 1.5px var(--bce-ink)',
+            boxShadow: '0 0 0 1px var(--bce-edge)',
             fontSize: 14,
             fontFamily: 'fontFamily',
             fontVariantNumeric: 'tabular-nums',
@@ -85,13 +97,13 @@ export function WeatherChip({ center }: { center: LngLat }) {
             <CircularProgress size={14} />
           ) : (
             <>
-              <span aria-hidden="true">{weatherEmoji(now.symbol)}</span>
+              <Sign symbol={now.symbol} />
               <b>{fmtTemp(now.temperature)}</b>
               {now.windFrom !== null && <WindArrow from={now.windFrom} />}
               <span>{ms(now.windSpeed)} m/s</span>
               {rainSoon && (
                 <Box component="span" sx={{ color: 'info.main', fontWeight: 600 }}>
-                  ☂
+                  <RainIcon sx={{ fontSize: 17, display: 'block' }} />
                 </Box>
               )}
             </>
@@ -121,7 +133,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
                 {q.data.hours.slice(0, 12).map((h) => (
                   <tr key={h.time}>
                     <td>{hour(h.time)}</td>
-                    <td aria-label={h.symbol ?? undefined}>{weatherEmoji(h.symbol)}</td>
+                    <td aria-label={h.symbol ?? undefined}><Sign symbol={h.symbol} size={15} /></td>
                     <td style={{ textAlign: 'right' }}>{fmtTemp(h.temperature)}</td>
                     <td style={{ textAlign: 'right' }}>
                       {h.windFrom !== null && <WindArrow from={h.windFrom} size={12} />} {ms(h.windSpeed)}

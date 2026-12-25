@@ -30,7 +30,7 @@ export function MenuButton() {
         borderRadius: '2px',
         bgcolor: open ? 'primary.main' : 'background.paper',
         color: open ? 'primary.contrastText' : 'text.primary',
-        boxShadow: '0 0 0 1.5px var(--bce-ink)',
+        boxShadow: '0 0 0 1px var(--bce-edge)',
         '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 },
       }}
     >

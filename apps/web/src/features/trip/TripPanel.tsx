@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
-import { Box, Button, ButtonBase, CircularProgress, IconButton, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Typography, useMediaQuery } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import DownloadIcon from '@mui/icons-material/Download';
 import EditIcon from '@mui/icons-material/Edit';
 import SaveIcon from '@mui/icons-material/Save';
@@ -12,6 +11,7 @@ import { SendToPhone } from '../send/SendToPhone';
 import { useCanSharePlan } from '../../hooks/usePlanSharing';
 import { startRide, useCanRide } from '../../hooks/useRide';
 import { useTrip, type Trip } from '../../hooks/useTrip';
+import { PanelHeader } from '../../components/PanelHeader';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtInt, fmtKm } from '../../services/format';
 import { shortName } from '../../services/places';
@@ -128,7 +128,7 @@ function Stops({ trip }: { trip: Trip }) {
             onClick={() => set({ tripAt: r.d, ...(useAppStore.getState().sheet === 'full' ? { sheet: 'half' as const } : {}) })}
             aria-pressed={on}
             data-testid={`trip-row-${r.id}`}
-            sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 54, py: 0.75, pr: 2, pl: 1, gap: 1.5, textAlign: 'left', borderTop: '1px solid', borderColor: 'divider', bgcolor: on ? 'var(--bce-tint)' : 'transparent', '&:hover': { bgcolor: on ? 'var(--bce-tint)' : 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}
+            sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 54, py: 0.75, pr: 2, pl: 1, gap: 1.5, textAlign: 'left', bgcolor: on ? 'var(--bce-tint)' : 'transparent', '&:hover': { bgcolor: on ? 'var(--bce-tint)' : 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}
           >
             <Box component="span" sx={{ ...HEAD, fontSize: 21, width: 46, flexShrink: 0, textAlign: 'right' }}>{fmtKm(r.d).replace(/\skm$/, '')}</Box>
             <Box component="span" aria-hidden="true" sx={{ width: 16, height: 16, flexShrink: 0, ...(r.climb ? { bgcolor: PLATE, border: `2.5px solid ${PLATE_INK}`, transform: 'rotate(45deg)' } : { border: '4px solid var(--bce-red)', borderRadius: '50%' }) }} />
@@ -159,6 +159,15 @@ function Small({ icon, label, name, onClick, testid }: { icon: ReactNode; label:
   );
 }
 
+/** Heading of the route screen, the same as of the panel it opened from. */
+export function TripHeader({ children }: { children?: ReactNode }) {
+  const { t } = useI18n();
+  const route = useAppStore((s) => s.activeRoute);
+  const waypoints = useAppStore((s) => s.waypoints);
+  const set = useAppStore((s) => s.set);
+  return route && <PanelHeader testid="trip" title={tripTitle(route, waypoints, t)} onBack={() => set({ tripOpen: false })}>{children}</PanelHeader>;
+}
+
 /** One route: what it takes, where to stop, where it hurts. Opens over the panel it came from. */
 export function TripPanel() {
   const { t } = useI18n();
@@ -166,36 +175,26 @@ export function TripPanel() {
   const trip = useTrip();
   const waypoints = useAppStore((s) => s.waypoints);
   const saved = useAppStore((s) => s.savedRoutes.some((r) => r.lines === s.activeRoute?.lines));
-  const set = useAppStore((s) => s.set);
   const openPlanner = useAppStore((s) => s.openPlanner);
   const exportGpx = useExportGpx();
   const saveRoute = useSaveRoute();
   const canRide = useCanRide();
   const canShare = useCanSharePlan();
   if (!trip) return null;
-  const close = () => set({ tripOpen: false });
   const title = tripTitle(trip.route, waypoints, t);
   // the link carries the plan, so only a calculated route can travel in it
   const toPhone = trip.route.kind === 'calculated' && canShare;
   const editable = trip.route.kind !== 'gpx' && waypoints.length > 0;
   return (
     <Box data-testid="trip-panel" sx={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
-      <Box sx={{ px: 1, pt: { xs: 0, md: 1 }, pb: { xs: 1, md: 1.5 } }}>
-        <Box sx={{ display: { xs: 'flex', md: 'block' }, alignItems: 'center' }}>
-          {desktop ? (
-            <Button size="small" startIcon={<ChevronLeftIcon />} onClick={close} data-testid="trip-back" sx={{ minHeight: 40 }}>{t('trip.back')}</Button>
-          ) : (
-            <IconButton aria-label={t('trip.back')} onClick={close} data-testid="trip-back" sx={{ width: 44, height: 44, flexShrink: 0 }}><ChevronLeftIcon /></IconButton>
-          )}
-          <Typography component="h1" data-testid="trip-title" sx={{ ...HEAD, px: { xs: 0, md: 1 }, fontSize: { xs: 28, md: 44 }, lineHeight: 0.96, overflowWrap: 'anywhere' }}>{title}</Typography>
-        </Box>
+      <Box sx={{ px: 1, pb: trip.refs.length ? 1 : 0 }}>
         {trip.refs.length > 0 && (
           <Box sx={{ display: 'flex', gap: 0.75, px: 1, mt: { xs: 0.5, md: 1.25 } }} aria-label={t('trip.refs', { refs: trip.refs.join(', ') })} role="img" data-testid="trip-refs">
             {trip.refs.map((r) => <Box key={r} component="span" sx={{ ...HEAD, fontWeight: 700, fontSize: 17, px: 0.75, py: 0.25, bgcolor: PLATE, color: PLATE_INK, border: `1.5px solid ${PLATE_INK}`, borderRadius: '3px' }}>{r}</Box>)}
           </Box>
         )}
       </Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, px: 2, py: { xs: 1, md: 1.5 }, borderTop: '2px solid', borderColor: 'text.primary' }} data-testid="trip-stats">
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, px: 2, py: { xs: 1, md: 1.5 }, }} data-testid="trip-stats">
         <Stat value={fmtKm(trip.distance)} label={t('trip.length')} />
         {trip.gain !== null && <Stat value={`${fmtInt(trip.gain)} m`} label={t('trip.gain')} />}
         <Stat value={`~${fmtDuration(trip.duration)}`} label={t('trip.time')} />
@@ -208,14 +207,14 @@ export function TripPanel() {
       <Surface trip={trip} />
       <Stops trip={trip} />
       {canRide ? (
-        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', px: 1, py: 1.25, bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary' }}>
+        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', px: 1, py: 1.25, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
           <Small icon={<DownloadIcon />} label="GPX" name={t('trip.export')} onClick={exportGpx} testid="trip-export" />
           {trip.route.kind !== 'gpx' && !saved && <Small icon={<SaveIcon />} label={t('trip.save')} onClick={() => saveRoute(title)} testid="trip-save" />}
           {editable && <Small icon={<EditIcon />} label={t('trip.edit')} onClick={() => openPlanner(true)} testid="trip-edit" />}
           <Button variant="contained" endIcon={<ArrowForwardIcon />} onClick={startRide} data-testid="trip-ride" sx={{ ...HEAD, flex: 1, minHeight: 56, mx: 1, fontSize: 24 }}>{t('ride.start')}</Button>
         </Box>
       ) : (
-        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', flexWrap: 'wrap', bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
+        <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 1, display: 'flex', flexWrap: 'wrap', bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', '& .MuiButton-root': { flex: 1, minHeight: { xs: 48, md: 54 }, borderRadius: 0, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, whiteSpace: 'nowrap' } }}>
           {toPhone && <SendToPhone variant="contained" sx={{ flexBasis: '100% !important', minHeight: '60px !important', fontSize: '24px !important' }} />}
           <Button variant={toPhone ? 'text' : 'contained'} startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="trip-export" sx={{ flexGrow: '1.4 !important' }}>{t('trip.export')}</Button>
           {trip.route.kind !== 'gpx' && !saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute(title)} data-testid="trip-save">{t('trip.save')}</Button>}
@@ -231,7 +230,7 @@ export function TripProfilePanel() {
   const trip = useTrip();
   if (!trip) return null;
   return (
-    <Box component="section" sx={{ flexShrink: 0, px: 3, pt: 1.5, pb: 1, bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary' }}>
+    <Box component="section" sx={{ flexShrink: 0, px: 3, pt: 1.5, pb: 1, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
       <TripProfile trip={trip} height={130} />
     </Box>
   );

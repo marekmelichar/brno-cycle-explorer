@@ -62,29 +62,28 @@ function Variants({ variants }: { variants: Variant[] }) {
                 width: '100%',
                 minHeight: 60,
                 px: 2,
-                py: 1,
+                py: on ? 1.5 : 1.25,
                 textAlign: 'left',
-                borderTop: '1px solid',
-                borderColor: 'divider',
-                bgcolor: on ? 'primary.main' : 'transparent',
-                color: on ? 'primary.contrastText' : 'text.primary',
-                '&:hover': { bgcolor: on ? 'primary.main' : 'action.hover' },
+                bgcolor: on ? 'var(--bce-fill)' : 'transparent',
+                color: 'text.primary',
+                '&:hover': { bgcolor: on ? 'var(--bce-fill)' : 'action.hover' },
                 '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 },
               }}
             >
               <Box component="span" sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
                 <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                  <Box component="span" sx={{ display: 'block', fontSize: 16, fontWeight: 700, lineHeight: 1.25 }}>{title}</Box>
-                  <Box component="span" sx={{ display: 'block', fontSize: 16, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>
+                  <Box component="span" sx={{ display: 'block', ...(on ? { ...HEAD, fontSize: 28 } : { fontSize: 16, fontWeight: 600, lineHeight: 1.25 }) }}>{title}</Box>
+                  <Box component="span" sx={{ display: 'block', mt: on ? 0.5 : 0, fontSize: 16, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
                     <span data-testid="candidate-km">{fmtKm(c.distance)}</span>
                     {gain !== null && `, ${t('home.climb', { m: Math.round(gain) })}`}
                     {c.targetDistance ? `, ${t('planner.loopTarget', { km: fmtKm(c.targetDistance) })}` : ''}
                   </Box>
                 </Box>
-                <Box component="span" sx={{ ...HEAD, fontSize: 28, whiteSpace: 'nowrap' }}>~{fmtDuration(v.duration)}</Box>
+                <Box component="span" sx={{ ...HEAD, fontSize: on ? 44 : 24, whiteSpace: 'nowrap' }}>~{fmtDuration(v.duration)}</Box>
               </Box>
-              {exposure && free && (
-                <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5 }}>
+              {exposure && !on && <Box component="span" sx={{ display: 'flex', mt: 1 }}><ExposureBar lengths={exposure} thin /></Box>}
+              {exposure && free && on && (
+                <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1.25 }}>
                   <ExposureBar lengths={exposure} />
                   <Box component="span" data-testid="candidate-car-free" sx={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
                     {t(free.atLeast ? 'cars.shareAtLeast' : 'cars.share', { pct: free.pct })}
@@ -94,7 +93,7 @@ function Variants({ variants }: { variants: Variant[] }) {
               {difference && <Box component="span" data-testid="candidate-difference" sx={{ display: 'block', mt: 0.25, fontSize: 15, lineHeight: 1.3, color: 'text.secondary' }}>{difference}</Box>}
               {traffic && <RouteTrafficWarning lines={[c.coordinates]} incidents={traffic.incidents} plain={on} />}
             </ButtonBase>
-            {on && exposure && <ExposureKey lengths={exposure} />}
+            {on && exposure && <Box sx={{ bgcolor: 'var(--bce-fill)', pb: 1 }}><ExposureKey lengths={exposure} /></Box>}
           </Fragment>
         );
       })}
@@ -247,7 +246,7 @@ export function PlannerPanel() {
       {ready && (!editing || !auto) && <Actions />}
       {ready && (!editing || !auto) && <Details selected={selected} />}
       {(auto ? routable : ready) && (
-        <Box data-testid="planner-actions" sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 2, display: 'flex', gap: 1, px: 2, py: 1.25, bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'text.primary' }}>
+        <Box data-testid="planner-actions" sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 2, display: 'flex', gap: 1, px: 2, py: 1.25, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
           {auto && editing ? (
             <>
               <Button variant="outlined" onClick={clear} data-testid="planner-clear" sx={{ minHeight: 56 }}>{t('planner.clear')}</Button>
@@ -255,7 +254,7 @@ export function PlannerPanel() {
             </>
           ) : (
             <>
-              {auto && <Button variant="outlined" onClick={() => set({ planEdit: true })} data-testid="plan-edit" sx={{ minHeight: 56, px: 2 }}>{t('trip.edit')}</Button>}
+              {auto && <Button onClick={() => set({ planEdit: true })} data-testid="plan-edit" sx={{ minHeight: 56, px: 2 }}>{t('trip.edit')}</Button>}
               {!ready && !busy ? (
                 <Button variant="contained" startIcon={<RefreshIcon />} onClick={() => calculate()} disabled={!config?.routing.available} data-testid="calculate-route" sx={{ ...big, flex: 1 }}>{t('planner.recalc')}</Button>
               ) : (

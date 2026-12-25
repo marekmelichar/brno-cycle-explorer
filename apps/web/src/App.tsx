@@ -23,7 +23,7 @@ import { SidebarResizer } from './components/SidebarResizer';
 import { useRideRecovery, useRiding } from './hooks/useRide';
 import { useTripOpen } from './hooks/useTrip';
 import { RidePanel } from './features/ride/RidePanel';
-import { TripPanel, TripProfilePanel } from './features/trip/TripPanel';
+import { TripHeader, TripPanel, TripProfilePanel } from './features/trip/TripPanel';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
 const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stats: 'tabs.stats', stairs: 'tabs.stairs' } as const;
@@ -116,7 +116,7 @@ export function App() {
   const riding = useRiding();
   const hasSummary = !!useActiveAnalysis();
   // home and the route screen start with their own content, under a row with the handle only
-  const plain = trip || tab === 'map';
+  const plain = !trip && tab === 'map';
   // the planner says the length in its header
   const summary = hasSummary && (trip || tab !== 'planner');
   // collapsed sheet = first row [+ route summary]
@@ -159,7 +159,7 @@ export function App() {
       {desktop ? (
         <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
           <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
-            {!trip && tab !== 'map' && <Header tab={tab} />}
+            {trip && !riding ? <TripHeader /> : !trip && tab !== 'map' && <Header tab={tab} />}
             <Box key={panelKey} ref={panelRef} tabIndex={-1} id="sidebar-panel" sx={{ flex: 1, overflow: 'auto', '&:focus': { outline: 'none' } }}>
               {riding ? <RidePanel /> : trip ? <TripPanel /> : <PanelContent tab={tab} />}
             </Box>
@@ -187,8 +187,7 @@ export function App() {
               transition: 'height .25s ease',
               // not 0: with a fully square sheet Chromium without a GPU drops the map canvas above it
               borderRadius: '2px 2px 0 0',
-              borderTop: '2px solid',
-              borderColor: 'text.primary',
+              border: '1px solid var(--bce-edge)',
               display: 'flex',
               flexDirection: 'column',
               zIndex: 4,
@@ -205,7 +204,7 @@ export function App() {
               </Box>
             ) : (
               <Box onClick={() => sheet === 'peek' && setSheet('half')} sx={{ flexShrink: 0 }}>
-                <Header tab={tab as Exclude<SidebarTab, 'map'>}>{sheetButtons}</Header>
+                {trip ? <TripHeader>{sheetButtons}</TripHeader> : <Header tab={tab as Exclude<SidebarTab, 'map'>}>{sheetButtons}</Header>}
               </Box>
             )}
             {!riding && sheet === 'peek' && summary && <RouteSummaryBar onOpen={() => setSheet('half')} />}
