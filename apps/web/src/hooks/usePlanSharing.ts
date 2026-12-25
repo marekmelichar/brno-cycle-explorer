@@ -112,6 +112,7 @@ export function useSharedPlanImport() {
       activeRoute: st.activeRoute?.kind === 'gpx' ? st.activeRoute : null,
       selectedSectionId: null,
       routeDirty: true,
+      fitResult: true,
     });
     const b = linesBounds([waypoints.map((w) => w.position)]);
     if (b) st.fitTo(b);

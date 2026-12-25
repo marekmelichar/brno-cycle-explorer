@@ -146,7 +146,7 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
   });
   const colors = CYCLE_COLORS[dark ? 'dark' : 'light'];
   // lines go under all our other overlays; numbers and stops above the infrastructure, under the route
-  const underAll = map.getLayer('bce-candidates') ? 'bce-candidates' : undefined;
+  const underAll = map.getLayer('bce-infra-casing') ? 'bce-infra-casing' : undefined;
   const underRoute = map.getLayer('bce-route-casing') ? 'bce-route-casing' : undefined;
 
   map.addLayer(

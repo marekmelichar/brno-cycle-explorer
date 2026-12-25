@@ -106,6 +106,11 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     the **OSM tags of every way** on the route: sections with no municipal record are described
     as e.g. "Neověřeno · OSM: klidná ulice, asfalt", and the planner shows the unverified length
     by OSM way class. These are labelled as OSM data, never as official records.
+  - **Choosing a variant**: every variant shows how much of it is away from cars, in a cycle lane, on
+    a quiet street, on a road or not verified (`packages/geo/src/exposure.ts`: city records first,
+    OSM tags for the rest, never a guess), and how it differs from the chosen one. The map draws the
+    chosen route in the same colours (the palette button switches to infrastructure, one colour,
+    slope or noise) and the other variants in grey with their times; a tap chooses one.
   - **Valhalla** (bicycle costing, several `use_roads`/`use_hills` variants and alternatives).
 
   **Loops of a chosen length:** with "Okruh" (round trip) on and only a start point, a slider sets

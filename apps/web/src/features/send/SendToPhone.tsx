@@ -20,7 +20,7 @@ function QrCode({ text, label }: { text: string; label: string }) {
   );
 }
 
-function PhoneDialog({ onClose }: { onClose: () => void }) {
+export function PhoneDialog({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const copy = useSharePlan();
   const [url] = useState(() => currentPlanUrl({ compact: true }));

@@ -93,7 +93,8 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       return;
     }
     const wanted = st.wantedVariant?.startId === wps[0].id ? st.wantedVariant.id : null;
-    st.set({ candidates: res.candidates, wantedVariant: null });
+    const showAll = fit || st.fitResult;
+    st.set({ candidates: res.candidates, wantedVariant: null, fitResult: false });
     // pick best-scored candidate
     const minDist = Math.min(...res.candidates.map((c) => c.distance));
     const best = [...res.candidates]
@@ -107,8 +108,8 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     if (wanted && !linked) notify(t('planner.sharedOther'), 'info');
     const shown = linked ?? best;
     selectCandidate(shown);
-    if (fit) {
-      const b = linesBounds([shown.coordinates]);
+    if (showAll) {
+      const b = linesBounds(res.candidates.map((c) => c.coordinates));
       if (b) st.fitTo(b);
     }
     if (res.warnings.length) notify(res.warnings.join(' '), 'warning');

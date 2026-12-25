@@ -5,9 +5,10 @@ import { Alert, Box, Button, CircularProgress, Paper, Typography } from '@mui/ma
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraCategory } from '@bce/shared';
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
-import { isAddingPoints, useAppStore } from '../../store/useAppStore';
-import { BRNO_CENTER } from '../../services/geometry';
+import { isAddingPoints, routeColorModeOf, useAppStore } from '../../store/useAppStore';
+import { BRNO_CENTER, linesBounds } from '../../services/geometry';
 import { ROUTE_CLASS_LAYER } from './mapLayers';
+import { useRouteExposure } from '../../hooks/useRouteExposure';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
 import { useRouteNoise } from '../../hooks/useRouteNoise';
 import { useTraffic } from '../../hooks/useTraffic';
@@ -34,6 +35,7 @@ import { nameWaypoint } from '../../services/waypointNames';
 import { useTripOpen } from '../../hooks/useTrip';
 import { useRiding } from '../../hooks/useRide';
 import { RideOnMap } from '../ride/RideOnMap';
+import { VariantsOnMap } from './VariantsOnMap';
 import { TripOnMap } from '../trip/TripOnMap';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
 
@@ -87,7 +89,7 @@ export function MapView() {
   const mapRef = useRef<MlMap | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const places = useAppStore((s) => s.places);
-  const { goTo } = useRoutePlanner();
+  const { goTo, selectCandidate } = useRoutePlanner();
   /** Infrastructure feature under the pointer; the focused one is hover ?? selected. */
   const hoverRef = useRef<number | null>(null);
   const focusRef = useRef<number | null>(null);
@@ -112,7 +114,8 @@ export function MapView() {
   const showInfra = useAppStore((s) => s.showInfra);
   const opacity = useAppStore((s) => s.infraOpacity);
   const overlayOpacity = useAppStore((s) => s.overlayOpacity);
-  const routeColorMode = useAppStore((s) => s.routeColorMode);
+  const routeColorMode = useAppStore(routeColorModeOf);
+  const exposure = useRouteExposure();
   const slope = useRouteSlope();
   const noise = useRouteNoise();
   const showNoise = useAppStore((s) => s.showNoise);
@@ -203,13 +206,13 @@ export function MapView() {
       },
       selectedSection: sel ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: sel.coordinates } }] } : EMPTY_FC,
       routeClasses:
-        routeColorMode === 'slope' && slope.data ? slope.data.features : routeColorMode === 'noise' && noise.data ? noise.data.features : EMPTY_FC,
+        exposure ?? (routeColorMode === 'slope' && slope.data ? slope.data.features : routeColorMode === 'noise' && noise.data ? noise.data.features : EMPTY_FC),
       routeStart:
         analysis && analysis.sections.length
           ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: analysis.sections[0].coordinates[0] } }] }
           : EMPTY_FC,
     };
-  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel, routeColorMode, slope.data, noise.data]);
+  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel, routeColorMode, exposure, slope.data, noise.data]);
   const basemapRef = useRef(basemap);
   basemapRef.current = basemap;
   const terrainRef = useRef(config?.terrain ?? null);
@@ -243,9 +246,13 @@ export function MapView() {
     map.setPaintProperty('bce-route-casing', 'line-opacity', 0.85 * k * k);
     map.setPaintProperty('bce-route-matched', 'line-opacity', k);
     map.setPaintProperty('bce-route-unmatched', 'line-opacity', k);
-    // Slope / noise mode: coloured runs replace the infrastructure colours (until they are computed,
+    // Cars / slope / noise mode: coloured runs replace the infrastructure colours (until they are computed,
     // the route stays in its infrastructure colours rather than disappearing).
-    const classOn = (s.routeColorMode === 'slope' || s.routeColorMode === 'noise') && !!map.getSource('bce-route-class') && overlayRef.current.routeClasses.features.length > 0;
+    const mode = routeColorModeOf(s);
+    // The route screen draws one plain line, like its profile, unless slope or noise was chosen.
+    const infraMode = mode === 'cars' || mode === 'smart';
+    const simple = mode === 'simple' || (infraMode && s.tripOpen && !!s.activeRoute);
+    const classOn = !simple && mode !== 'smart' && !!map.getSource('bce-route-class') && overlayRef.current.routeClasses.features.length > 0;
     map.setLayoutProperty('bce-route-matched', 'visibility', classOn ? 'none' : 'visible');
     map.setLayoutProperty('bce-route-unmatched', 'visibility', classOn ? 'none' : 'visible');
     map.setLayoutProperty(ROUTE_CLASS_LAYER, 'visibility', classOn ? 'visible' : 'none');
@@ -254,13 +261,15 @@ export function MapView() {
     map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
     applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes }, k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
-    // The route screen draws it so as well, unless a colour mode was chosen: one line, like its profile.
-    const simple = s.routeColorMode === 'simple' || (s.routeColorMode === 'smart' && s.tripOpen && !!s.activeRoute);
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
     map.setPaintProperty('bce-route-unmatched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : '#f1f5f9');
     map.setPaintProperty('bce-route-unmatched', 'line-dasharray', simple ? [1, 0] : [1.2, 1]);
     map.setPaintProperty('bce-route-unmatched', 'line-width', simple ? ['interpolate', ['linear'], ['zoom'], 11, 3.5, 15, 7] : ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6]);
-    map.setPaintProperty('bce-candidates', 'line-opacity', 0.55 * k);
+    const dark = !!basemapRef.current?.dark;
+    map.setPaintProperty('bce-candidates', 'line-color', dark ? '#aeb7b0' : '#5d6862');
+    map.setPaintProperty('bce-candidates', 'line-opacity', k);
+    map.setPaintProperty('bce-candidates-casing', 'line-color', dark ? '#0b1220' : '#fbfbf8');
+    map.setPaintProperty('bce-candidates-casing', 'line-opacity', 0.85 * k * k);
     map.setPaintProperty('bce-route-selected', 'line-opacity', 0.6 * k);
     map.setPaintProperty('bce-route-arrows', 'icon-opacity', Math.max(0.35, k));
     map.setPaintProperty('bce-route-start', 'circle-opacity', Math.max(0.5, k));
@@ -559,9 +568,16 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: useAppStore.getState().routeColorMode === 'slope' || useAppStore.getState().routeColorMode === 'noise' ? 130 : 70, bottom: window.innerHeight * 0.55, left: 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: ['slope', 'noise'].includes(useAppStore.getState().routeColorMode) ? 130 : 70, bottom: window.innerHeight * 0.55, left: 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
+
+  // The route screen takes a part of the map for the profile: show the whole route again.
+  useEffect(() => {
+    const s = useAppStore.getState();
+    const b = tripOpen && !s.ride && s.activeRoute ? linesBounds(s.activeRoute.lines) : null;
+    if (b) s.fitTo(b);
+  }, [tripOpen]);
 
   // ---------- interactions ----------
   useEffect(() => {
@@ -605,11 +621,19 @@ export function MapView() {
         s.set({ cycleDetail: { poi, routes: [], way: null }, selectedFeatureId: null });
         return;
       }
-      const route = map.queryRenderedFeatures(box, { layers: queryLayers(ROUTE_LAYER_IDS) });
+      const cars = routeColorModeOf(s) === 'cars'; // drawn by its own layer, with the same sections
+      const route = map.queryRenderedFeatures(box, { layers: queryLayers(cars ? [ROUTE_CLASS_LAYER, ...ROUTE_LAYER_IDS] : ROUTE_LAYER_IDS) });
       if (route.length) {
         // sections are listed with the route, so leave any other panel
         const own = s.activeRoute?.kind === 'gpx' ? 'gpx' : 'planner';
         s.set({ cycleDetail: null, selectedSectionId: Number(route[0].properties.sectionId), analysisOpen: true, planDetails: true, tab: own, ...(s.sheet === 'peek' ? { sheet: 'half' as const } : {}) });
+        return;
+      }
+      const other = map.queryRenderedFeatures(box, { layers: queryLayers(['bce-candidates']) })[0];
+      const variant = other && s.candidates.find((c) => c.id === other.properties.id);
+      if (variant) {
+        selectCandidate(variant);
+        s.set({ cycleDetail: null });
         return;
       }
       const feats = map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
@@ -665,10 +689,12 @@ export function MapView() {
       const feats: MapGeoJSONFeature[] = route.length || slopeHit.length ? [] : map.queryRenderedFeatures(box, { layers: queryLayers(INFRA_LAYER_IDS) });
       if (slopeHit.length) {
         const p = slopeHit[0].properties as { classId: string; grade?: number; length: number };
-        map.getCanvas().style.cursor = '';
+        const cars = routeColorModeOf(s) === 'cars';
+        map.getCanvas().style.cursor = cars ? 'pointer' : '';
         setHover(null);
-        const label =
-          s.routeColorMode === 'noise'
+        const label = cars
+          ? i18n.t('cars.hover', { cls: i18n.t(`cars.class.${p.classId}`), length: Math.round(p.length) })
+          : s.routeColorMode === 'noise'
             ? i18n.t('noise.hover', { cls: i18n.t(`noise.class.${p.classId}`), range: i18n.t(`noise.range.${p.classId}`), length: Math.round(p.length) })
             : i18n.t('slope.hover', { cls: i18n.t(`slope.class.${p.classId}`), grade: formatGrade(p.grade ?? 0), length: Math.round(p.length) });
         setHoverInfo({ x: e.point.x, y: e.point.y, label });
@@ -676,6 +702,10 @@ export function MapView() {
         map.getCanvas().style.cursor = 'pointer';
         setHover(null);
         setHoverInfo({ x: e.point.x, y: e.point.y, label: i18n.t('map.hoverRoute', { label: route[0].properties.label }) });
+      } else if (map.queryRenderedFeatures(box, { layers: queryLayers(['bce-candidates']) }).length) {
+        map.getCanvas().style.cursor = 'pointer';
+        setHover(null);
+        setHoverInfo({ x: e.point.x, y: e.point.y, label: i18n.t('planner.pickVariant') });
       } else if (feats.length) {
         const f = feats[0];
         map.getCanvas().style.cursor = 'pointer';
@@ -701,7 +731,7 @@ export function MapView() {
       map.off('mousemove', onMove);
       map.off('mouseout', onLeave);
     };
-  }, [updateFocus]);
+  }, [updateFocus, selectCandidate]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -788,6 +818,7 @@ export function MapView() {
         </Box>
       )}
 
+      {mapReady && mapRef.current && <VariantsOnMap map={mapRef.current} />}
       {mapReady && mapRef.current && <TripOnMap map={mapRef.current} styleGen={styleGen} />}
       {mapReady && mapRef.current && <RideOnMap map={mapRef.current} />}
       {adding && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (

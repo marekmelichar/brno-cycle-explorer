@@ -76,8 +76,8 @@ export interface GpxInfo {
   stats: { rawPointCount: number; validPointCount: number; invalidPointCount: number; segmentCount: number; elevationCoverage: number };
 }
 
-/** smart = by matched infrastructure, simple = one colour, slope = gradient in the direction of travel, noise = traffic noise band. */
-export type RouteColorMode = 'smart' | 'simple' | 'slope' | 'noise';
+/** cars = by how much it has to do with cars, smart = by matched infrastructure, simple = one colour, slope = gradient in the direction of travel, noise = traffic noise band. */
+export type RouteColorMode = 'cars' | 'smart' | 'simple' | 'slope' | 'noise';
 
 interface State {
   tab: SidebarTab;
@@ -157,6 +157,8 @@ interface State {
   tileStairs: Stair[];
 
   fitRequest: { bounds: [number, number, number, number]; at: number } | null;
+  /** Show the whole result of the next calculation, even an automatic one (a plan opened from a link). */
+  fitResult: boolean;
   settingsOpen: boolean;
   /** Phone bottom sheet height. */
   sheet: 'peek' | 'half' | 'full';
@@ -199,6 +201,9 @@ type PlanState = Pick<State, 'waypoints' | 'roundTrip' | 'plannerMode' | 'planEd
 /** Enough points for the router. */
 export const canRoute = (s: Pick<State, 'waypoints' | 'roundTrip'>) => s.waypoints.length >= 2 || (s.roundTrip && s.waypoints.length === 1);
 /** The planner shows the points and options instead of the result. */
+/** Colours actually used: only a calculated route knows its streets, any other is coloured by the city records. */
+export const routeColorModeOf = (s: Pick<State, 'routeColorMode' | 'activeRoute'>): RouteColorMode =>
+  s.routeColorMode === 'cars' && s.activeRoute?.kind !== 'calculated' ? 'smart' : s.routeColorMode;
 export const isEditingPlan = (s: PlanState) => s.planEdit || s.plannerMode === 'manual' || !canRoute(s);
 /** A tap on the map adds a point. Never while only looking at a finished route: a stray tap would change it. */
 export const isAddingPoints = (s: PlanState & Pick<State, 'tab' | 'tripOpen'>) => s.tab === 'planner' && !s.tripOpen && isEditingPlan(s);
@@ -213,7 +218,7 @@ export const useAppStore = create<State>()(
       visibleCategories: defaultVisible,
       infraOpacity: 0.9,
       overlayOpacity: 1,
-      routeColorMode: 'smart',
+      routeColorMode: 'cars',
       hillshade: true,
       terrain3d: false,
       showNoise: false,
@@ -253,6 +258,7 @@ export const useAppStore = create<State>()(
       selectedStairId: null,
       tileStairs: [],
       fitRequest: null,
+      fitResult: false,
       settingsOpen: false,
       sheet: 'half',
       sidebarWidth: 400,
@@ -323,7 +329,7 @@ export const useAppStore = create<State>()(
     }),
     {
       name: 'bce-settings-v1',
-      version: 7,
+      version: 8,
       // v2 changed the default matching tolerance – drop old matching options, keep the rest.
       // v4 turned relief shading off by default (saved values were mostly the old default) and
       // removed the direction animation (its saved flag is dropped).
@@ -331,6 +337,7 @@ export const useAppStore = create<State>()(
       // v6: the topo sheet became the default basemap; relief shading is part of it, so it is on again.
       // v7 added my places (home, work, climbing wall), empty until the user sets them, and made
       // night the default (a saved false was mostly just the old default).
+      // v8: a planned route is coloured by its exposure to cars; a saved 'smart' was the old default.
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
@@ -339,6 +346,7 @@ export const useAppStore = create<State>()(
           ...(version < 5 ? CYCLE_DEFAULTS : {}),
           ...(version < 6 ? { hillshade: true } : {}),
           ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
+          ...(version < 8 && (persisted as Partial<State>)?.routeColorMode === 'smart' ? { routeColorMode: 'cars' as const } : {}),
           routeFlow: undefined,
           seeThrough: undefined,
         }) as unknown as State,

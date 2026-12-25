@@ -13,3 +13,4 @@ export * from './wind';
 export * from './incidents';
 export * from './surface';
 export * from './ride';
+export * from './exposure';

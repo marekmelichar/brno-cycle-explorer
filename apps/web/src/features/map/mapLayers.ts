@@ -96,14 +96,6 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   };
 
   add({
-    id: 'bce-candidates',
-    type: 'line',
-    source: 'bce-candidates',
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#334155', 'line-width': 4, 'line-opacity': 0.55, 'line-dasharray': [1.5, 1.2] },
-  });
-
-  add({
     id: 'bce-infra-casing',
     type: 'line',
     source: 'bce-infra',
@@ -207,6 +199,22 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     source: 'bce-stairs-selected',
     filter: ['==', ['geometry-type'], 'Point'],
     paint: { 'circle-radius': 7, 'circle-color': '#16a34a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 },
+  });
+
+  // the other variants: above the infrastructure (they must not get lost in it), under the chosen route
+  add({
+    id: 'bce-candidates-casing',
+    type: 'line',
+    source: 'bce-candidates',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 9] },
+  });
+  add({
+    id: 'bce-candidates',
+    type: 'line',
+    source: 'bce-candidates',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#aeb7b0', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6] },
   });
 
   add({
