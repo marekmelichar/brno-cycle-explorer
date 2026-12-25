@@ -13,6 +13,7 @@ const sw = self as unknown as {
   location: Location;
   clients: { claim(): Promise<void> };
   addEventListener(type: 'install' | 'activate', f: (e: LifeEvent) => void): void;
+  addEventListener(type: 'message', f: (e: LifeEvent & { data: unknown }) => void): void;
   addEventListener(type: 'fetch', f: (e: LoadEvent) => void): void;
 };
 
@@ -76,16 +77,32 @@ async function tile(request: Request, done: (p: Promise<unknown>) => void): Prom
   }
 }
 
-sw.addEventListener('fetch', (e) => {
-  const { request } = e;
+function answer(request: Request, done: (p: Promise<unknown>) => void): Promise<Response> | null {
   switch (strategyFor(request, sw.location.origin)) {
     case 'page':
-      return e.respondWith(networkFirst(request, () => caches.match('/', { cacheName: SHELL })));
+      return networkFirst(request, () => caches.match('/', { cacheName: SHELL }));
     case 'asset':
-      return e.respondWith(caches.match(request, { cacheName: SHELL, ignoreSearch: true }).then((r) => r ?? fetch(request)));
+      return caches.match(request, { cacheName: SHELL, ignoreSearch: true }).then((r) => r ?? fetch(request));
     case 'data':
-      return e.respondWith(networkFirst(request, () => caches.match(request.url, { cacheName: DATA }), async (r) => (await caches.open(DATA)).put(request.url, r)));
+      return networkFirst(request, () => caches.match(request.url, { cacheName: DATA }), async (r) => (await caches.open(DATA)).put(request.url, r));
     case 'tile':
-      return e.respondWith(tile(request, (p) => e.waitUntil(p)));
+      return tile(request, done);
+    default:
+      return null;
+  }
+}
+
+sw.addEventListener('fetch', (e) => {
+  const response = answer(e.request, (p) => e.waitUntil(p));
+  if (response) e.respondWith(response);
+});
+
+/** Addresses the page loaded before this worker started (services/offline.ts): what belongs to the map and the data is stored now. */
+sw.addEventListener('message', (e) => {
+  const { loaded } = (e.data ?? {}) as { loaded?: string[] };
+  for (const url of loaded ?? []) {
+    const request = new Request(url);
+    if (!['data', 'tile'].includes(strategyFor(request, sw.location.origin) ?? '')) continue;
+    e.waitUntil(answer(request, (p) => e.waitUntil(p))!.catch(() => undefined));
   }
 });
