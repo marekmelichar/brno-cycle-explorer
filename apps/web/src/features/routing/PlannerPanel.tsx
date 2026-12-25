@@ -25,6 +25,7 @@ import { variantBadges, variantLabel, variantTitle } from '../../services/varian
 import { canRoute, isEditingPlan, useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
 import { PlanEditor } from './PlanEditor';
+import { SendToPhone } from '../send/SendToPhone';
 import { RouteTrafficWarning } from './RouteTrafficWarning';
 import { usePlanStatus } from './usePlanStatus';
 
@@ -178,6 +179,7 @@ function Actions() {
   const saveRoute = useSaveRoute();
   const sharePlan = useSharePlan();
   const canShare = useCanSharePlan();
+  const canRide = useCanRide();
   const reverse = useAppStore((s) => s.reverseWaypoints);
   const clear = useAppStore((s) => s.clearPlanner);
   const several = useAppStore((s) => s.plannerMode === 'auto' && s.waypoints.length >= 2);
@@ -186,6 +188,7 @@ function Actions() {
     <Box sx={{ display: 'flex', flexWrap: 'wrap', px: 1, py: 0.5, borderTop: '1px solid', borderColor: 'divider', '& .MuiButton-root': { minHeight: 48, px: 1 } }}>
       {several && <Button startIcon={<SwapVertIcon />} onClick={reverse} data-testid="planner-reverse">{t('planner.reverse')}</Button>}
       {!saved && <Button startIcon={<SaveIcon />} onClick={() => saveRoute()} data-testid="planner-save">{t('planner.save')}</Button>}
+      {canShare && !canRide && <SendToPhone />}
       {canShare && <Button startIcon={<ShareIcon />} onClick={sharePlan} title={t('planner.shareTip')} data-testid="planner-share">{t('planner.share')}</Button>}
       <Button startIcon={<DownloadIcon />} onClick={exportGpx} data-testid="planner-export">{t('planner.export')}</Button>
       <Button startIcon={<CloseIcon />} onClick={clear} data-testid="planner-clear">{t('planner.clearPlan')}</Button>

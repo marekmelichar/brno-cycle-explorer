@@ -116,10 +116,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   You can import a GPX as a starting point, export GPX, and save routes in the browser.
 - **Share a route link:** "Sdílet odkaz" (Share link) puts the plan into the URL: the points
   (5 decimals ≈ 1 m), their names, ride type, preference, engine, and round trip with its loop
-  length, e.g. `?wp=16.6,49.195;16.612,49.2&n=Start|Cíl&ride=ebike`. It sends the plan, not the
+  length, and the chosen variant (`v`), e.g. `?wp=16.6,49.195;16.612,49.2&n=Start|Cíl&ride=ebike`. It sends the plan, not the
   geometry: whoever opens the link gets the route recalculated on the current network. Phones open
   the system share sheet; desktops copy the link. Invalid links are ignored, and the parameters are
   removed from the address bar after loading (`packages/shared/src/share-link.ts`).
+- **Send to phone** (*Poslat do telefonu*, computers): shows the same link as a QR code, drawn in the
+  browser. Not offered for GPX files and hand-drawn lines, which a link cannot carry.
 - **Start from my location:** the location button next to the planner search makes the device
   position the start (high accuracy, 15 s timeout). Pressing it again replaces that start instead of
   adding a point, and the point is named after the nearest street. Blocked access, no signal and

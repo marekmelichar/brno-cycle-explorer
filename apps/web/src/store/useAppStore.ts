@@ -142,6 +142,8 @@ interface State {
   routeDirty: boolean;
   candidates: RouteCandidate[];
   selectedCandidateId: string | null;
+  /** Variant chosen in an opened link, until the route is calculated; only for the plan with that start point. */
+  wantedVariant: { id: string; startId: string } | null;
   savedRoutes: SavedRoute[];
   /** The user's own destinations; stored in this browser only. */
   places: MyPlace[];
@@ -229,6 +231,7 @@ export const useAppStore = create<State>()(
       tripOpen: false,
       tripAt: null,
       ride: null,
+      wantedVariant: null,
       planEdit: false,
       planDetails: false,
       plannerMode: 'auto',
