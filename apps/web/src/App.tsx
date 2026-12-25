@@ -24,6 +24,8 @@ import { useRideRecovery, useRiding } from './hooks/useRide';
 import { useTripOpen } from './hooks/useTrip';
 import { RidePanel } from './features/ride/RidePanel';
 import { TripHeader, TripPanel, TripProfilePanel } from './features/trip/TripPanel';
+import { useFullscreen } from './services/fullscreen';
+import { useOfflineNotice } from './services/offline';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
 const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stats: 'tabs.stats', stairs: 'tabs.stairs' } as const;
@@ -134,6 +136,8 @@ export function App() {
   const drop = useWindowDrop();
   useSharedPlanImport();
   useRideRecovery();
+  useFullscreen();
+  useOfflineNotice();
   const move = (v: 'peek' | 'half' | 'full') => (e: MouseEvent) => {
     e.stopPropagation();
     setSheet(v);

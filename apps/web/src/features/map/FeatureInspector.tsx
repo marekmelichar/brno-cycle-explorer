@@ -5,6 +5,7 @@ import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import { CATEGORIES, categoryDescription, categoryLabel } from '@bce/shared';
 import { useI18n } from '../../i18n';
 import { useAppConfig, useInfrastructure } from '../../hooks/data';
+import { fromTop } from '../../theme';
 import { useAppStore } from '../../store/useAppStore';
 import { fmtDistance } from '../../services/format';
 import { linesBounds } from '../../services/geometry';
@@ -27,7 +28,7 @@ export function FeatureInspector() {
     <Paper
       data-testid="feature-inspector"
       elevation={6}
-      sx={{ position: 'absolute', top: weather ? 56 : 12, left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5 }}
+      sx={{ position: 'absolute', top: fromTop(weather ? 56 : 12), left: 12, width: 330, maxWidth: 'calc(100% - 80px)', maxHeight: '60%', overflow: 'auto', zIndex: 3, p: 1.5 }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <LineSwatch category={p.category} />

@@ -16,7 +16,7 @@ body { overscroll-behavior: none; }
 /* Map controls as cells of the sheet frame; --bce-* come from the theme (day / night). */
 .maplibregl-map .maplibregl-ctrl-group:not(:empty) { background: var(--bce-paper); border-radius: 2px; box-shadow: 0 0 0 1px var(--bce-edge); }
 /* the "Mapa" button sits above the controls */
-.maplibregl-map .maplibregl-ctrl-top-right { top: 54px; }
+.maplibregl-map .maplibregl-ctrl-top-right { top: calc(54px + env(safe-area-inset-top, 0px)); }
 .maplibregl-map .maplibregl-ctrl-group button + button { border-top: 0; }
 .maplibregl-map .maplibregl-ctrl-group button { width: 40px; height: 40px; }
 .maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: var(--bce-icon-filter); }

@@ -2,7 +2,7 @@ import { ButtonBase } from '@mui/material';
 import LayersIcon from '@mui/icons-material/LayersOutlined';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
-import { FONT } from '../../theme';
+import { FONT, fromTop } from '../../theme';
 
 /** Opens the panel with everything that is not the ride itself: map modes, layers, tools, settings. */
 export function MenuButton() {
@@ -18,7 +18,7 @@ export function MenuButton() {
       data-testid="menu-button"
       sx={{
         position: 'absolute',
-        top: 10,
+        top: fromTop(10),
         right: 10,
         zIndex: 3,
         height: 44,

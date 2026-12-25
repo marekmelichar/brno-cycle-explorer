@@ -11,6 +11,7 @@ export const en: Messages = {
   menu: {
     install: "Add to home screen",
     installShare: "In Safari tap Share and choose Add to Home Screen.",
+    fullscreen: "Full screen",
     button: "Map",
     title: "Map and tools",
     tools: "Tools",
@@ -110,6 +111,11 @@ export const en: Messages = {
     },
     way: { cycleway: "cycleway", path: "path", pedestrian: "pedestrian zone", steps: "stairs", track: "track" },
     say: { ahead: "In {{m}} metres {{what}}", now: "Now {{what}}", then: "then {{what}}", off: "You are off the route.", rerouted: "The route has been recalculated." },
+    saver: "Battery saver screen",
+    saverOn: "The screen goes black between turns. A touch lights it up.",
+    saverOff: "The screen stays lit.",
+    wake: "Light up the screen",
+    leftShort: "{{km}} left",
     voice: "Voice instructions",
     voiceOn: "Voice is on.",
     noVoice: "This phone has no English voice. Turns are announced by vibration only, if it can vibrate.",
@@ -151,6 +157,7 @@ export const en: Messages = {
     edit: "Edit",
   },
   app: {
+    offline: "Offline. The map shows only places seen before; new routes need a signal.",
     back: "Back",
     dropGpx: "Drop a GPX file to import and analyse it",
     collapsePanel: "Collapse panel",
@@ -169,6 +176,7 @@ export const en: Messages = {
     refreshFailed: "Refresh failed: {{msg}}",
   },
   apiErrors: {
+    offline: "The phone is offline. Try again when there is a signal.",
     network: "Cannot reach the app server (API).",
     timeout: "The server did not respond in time.",
     server_error: "Server error.",

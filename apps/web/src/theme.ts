@@ -11,6 +11,8 @@ export const SHEET = {
 } as const;
 
 export const FONT = '"Sofia Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** Distance from the top edge, clear of the camera cut-out in the full screen. */
+export const fromTop = (px: number) => `calc(${px}px + env(safe-area-inset-top, 0px))`;
 export const FONT_HEAD = '"Sofia Sans Extra Condensed", "Sofia Sans", "Arial Narrow", sans-serif';
 
 export function createAppTheme(night: boolean): Theme {

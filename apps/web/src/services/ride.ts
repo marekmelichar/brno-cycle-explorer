@@ -67,6 +67,15 @@ export function remaining(trip: { points: RidePoint[]; distance: number; gain: n
   return { distance, gain, finished: d !== null && distance <= FINISH_M };
 }
 
+/** The black screen comes this long after the last touch. */
+export const SAVER_AWAKE_MS = 12_000;
+/** Lit from here to the turn: about half a minute at 25 km/h, the voice announces it later. */
+const SAVER_TURN_M = 200;
+
+/** Whether the screen may go black: nothing to see, nothing to solve and nobody touching it. */
+export const saverSleeps = (s: { idle: number; turn: number | null; problem: boolean; finished: boolean }) =>
+  s.idle >= SAVER_AWAKE_MS && !s.problem && !s.finished && (s.turn === null || s.turn > SAVER_TURN_M);
+
 /** Farther than this from the line, a point of the plan is not looked for on it (points snap to the nearest street). */
 const TARGET_WITHIN_M = 300;
 /** A loop has only its start: this many places along it keep its shape. */

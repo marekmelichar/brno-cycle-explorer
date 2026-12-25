@@ -115,6 +115,45 @@ test('ride: the next turn is shown and announced, a new way from here replaces t
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('ride: the battery saver goes black between turns, a touch only lights it up, it is lit before a turn', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await openPlan(page, { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], turns: [{ i: 30, kind: 'left' }, { i: 45, kind: 'right' }] }] });
+  await page.getByTestId('planner-ride').click();
+  await expect(page.getByTestId('ride-turn')).toBeVisible();
+  const dark = page.getByTestId('ride-dark');
+  await page.getByTestId('ride-saver').click();
+  await expect(page.getByTestId('ride-saver')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dark).toHaveCount(0);
+  await expect(dark).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('ride-dark-left')).toContainText('zbývá');
+  await page.screenshot({ path: 'tests/screenshots/mobile-ride-dark.png' });
+  await page.mouse.click(40, 40); // over the end button
+  await expect(dark).toHaveCount(0);
+  await expect(page.getByTestId('ride-marker')).toBeVisible();
+  await expect(dark).toBeVisible({ timeout: 20_000 });
+  await moveTo(page, 27); // under 200 m to the turn
+  await expect(dark).toHaveCount(0);
+  await moveTo(page, 32);
+  await expect(dark).toBeVisible();
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('full screen: the switch, the first touch after a reload, leaving it on purpose', async ({ page }) => {
+  await page.goto('/');
+  await waitForMapReady(page);
+  const full = () => page.evaluate(() => !!document.fullscreenElement);
+  const button = page.getByTestId('tool-fullscreen');
+  await page.getByTestId('menu-button').click();
+  await button.click();
+  await expect.poll(full).toBe(true);
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.getByTestId('menu-button').click();
+  await expect.poll(full).toBe(true);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
 test.describe('without permission', () => {
   test.use({ permissions: [], geolocation: undefined });
   test('ride: a blocked location is explained and can be tried again', async ({ page }) => {
