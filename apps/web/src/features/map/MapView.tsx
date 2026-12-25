@@ -18,6 +18,8 @@ import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_IN
 import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
 import { CycleInspector } from './CycleInspector';
 import { CycleLegend } from './CycleLegend';
+import { resolveBasemap } from './basemaps';
+import { TOPO } from './topoStyle';
 import { TerrainButton } from './TerrainButton';
 import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
@@ -78,6 +80,7 @@ export function MapView() {
   const activeRoute = useAppStore((s) => s.activeRoute);
 
   const basemapId = useAppStore((s) => s.basemapId);
+  const night = useAppStore((s) => s.night);
   const visible = useAppStore((s) => s.visibleCategories);
   const showInfra = useAppStore((s) => s.showInfra);
   const opacity = useAppStore((s) => s.infraOpacity);
@@ -112,8 +115,8 @@ export function MapView() {
 
   const basemap = useMemo(() => {
     if (!config) return null;
-    return config.basemaps.find((b) => b.id === basemapId) ?? config.basemaps.find((b) => b.id === config.defaultBasemap) ?? config.basemaps[0];
-  }, [config, basemapId]);
+    return resolveBasemap(config.basemaps, basemapId, config.defaultBasemap, night);
+  }, [config, basemapId, night]);
 
   // ---------- overlay data (kept in a ref so it can be re-applied after style changes) ----------
   const overlay = useMemo<OverlayData>(() => {
@@ -234,7 +237,7 @@ export function MapView() {
     map.setPaintProperty('bce-infra-selected', 'line-opacity', 0.75 * k);
     const visibleCats = CATEGORY_ORDER.filter((c) => s.showInfra && s.visibleCategories[c] && c !== 'not_infrastructure');
     map.setFilter('bce-infra-casing', ['in', ['get', 'category'], ['literal', visibleCats]]);
-    map.setPaintProperty('bce-infra-casing', 'line-opacity', 0.45 * infraOpacity * k * dim);
+    map.setPaintProperty('bce-infra-casing', 'line-opacity', (basemapRef.current?.variant === 'topo' ? 0.85 : 0.45) * infraOpacity * k * dim);
     map.setFilter('bce-infra-selected', ['==', ['get', 'id'], s.selectedFeatureId ?? -1]);
   }, []);
 
@@ -322,12 +325,14 @@ export function MapView() {
 
     map.on('style.load', () => {
       const terrain = terrainRef.current;
-      if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark);
+      if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark, basemapRef.current?.variant === 'topo');
       const noiseCfg = noiseCfgRef.current;
       if (noiseCfg?.available) addNoiseLayer(map, noiseCfg.attribution, !!basemapRef.current?.dark);
       const trafficCfg = trafficCfgRef.current;
       if (trafficCfg?.available) addTrafficJamLayer(map, trafficCfg.attribution); // under the cycling overlays
       addOverlays(map, overlayRef.current);
+      // on the topo sheets the lines get a paper halo: a dark casing would muddy the dashed colours
+      if (basemapRef.current?.variant === 'topo') map.setPaintProperty('bce-infra-casing', 'line-color', TOPO[basemapRef.current.dark ? 'night' : 'day'].halo);
       if (trafficCfg?.available) addTrafficIncidentLayer(map); // above the cycling lines, below labels
       // a new style has fresh feature-state: focus must be set again
       focusRef.current = null;
@@ -626,7 +631,7 @@ export function MapView() {
 
   const showError = styleStatus.status === 'error' || !!configError;
   return (
-    <Box sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: '#dfe4ea' }}>
+    <Box sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: 'background.default' }}>
       <Box ref={containerRef} data-testid="map-container" sx={{ position: 'absolute', inset: 0 }} role="region" aria-label={t('map.region')} />
 
       {styleStatus.status === 'loading' && (
@@ -680,12 +685,12 @@ export function MapView() {
             left: hoverInfo.x + 14,
             top: hoverInfo.y + 14,
             pointerEvents: 'none',
-            bgcolor: 'rgba(15,23,36,0.92)',
-            color: '#e2e8f0',
+            bgcolor: 'primary.main',
+            color: 'primary.contrastText',
             px: 1,
             py: 0.5,
             borderRadius: 1,
-            fontSize: 12,
+            fontSize: 13,
             maxWidth: 280,
             zIndex: 3,
           }}

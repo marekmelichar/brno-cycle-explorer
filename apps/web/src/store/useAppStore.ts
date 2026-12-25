@@ -74,6 +74,8 @@ export type RouteColorMode = 'smart' | 'simple' | 'slope' | 'noise';
 interface State {
   tab: SidebarTab;
   basemapId: string | null;
+  /** Night sheet: dark interface and, for basemaps that have one, the night map. */
+  night: boolean;
   visibleCategories: Record<InfraCategory, boolean>;
   infraOpacity: number;
   /** Opacity multiplier for ALL overlay lines (route, infrastructure, highlights): 0.15–1, set by the map slider. */
@@ -165,11 +167,12 @@ export const useAppStore = create<State>()(
     (set) => ({
       tab: 'map',
       basemapId: null,
+      night: false,
       visibleCategories: defaultVisible,
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'smart',
-      hillshade: false,
+      hillshade: true,
       terrain3d: false,
       showNoise: false,
       showTraffic: false,
@@ -255,22 +258,25 @@ export const useAppStore = create<State>()(
     }),
     {
       name: 'bce-settings-v1',
-      version: 5,
+      version: 6,
       // v2 changed the default matching tolerance – drop old matching options, keep the rest.
       // v4 turned relief shading off by default (saved values were mostly the old default) and
       // removed the direction animation (its saved flag is dropped).
       // v5 added the OSM cycling overlay, off by default.
+      // v6: the topo sheet became the default basemap; relief shading is part of it, so it is on again.
       migrate: (persisted, version) =>
         ({
           ...(persisted as object),
           ...(version < 2 ? { matchOptions: undefined } : {}),
           ...(version < 4 ? { hillshade: false } : {}),
           ...(version < 5 ? CYCLE_DEFAULTS : {}),
+          ...(version < 6 ? { hillshade: true } : {}),
           routeFlow: undefined,
           seeThrough: undefined,
         }) as unknown as State,
       partialize: (s) => ({
         basemapId: s.basemapId,
+        night: s.night,
         visibleCategories: s.visibleCategories,
         infraOpacity: s.infraOpacity,
         overlayOpacity: s.overlayOpacity,

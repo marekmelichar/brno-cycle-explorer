@@ -7,10 +7,13 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import LayersIcon from '@mui/icons-material/Layers';
 import SearchIcon from '@mui/icons-material/Search';
+import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
+import LightModeIcon from '@mui/icons-material/LightModeOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import { useAppConfig, useRefreshInfrastructure } from '../hooks/data';
 import { useAppStore } from '../store/useAppStore';
 import { useExportGpx, useGpxImport } from '../hooks/useRouteActions';
+import { pickableBasemaps } from '../features/map/basemaps';
 import { SearchBox } from './SearchBox';
 import { setLang, useI18n } from '../i18n';
 import { apiErrorText } from '../services/api';
@@ -19,6 +22,7 @@ import { notifyPromise, useNotify } from './Notifier';
 export function TopBar() {
   const { data: config } = useAppConfig();
   const basemapId = useAppStore((s) => s.basemapId);
+  const night = useAppStore((s) => s.night);
   const set = useAppStore((s) => s.set);
   const fitTo = useAppStore((s) => s.fitTo);
   const refresh = useRefreshInfrastructure();
@@ -34,11 +38,12 @@ export function TopBar() {
   const current = basemapId ?? config?.defaultBasemap ?? '';
 
   return (
-    <AppBar position="static" elevation={0} sx={{ bgcolor: '#0f1724', borderBottom: '1px solid', borderColor: 'divider', zIndex: 3 }}>
-      <Toolbar variant="dense" sx={{ gap: 1, minHeight: 52, px: { xs: 1, sm: 2 } }}>
+    <AppBar position="static" elevation={0} sx={{ bgcolor: 'background.paper', color: 'text.primary', borderBottom: '2px solid', borderColor: 'text.primary', zIndex: 3 }}>
+      <Toolbar variant="dense" sx={{ gap: { xs: 0, sm: 1 }, minHeight: 52, px: { xs: 1, sm: 2 }, ...(mobile && { '& .MuiIconButton-root': { p: 0.75 } }) }}>
         <Box component="img" src="/favicon.svg" alt="" sx={{ width: 28, height: 28 }} />
-        <Typography variant="subtitle1" component="h1" sx={{ fontWeight: 700, whiteSpace: 'nowrap', mr: 1, fontSize: { xs: 15, sm: 16 } }}>
-          Brno <Box component="span" sx={{ color: 'primary.main' }}>Cycle</Box> Explorer
+        <Typography variant="subtitle1" component="h1" sx={{ fontWeight: 800, whiteSpace: 'nowrap', ml: { xs: 1, sm: 0 }, mr: 1, fontSize: { xs: 21, sm: 26 }, lineHeight: 1 }}>
+          Brno <Box component="span" sx={{ color: 'secondary.main' }}>Cycle</Box>
+          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> Explorer</Box>
         </Typography>
         {wide && (
           <Box sx={{ width: 340 }}>
@@ -62,7 +67,7 @@ export function TopBar() {
               title={t('top.basemap')}
               data-testid="basemap-select"
             >
-              {config.basemaps.map((b) => (
+              {pickableBasemaps(config.basemaps).map((b) => (
                 <MenuItem key={b.id} value={b.id}>
                   {t(`basemap.${b.id}`, { defaultValue: b.label })}
                 </MenuItem>
@@ -134,6 +139,11 @@ export function TopBar() {
             </Button>
           </Tooltip>
         )}
+        <Tooltip title={t(night ? 'top.day' : 'top.night')}>
+          <IconButton color="inherit" aria-label={t(night ? 'top.day' : 'top.night')} onClick={() => set({ night: !night })} data-testid="night-toggle">
+            {night ? <LightModeIcon /> : <DarkModeIcon />}
+          </IconButton>
+        </Tooltip>
         <Tooltip title={t('top.settings')}>
           <IconButton color="inherit" aria-label={t('top.settings')} onClick={() => set({ settingsOpen: true })}>
             <SettingsIcon />

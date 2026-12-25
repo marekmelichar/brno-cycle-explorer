@@ -2,6 +2,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuIte
 import { DEFAULT_MATCH_OPTIONS, type MatchOptions } from '@bce/geo';
 import { useAppConfig } from '../hooks/data';
 import { useAppStore } from '../store/useAppStore';
+import { pickableBasemaps } from '../features/map/basemaps';
 import { useNotify } from './Notifier';
 import { setLang, useI18n } from '../i18n';
 
@@ -49,7 +50,7 @@ export function SettingsDialog() {
             onChange={(e) => set({ basemapId: e.target.value })}
             sx={{ mt: 1, mb: 2 }}
           >
-            {config.basemaps.map((b) => (
+            {pickableBasemaps(config.basemaps).map((b) => (
               <MenuItem key={b.id} value={b.id}>
                 {t(`basemap.${b.id}`, { defaultValue: b.label })}
               </MenuItem>

@@ -143,8 +143,8 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const paint = (layer: string, prop: string) => page.evaluate(([l, p]) => (window as any).__bceMap.getPaintProperty(l, p), [layer, prop]);
     await page.getByTestId('route-color-button').click();
     await page.getByTestId('route-color-simple').click();
-    await expect.poll(() => paint('bce-route-matched', 'line-color')).toBe('#e600a8');
-    expect(await paint('bce-route-unmatched', 'line-color')).toBe('#e600a8');
+    await expect.poll(() => paint('bce-route-matched', 'line-color')).toBe('#d3122d');
+    expect(await paint('bce-route-unmatched', 'line-color')).toBe('#d3122d');
     expect(await paint('bce-route-unmatched', 'line-dasharray')).toEqual([1, 0]);
     await page.waitForTimeout(600);
     await page.screenshot({ path: 'tests/screenshots/desktop-route-simple.png' });
@@ -224,11 +224,35 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.screenshot({ path: 'tests/screenshots/desktop-dark.png' });
     // restore default for later tests (persisted in localStorage)
     await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Cyklo/ }).click();
-    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
+    await page.getByRole('option', { name: /Topo/ }).click();
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-topo');
     // hill shading is added again after the switch
     await waitForMapReady(page);
     expect(await page.evaluate(() => !!(window as any).__bceMap.getLayer('bce-hillshade'))).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('night sheet switches the interface and the topo map, contours are drawn', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    const map = page.getByTestId('map-container');
+    const land = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'));
+    const contours = () => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-contour-lines'] }).length);
+    await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
+    expect(await land()).toBe('#fbfbf8');
+    await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
+    await page.getByTestId('night-toggle').click();
+    await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
+    await expect.poll(land).toBe('#232726');
+    await waitForMapReady(page);
+    await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
+    await page.screenshot({ path: 'tests/screenshots/desktop-night.png' });
+    // remembered after a reload, then back to day for later tests
+    await page.reload();
+    await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
+    await page.getByTestId('night-toggle').click();
+    await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
     expect(errors).toEqual([]);
   });
 
@@ -236,7 +260,10 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');
     await waitForMapReady(page);
+    await page.getByTestId('basemap-select').click();
+    await page.getByRole('option', { name: /Cyklo/ }).click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
+    await waitForMapReady(page);
     const info = await page.evaluate(() => {
       const m = (window as any).__bceMap;
       const layers = m.getStyle().layers.map((l: any) => l.id);

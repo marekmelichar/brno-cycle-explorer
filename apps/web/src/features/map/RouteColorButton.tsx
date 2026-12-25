@@ -5,11 +5,11 @@ import { useAppStore, type RouteColorMode } from '../../store/useAppStore';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 
-/** Solid route colour for the plain mode: magenta is not used by any infrastructure layer. */
-export const SIMPLE_ROUTE_COLOR = '#e600a8';
+/** Solid route colour for the plain mode: the red of the topo design, used by no infrastructure category. */
+export const SIMPLE_ROUTE_COLOR = '#d3122d';
 
 const BUTTON_BG: Record<RouteColorMode, string> = {
-  smart: '#fff',
+  smart: 'var(--bce-paper)',
   simple: SIMPLE_ROUTE_COLOR,
   slope: 'linear-gradient(135deg, #22c55e 0%, #facc15 45%, #dc2626 100%)',
   noise: 'linear-gradient(135deg, #16a34a 0%, #f59e0b 50%, #581c87 100%)',
@@ -42,10 +42,10 @@ export function RouteColorButton() {
           sx={{
             width: 32,
             height: 32,
-            borderRadius: '4px',
-            boxShadow: '0 0 0 2px rgba(0,0,0,0.1)',
+            borderRadius: '2px',
+            boxShadow: '0 0 0 1.5px var(--bce-ink)',
             background: BUTTON_BG[mode],
-            color: mode === 'smart' ? '#333' : '#fff',
+            color: mode === 'smart' ? 'var(--bce-ink)' : '#fff',
           }}
         >
           <PaletteIcon sx={{ fontSize: 20, filter: mode === 'slope' || mode === 'noise' ? 'drop-shadow(0 0 1px rgba(0,0,0,0.6))' : undefined }} />

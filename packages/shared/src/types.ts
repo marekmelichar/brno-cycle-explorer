@@ -83,8 +83,11 @@ export interface BasemapStyle {
   /**
    * Client-side restyling applied on top of the provider style. "cycling" mutes roads, buildings and
    * shop/amenity icons so the cycling layers stand out (designed for OpenMapTiles styles).
+   * "topo" turns it into a hiking-map sheet with contours (day or night by `dark`).
    */
-  variant?: 'cycling';
+  variant?: 'cycling' | 'topo';
+  /** Id of the day basemap this one replaces in night mode; not offered as a separate choice. */
+  nightOf?: string;
 }
 
 /** Elevation tiles (raster-dem) for hill shading and the optional 3D terrain. */

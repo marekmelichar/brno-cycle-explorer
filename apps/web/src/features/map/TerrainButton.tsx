@@ -36,10 +36,10 @@ export function TerrainButton() {
           sx={{
             width: 32,
             height: 32,
-            borderRadius: '4px',
-            bgcolor: active ? '#7c5a2e' : '#fff',
-            color: active ? '#fff' : '#333',
-            boxShadow: '0 0 0 2px rgba(0,0,0,0.1)',
+            borderRadius: '2px',
+            bgcolor: active ? 'primary.main' : 'background.paper',
+            color: active ? 'primary.contrastText' : 'text.primary',
+            boxShadow: '0 0 0 1.5px var(--bce-ink)',
           }}
         >
           <LayersIcon sx={{ fontSize: 20 }} />

@@ -1,4 +1,5 @@
 import { Alert, Box, Chip, Stack, Tooltip, Typography } from '@mui/material';
+import { useChartStyle } from './chartStyle';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
@@ -70,12 +71,13 @@ interface Props {
 
 export function RouteStats({ analysis, elevation, compact, extra }: Props) {
   const { t, lang } = useI18n();
+  const chart = useChartStyle();
   const chartData = analysis.byCategory.map((c) => ({
     key: c.key,
     name: c.key === 'unmatched' ? unmatchedLabel(lang) : categoryLabel(c.key as InfraCategory, lang),
     km: c.length / 1000,
     share: c.share,
-    color: c.key === 'unmatched' ? UNMATCHED_COLOR : CATEGORIES[c.key as InfraCategory].colorDark,
+    color: c.key === 'unmatched' ? UNMATCHED_COLOR : CATEGORIES[c.key as InfraCategory][chart.dark ? 'colorDark' : 'color'],
   }));
   const rec = analysis.reconciliation;
   return (
@@ -124,12 +126,9 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 12, top: 0, bottom: 0 }} barCategoryGap={GAP}>
                 <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={150} tick={{ fill: '#c3c2b7', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={150} tick={{ fill: chart.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                 <RTooltip
-                  cursor={{ fill: 'rgba(255,255,255,0.06)' }}
-                  contentStyle={{ background: '#0f1724', border: '1px solid #334155', fontSize: 12 }}
-                  labelStyle={{ color: '#f0efec' }}
-                  itemStyle={{ color: '#f0efec' }}
+                  {...chart.tooltip}
                   formatter={(_v: number, _n: string, item: { payload?: { km: number; share: number } }) => [
                     `${fmtKm((item.payload?.km ?? 0) * 1000)} (${fmtPct(item.payload?.share ?? 0)})`,
                     t('stats.route.length'),

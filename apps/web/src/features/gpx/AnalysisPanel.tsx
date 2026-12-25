@@ -67,7 +67,7 @@ export function SectionDetail() {
         {t('section.why', { text: reasonText(sec.reasons[0], t, lang) })}
       </Typography>
       {osm && (
-        <Box sx={{ mt: 0.75, p: 1, borderRadius: 1, bgcolor: 'rgba(255,255,255,0.04)' }} data-testid="section-osm">
+        <Box sx={{ mt: 0.75, p: 1, borderRadius: 1, bgcolor: 'action.hover' }} data-testid="section-osm">
           <Typography variant="caption" component="div" sx={{ fontWeight: 600 }}>
             OpenStreetMap: {osm.text}
           </Typography>

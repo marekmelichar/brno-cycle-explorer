@@ -1,26 +1,65 @@
-import { createTheme } from '@mui/material/styles';
+import { createTheme, type Theme } from '@mui/material/styles';
 
-export const theme = createTheme({
-  palette: {
-    mode: 'dark',
-    primary: { main: '#2dd4bf', contrastText: '#06201d' },
-    secondary: { main: '#38bdf8' },
-    background: { default: '#0b1220', paper: '#121b2b' },
-    divider: 'rgba(148,163,184,0.18)',
-    text: { primary: '#e6ebf2', secondary: '#9fb0c3' },
-  },
-  shape: { borderRadius: 8 },
-  typography: {
-    fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    fontSize: 13,
-    button: { textTransform: 'none', fontWeight: 600 },
-    overline: { letterSpacing: '0.08em', fontWeight: 600, fontSize: 10.5 },
-  },
-  components: {
-    MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
-    MuiTooltip: { styleOverrides: { tooltip: { fontSize: 12, backgroundColor: '#0f1724', border: '1px solid #334155' } } },
-    MuiTab: { styleOverrides: { root: { minHeight: 44, fontSize: 12.5, padding: '6px 10px', minWidth: 0 } } },
-    MuiTabs: { styleOverrides: { root: { minHeight: 44 } } },
-    MuiTableCell: { styleOverrides: { root: { borderColor: 'rgba(148,163,184,0.12)' } } },
-  },
-});
+/**
+ * "Topo" look: a printed map sheet. Ink on white paper, square corners and ink outlines instead of
+ * shadows; at night a slate sheet. Red is reserved for the planned route and the main action, so
+ * the MUI primary colour (selection, tabs, switches) is ink.
+ */
+export const SHEET = {
+  day: { paper: '#fbfbf8', page: '#f1f2ec', ink: '#17201c', soft: '#56605a', line: '#c9ccc3', tint: '#e3ecd6', red: '#d3122d', redHover: '#ae0c23', onRed: '#ffffff' },
+  night: { paper: '#1b1f1e', page: '#141716', ink: '#f1f3ec', soft: '#b0b8b1', line: '#434a46', tint: '#2c3a31', red: '#ff5a66', redHover: '#ff7f88', onRed: '#17201c' },
+} as const;
+
+export const FONT = '"Sofia Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+export const FONT_HEAD = '"Sofia Sans Extra Condensed", "Sofia Sans", "Arial Narrow", sans-serif';
+
+export function createAppTheme(night: boolean): Theme {
+  const c = SHEET[night ? 'night' : 'day'];
+  const head = { fontFamily: FONT_HEAD, fontWeight: 700, lineHeight: 1.15 };
+  return createTheme({
+    palette: {
+      mode: night ? 'dark' : 'light',
+      primary: { main: c.ink, contrastText: c.paper },
+      secondary: { main: c.red, contrastText: c.onRed },
+      background: { default: c.page, paper: c.paper },
+      divider: c.line,
+      text: { primary: c.ink, secondary: c.soft },
+    },
+    shape: { borderRadius: 2 },
+    typography: {
+      fontFamily: FONT,
+      fontSize: 14,
+      h5: { ...head, fontSize: 28 },
+      h6: { ...head, fontSize: 24 },
+      subtitle1: { ...head, fontSize: 21 },
+      subtitle2: { ...head, fontSize: 19 },
+      button: { textTransform: 'none', fontWeight: 600 },
+      overline: { ...head, textTransform: 'none', letterSpacing: 0, fontSize: 17 },
+    },
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          ':root': { '--bce-paper': c.paper, '--bce-ink': c.ink, '--bce-soft': c.soft, '--bce-red': c.red, '--bce-rain': night ? '#8cc6de' : '#1f5f80', '--bce-icon-filter': night ? 'invert(1)' : 'none' },
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          root: { backgroundImage: 'none' },
+          // floating sheets are outlined like the map frame instead of casting a shadow
+          elevation: ({ ownerState }) => (ownerState.elevation ? { boxShadow: 'none', border: `1.5px solid ${c.ink}` } : {}),
+        },
+      },
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: {
+          containedPrimary: { backgroundColor: c.red, color: c.onRed, '&:hover': { backgroundColor: c.redHover } },
+        },
+      },
+      MuiAccordion: { styleOverrides: { root: { border: 0 } } },
+      MuiTooltip: { styleOverrides: { tooltip: { fontSize: 13, backgroundColor: c.ink, color: c.paper } } },
+      MuiTab: { styleOverrides: { root: { ...head, minHeight: 44, fontSize: 18, padding: '6px 10px', minWidth: 0 } } },
+      MuiTabs: { styleOverrides: { root: { minHeight: 44 }, indicator: { height: 4 } } },
+      MuiTableCell: { styleOverrides: { root: { borderColor: c.line } } },
+    },
+  });
+}

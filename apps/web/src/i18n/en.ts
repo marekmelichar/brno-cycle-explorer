@@ -23,6 +23,8 @@ export const en: Messages = {
     resizePanelTip: "Drag to resize the panel (double-click resets it)",
   },
   top: {
+    night: "Night sheet",
+    day: "Day sheet",
     basemap: "Basemap",
     search: "Search for a place",
     refreshTip: "Refresh data from the city ArcGIS service",
@@ -260,6 +262,8 @@ export const en: Messages = {
     region: "Interactive map",
   },
   basemap: {
+    "bce-topo": "Topo (contours and woods)",
+    "bce-topo-night": "Topo at night",
     "bce-cycling": "Cycling (OpenFreeMap, lanes highlighted)",
     "ofm-liberty": "Light (OpenFreeMap Liberty)",
     "ofm-positron": "Light minimal (Positron)",

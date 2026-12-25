@@ -1,12 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CssBaseline, ThemeProvider } from '@mui/material';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
+import '@fontsource/sofia-sans/400.css';
+import '@fontsource/sofia-sans/600.css';
+import '@fontsource/sofia-sans/700.css';
+import '@fontsource/sofia-sans-extra-condensed/700.css';
+import '@fontsource/sofia-sans-extra-condensed/800.css';
 import './styles.css';
-import { theme } from './theme';
+import { AppTheme } from './components/AppTheme';
 import { App } from './App';
 import './i18n';
 import { NotifierProvider } from './components/Notifier';
@@ -16,12 +17,11 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWind
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
-        <CssBaseline />
+      <AppTheme>
         <NotifierProvider>
           <App />
         </NotifierProvider>
-      </ThemeProvider>
+      </AppTheme>
     </QueryClientProvider>
   </StrictMode>,
 );

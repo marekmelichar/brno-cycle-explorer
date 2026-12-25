@@ -91,7 +91,7 @@ function poiImage(type: CyclePoiType, dark: boolean): ImageData {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
-  const [fill, ink] = dark ? ['#f8fafc', '#0f172a'] : ['#1f2937', '#ffffff'];
+  const [fill, ink] = dark ? ['#eef1ea', '#1d2120'] : ['#1b2420', '#fbfbf8'];
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, size / 2 - 3, 0, 2 * Math.PI);
   ctx.fillStyle = fill;
@@ -105,6 +105,29 @@ function poiImage(type: CyclePoiType, dark: boolean): ImageData {
   ctx.fillStyle = ink;
   ctx.fill(new Path2D(POI_ICONS[type]));
   return ctx.getImageData(0, 0, size, size);
+}
+
+/** EuroVelo and national routes (EV4, 1, 5A, 5082) are drawn wide, local ones (X101, B22) thin. */
+const NATIONAL_ROUTE: ExpressionSpecification = ['in', ['slice', ['coalesce', ['get', 'ref'], '-'], 0, 1], 'E123456789'];
+const wideNarrow = (wide: number, narrow: number): ExpressionSpecification => ['case', NATIONAL_ROUTE, wide, narrow];
+const routeWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, wideNarrow(2, 1), 12, wideNarrow(5, 2.5), 14, wideNarrow(9, 4.5), 17, wideNarrow(18, 10)];
+
+const PLATE_IMAGE = 'bce-plate';
+/** Yellow Czech cycle-route sign; the middle stretches to the length of the numbers. */
+function plateImage() {
+  const [w, h] = [40, 32];
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.beginPath();
+  ctx.roundRect(1.5, 1.5, w - 3, h - 3, 5);
+  ctx.fillStyle = '#ffd21f';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#14140f';
+  ctx.stroke();
+  return ctx.getImageData(0, 0, w, h);
 }
 
 const byZoom = (w: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 11, w * 0.5, 14, w, 17, w * 2.2];
@@ -133,7 +156,7 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
       source: CYCLE_SOURCE,
       'source-layer': 'cycle_routes',
       layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': colors.route, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 12, 5, 14, 9, 17, 18] },
+      paint: { 'line-color': colors.route, 'line-width': routeWidth },
     },
     underAll,
   );
@@ -155,6 +178,7 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
   // glyphs come from the basemap: use a font it has
   const font = map.getStyle().layers.map((l) => (l.type === 'symbol' ? l.layout?.['text-font'] : undefined)).find((f): f is string[] => Array.isArray(f) && f.every((x) => typeof x === 'string') && f[0] !== 'literal');
   if (font && map.getStyle().glyphs) {
+    if (!map.hasImage(PLATE_IMAGE)) map.addImage(PLATE_IMAGE, plateImage(), { pixelRatio: 2, stretchX: [[10, 30]], stretchY: [[10, 22]], content: [8, 4, 32, 28] });
     map.addLayer(
       {
         id: CYCLE_REFS_LAYER,
@@ -166,13 +190,17 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
         layout: {
           visibility: 'none',
           'symbol-placement': 'line',
-          'symbol-spacing': 220,
+          'symbol-spacing': 320,
+          'symbol-sort-key': wideNarrow(0, 1),
+          'icon-image': PLATE_IMAGE,
+          'icon-text-fit': 'both',
+          'icon-rotation-alignment': 'viewport',
           'text-field': ['join', ['split', ['get', 'ref'], ';'], ' · '] as unknown as ExpressionSpecification,
           'text-font': font,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 16, 14],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 16, 13],
           'text-rotation-alignment': 'viewport',
         },
-        paint: { 'text-color': dark ? '#f3e2ff' : '#4a1f4a', 'text-halo-color': dark ? '#1b1024' : '#ffffff', 'text-halo-width': 2 },
+        paint: { 'text-color': '#14140f' },
       },
       underRoute,
     );

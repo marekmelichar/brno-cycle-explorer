@@ -30,10 +30,10 @@ export function SeeThroughButton() {
           sx={{
             width: 32,
             height: 32,
-            borderRadius: '4px',
-            bgcolor: dimmed ? '#2dd4bf' : '#fff',
-            color: dimmed ? '#06201d' : '#333',
-            boxShadow: '0 0 0 2px rgba(0,0,0,0.1)',
+            borderRadius: '2px',
+            bgcolor: dimmed ? 'primary.main' : 'background.paper',
+            color: dimmed ? 'primary.contrastText' : 'text.primary',
+            boxShadow: '0 0 0 1.5px var(--bce-ink)',
           }}
         >
           <OpacityIcon sx={{ fontSize: 20 }} />
