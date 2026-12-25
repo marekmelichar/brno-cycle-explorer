@@ -6,6 +6,7 @@ import com.onthegomap.planetiler.Planetiler;
 import com.onthegomap.planetiler.Profile;
 import com.onthegomap.planetiler.VectorTile;
 import com.onthegomap.planetiler.config.Arguments;
+import com.onthegomap.planetiler.geo.GeometryException;
 import com.onthegomap.planetiler.reader.SourceFeature;
 import com.onthegomap.planetiler.reader.WithTags;
 import com.onthegomap.planetiler.reader.osm.OsmElement;
@@ -19,10 +20,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.locationtech.jts.geom.Coordinate;
 
 /**
- * Cycling overlay tiles from OpenStreetMap: layers cycle_routes, cycle_ways and cycle_poi.
+ * Cycling overlay tiles from OpenStreetMap: layers cycle_routes, cycle_ways, cycle_poi, cycle_spots
+ * and cycle_trails.
  * One source file, run directly against the Planetiler jar (see build.sh); no Maven project.
  *
  * Every tile carries the complete tags at every zoom, because the web app reads the details of a
@@ -154,6 +159,77 @@ public class CycleProfile implements Profile {
     return null;
   }
 
+  // ---------- bike spots and trails ----------
+
+  static final Set<String> SPOT_PLACES = Set.of("pitch", "track", "stadium", "sports_centre", "park", "skate_park", "pump_track");
+  static final Pattern PUMPTRACK = Pattern.compile("pump.?tra[ck]", Pattern.CASE_INSENSITIVE);
+  static final Pattern DIRT = Pattern.compile("dirt|bike.?park|trial|trail|bmx|bikros", Pattern.CASE_INSENSITIVE);
+
+  /** Kind of a place to ride for fun, or null. Pump tracks are often recognizable only by their name. */
+  static String spotType(WithTags t) {
+    if (ACCESS_BANNED.contains(t.getString("access", "")) || t.hasTag("highway") || t.hasTag("shop") || t.hasTag("club") || t.hasTag("office")) return null;
+    String leisure = t.getString("leisure", "");
+    if (!SPOT_PLACES.contains(leisure) && !(leisure.isEmpty() && (t.hasTag("landuse", "recreation_ground") || t.hasTag("cycling")))) return null;
+    List<String> sports = Stream.of(t.getString("sport", "").split(";")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    if (sports.size() > 4) return null; // a sports ground for everything
+    boolean bike = sports.stream().anyMatch(Set.of("cycling", "bmx", "mtb", "dirt")::contains) || t.hasTag("cycling");
+    boolean skate = sports.contains("skateboard") || leisure.equals("skate_park");
+    String name = t.getString("name", "");
+    if (leisure.equals("pump_track") || t.hasTag("cycling", "pump_track") || (bike || skate || sports.isEmpty()) && PUMPTRACK.matcher(name).find()) return "pumptrack";
+    if (skate) return "skatepark";
+    if (!bike) return null;
+    boolean dirt = sports.stream().anyMatch(Set.of("bmx", "mtb", "dirt")::contains) || t.hasTag("cycling", "dirtjump", "bmx", "trial");
+    return dirt || DIRT.matcher(name).find() ? "dirt" : "bike_area";
+  }
+
+  /**
+   * Difficulty of a trail from mtb:scale (S0 to S6), or null when the way is not a trail. S0 and S1 are
+   * easy, S2 medium, S3 and more hard. Forest tracks count from S1: S0 would be every field road.
+   */
+  static String trailLevel(WithTags t) {
+    if (wayMinZoom(t) < 0) return null;
+    String scale = t.getString("mtb:scale", "");
+    char s = scale.isEmpty() ? '-' : scale.charAt(0);
+    if (s == '0') return t.hasTag("highway", "path") ? "easy" : null;
+    if (!t.hasTag("highway", "path", "track", "cycleway", "footway", "bridleway")) return null;
+    return s == '1' ? "easy" : s == '2' ? "medium" : s >= '3' && s <= '6' ? "hard" : null;
+  }
+
+  /** One place is often drawn as several shapes: within this distance only one icon stays. */
+  static final double SPOT_MERGE_M = 100;
+
+  static boolean sameSpot(Map<String, Object> kept, Map<String, Object> other) {
+    boolean skate = "skatepark".equals(kept.get("type"));
+    if (skate != "skatepark".equals(other.get("type"))) return false;
+    return other.get("name") == null || Objects.equals(kept.get("name"), other.get("name")) || kept.get("type").equals(other.get("type"));
+  }
+
+  static List<VectorTile.Feature> mergeSpots(int zoom, List<VectorTile.Feature> items) {
+    // tile units per metre at the latitude of Brno
+    double limit = SPOT_MERGE_M / (40_075_017 * Math.cos(Math.toRadians(49.2)) / Math.pow(2, zoom) / 4096);
+    List<VectorTile.Feature> out = new ArrayList<>();
+    List<Coordinate> at = new ArrayList<>();
+    // named places first, pump tracks before the rest, then a stable order
+    List<VectorTile.Feature> sorted = items.stream().sorted(Comparator
+      .comparing((VectorTile.Feature f) -> f.tags().get("name") == null)
+      .thenComparing(f -> !"pumptrack".equals(f.tags().get("type")))
+      .thenComparing(f -> String.valueOf(f.tags().get("osm")))).toList();
+    for (VectorTile.Feature f : sorted) {
+      Coordinate c;
+      try {
+        c = f.geometry().decode().getCoordinate();
+      } catch (GeometryException e) {
+        continue;
+      }
+      boolean seen = false;
+      for (int i = 0; i < out.size() && !seen; i++) seen = 16 * c.distance(at.get(i)) < limit && sameSpot(out.get(i).tags(), f.tags());
+      if (seen) continue;
+      out.add(f);
+      at.add(c);
+    }
+    return out;
+  }
+
   static String osmId(SourceFeature f) {
     OsmElement e = f instanceof OsmSourceFeature<?> o ? (OsmElement) o.originalElement() : null;
     String kind = e instanceof OsmElement.Node ? "node" : e instanceof OsmElement.Way ? "way" : e instanceof OsmElement.Relation ? "relation" : null;
@@ -183,6 +259,27 @@ public class CycleProfile implements Profile {
           .setAttr("class", surface.classify(f.getString("surface"), f.getString("smoothness"), f.getString("tracktype")));
       }
     }
+    String level = f.canBeLine() ? trailLevel(f) : null;
+    if (level != null) {
+      // S0 is an ordinary forest path: from far away it would only hide the real trails
+      out.line("cycle_trails").setZoomRange(f.getString("mtb:scale", "").startsWith("0") ? 13 : 10, MAX_ZOOM).setMinPixelSize(0)
+        .setAttr("level", level)
+        .setAttr("scale", f.getString("mtb:scale"))
+        .setAttr("name", f.getString("name"))
+        .setAttr("surface", f.getString("surface"))
+        .setAttr("oneway", f.hasTag("oneway", "yes") || f.hasTag("oneway:bicycle", "yes") ? "yes" : null);
+    }
+    String spot = f.isPoint() || f.canBePolygon() || f.canBeLine() ? spotType(f) : null;
+    if (spot != null) {
+      (f.isPoint() ? out.point("cycle_spots") : f.canBePolygon() ? out.pointOnSurface("cycle_spots") : out.centroid("cycle_spots"))
+        .setZoomRange(9, MAX_ZOOM)
+        .setBufferPixels(16)
+        .setAttr("type", spot)
+        .setAttr("name", f.getString("name"))
+        .setAttr("surface", f.getString("surface"))
+        .setAttr("opening_hours", f.getString("opening_hours"))
+        .setAttr("osm", osmId(f));
+    }
     String type = f.isPoint() || f.canBePolygon() ? poiType(f) : null;
     if (type != null) {
       (f.isPoint() ? out.point("cycle_poi") : out.pointOnSurface("cycle_poi"))
@@ -199,6 +296,7 @@ public class CycleProfile implements Profile {
   @Override
   public List<VectorTile.Feature> postProcessLayerFeatures(String layer, int zoom, List<VectorTile.Feature> items) {
     if (layer.equals("cycle_poi")) return items;
+    if (layer.equals("cycle_spots")) return mergeSpots(zoom, items);
     return FeatureMerge.mergeLineStrings(items, zoom == MAX_ZOOM ? 0 : 0.5, zoom == MAX_ZOOM ? 0.0625 : 0.2, 4);
   }
 
@@ -246,6 +344,21 @@ public class CycleProfile implements Profile {
     check("drinking fountain", "water", poiType(WithTags.from(Map.of("amenity", "fountain", "drinking_water", "yes"))));
     check("halt", "station", poiType(WithTags.from(Map.of("railway", "halt"))));
     check("metro", null, poiType(WithTags.from(Map.of("railway", "station", "station", "subway"))));
+    check("pump track by tag", "pumptrack", spotType(WithTags.from(Map.of("leisure", "track", "sport", "bmx", "cycling", "pump_track"))));
+    check("pump track by name", "pumptrack", spotType(WithTags.from(Map.of("leisure", "pitch", "sport", "cycling", "name", "Pump Track Blažovice"))));
+    check("dirt park", "dirt", spotType(WithTags.from(Map.of("leisure", "track", "sport", "cycling", "name", "Dirtpark Brno Bystrc"))));
+    check("BMX track without leisure", "dirt", spotType(WithTags.from(Map.of("landuse", "recreation_ground", "sport", "bmx"))));
+    check("skatepark", "skatepark", spotType(WithTags.from(Map.of("leisure", "pitch", "sport", "skateboard;kick_scooter"))));
+    check("velodrome", "bike_area", spotType(WithTags.from(Map.of("leisure", "stadium", "sport", "cycling"))));
+    check("closed skatepark", null, spotType(WithTags.from(Map.of("leisure", "pitch", "sport", "skateboard", "access", "no"))));
+    check("sports shop", null, spotType(WithTags.from(Map.of("shop", "sports", "sport", "cycling"))));
+    check("football pitch", null, spotType(WithTags.from(Map.of("leisure", "pitch", "sport", "soccer"))));
+    check("path S0+", "easy", trailLevel(WithTags.from(Map.of("highway", "path", "mtb:scale", "0+"))));
+    check("field road S0", null, trailLevel(WithTags.from(Map.of("highway", "track", "mtb:scale", "0"))));
+    check("path S2-", "medium", trailLevel(WithTags.from(Map.of("highway", "path", "mtb:scale", "2-"))));
+    check("track S4", "hard", trailLevel(WithTags.from(Map.of("highway", "track", "mtb:scale", "4"))));
+    check("path without difficulty", null, trailLevel(WithTags.from(Map.of("highway", "path"))));
+    check("trail closed to bikes", null, trailLevel(WithTags.from(Map.of("highway", "path", "mtb:scale", "2", "bicycle", "no"))));
     System.out.println("Self-test OK (" + n + " surface cases)");
   }
 

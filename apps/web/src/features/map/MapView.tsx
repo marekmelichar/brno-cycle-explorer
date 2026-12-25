@@ -126,6 +126,8 @@ export function MapView() {
   const showCycleSurface = useAppStore((s) => s.showCycleSurface);
   const showCyclePoi = useAppStore((s) => s.showCyclePoi);
   const cyclePoiTypes = useAppStore((s) => s.cyclePoiTypes);
+  const showCycleSpots = useAppStore((s) => s.showCycleSpots);
+  const showCycleTrails = useAppStore((s) => s.showCycleTrails);
   const [zoom, setZoom] = useState(12.3);
   /** Map centre on a ~5 km grid (weather location): changes rarely, so panning does not re-render. */
   const [weatherAt, setWeatherAt] = useState<LngLat>(BRNO_CENTER as LngLat);
@@ -262,7 +264,7 @@ export function MapView() {
     if (map.getLayer(NOISE_LAYER)) map.setLayoutProperty(NOISE_LAYER, 'visibility', s.showNoise ? 'visible' : 'none');
     for (const id of [TRAFFIC_JAMS_LAYER, TRAFFIC_INCIDENTS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', s.showTraffic ? 'visible' : 'none');
     map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
-    applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes }, k);
+    applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes, spots: s.showCycleSpots, trails: s.showCycleTrails }, k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
     map.setPaintProperty('bce-route-unmatched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : '#f1f5f9');
@@ -506,7 +508,7 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, tripOpen, tab, activeRoute, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, showCycleSpots, showCycleTrails, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, tripOpen, tab, activeRoute, applyLayerState]);
 
   const hasRoute = !!analysis?.sections.length;
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
@@ -604,7 +606,7 @@ export function MapView() {
         // the route screen: a stop shows its detail, a click on the route chooses the place
         const poi = cyclePoiAt(map, e.point);
         const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
-        if (poi) s.set({ cycleDetail: { poi, routes: [], way: null } });
+        if (poi) s.set({ cycleDetail: { poi, routes: [], way: null, trail: null } });
         else if (map.queryRenderedFeatures(box, { layers: queryLayers([...ROUTE_LAYER_IDS, ROUTE_CLASS_LAYER]) }).length)
           s.set({ cycleDetail: null, tripAt: nearestOnRoute(samplePoints(s.activeRoute.lines, 25), [e.lngLat.lng, e.lngLat.lat]) });
         return;
@@ -630,7 +632,7 @@ export function MapView() {
       ];
       const poi = cyclePoiAt(map, e.point);
       if (poi) {
-        s.set({ cycleDetail: { poi, routes: [], way: null }, selectedFeatureId: null });
+        s.set({ cycleDetail: { poi, routes: [], way: null, trail: null }, selectedFeatureId: null });
         return;
       }
       const cars = routeColorModeOf(s) === 'cars'; // drawn by its own layer, with the same sections

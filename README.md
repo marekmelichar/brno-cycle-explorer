@@ -89,11 +89,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
   share; a clearly quieter variant is called "Nejtišší".
-- **Cycling layer from OpenStreetMap**: three separate switches under "Další vrstvy" (More layers), all
+- **Cycling layer from OpenStreetMap**: five separate switches under "Další vrstvy" (More layers), all
   off by default: **Cyklotrasy** (marked cycle and MTB routes with all their numbers), **Povrch**
   (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
   water, restaurants, cafés, pubs, bike shops, self-service repair, bike parking, train stations;
-  with a filter, from zoom 13). A click shows the detail. Businesses have a plain link to a Google
+  with a filter, from zoom 13), **Bike spoty** (pump tracks, dirt and BMX parks, skateparks) and **Traily**
+  (coloured by difficulty: S0–S1, S2, S3 and more). A bike spot has a button that plans the route to it. A click shows the detail. Businesses have a plain link to a Google
   Maps search; nothing is loaded from Google. A missing surface shows as "není v OSM" (not in OSM),
   never guessed. See [Cycling layer](#cycling-layer-openstreetmap).
 - **Live traffic**: jams, accidents, road closures and on-road hazards from the city's Waze
@@ -342,6 +343,8 @@ Serve `tiles/build` with any web server and set `CYCLE_TILES_URL=http://localhos
 | `cycle_routes` (z7–14) | ways in `route=bicycle` / `route=mtb` relations (not `state=proposed`) | `ref`, `name`, `network` (all routes of the way, joined with `;`), `routes` (JSON, one entry per route) |
 | `cycle_ways` (z11–14) | ways usable by bike; without motorways, private roads, `bicycle=no`, footways without a bicycle tag, driveways and parking aisles | `highway`, `surface`, `smoothness`, `tracktype`, `bicycle`, `class` |
 | `cycle_poi` (z11–14) | stops for cyclists | `type`, `name`, `opening_hours`, `repair`, `osm` (e.g. `node/123`) |
+| `cycle_spots` (z9–14) | pump tracks, dirt/BMX/bike parks, skateparks and other grounds for bikes; shapes of one place within 100 m are merged | `type` (`pumptrack`, `dirt`, `skatepark`, `bike_area`), `name`, `surface`, `opening_hours`, `osm` |
+| `cycle_trails` (z10–14) | ways open to bikes with `mtb:scale`: paths from S0 (these from z13), forest tracks from S1 | `level` (`easy`, `medium`, `hard`), `scale`, `name`, `surface`, `oneway` |
 
 **Surface class.** The rules are in `packages/geo/src/surface-rules.json`, read by both the tile build
 and `classifySurface()` in `packages/geo`; both are checked against the same cases. Without a `surface`

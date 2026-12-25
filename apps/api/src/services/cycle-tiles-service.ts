@@ -192,4 +192,4 @@ async function hashFile(file: string): Promise<string> {
   return hash.digest('hex');
 }
 
-export const CYCLE_ATTRIBUTION = 'Cyklotrasy, povrch a zastávky: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL)';
+export const CYCLE_ATTRIBUTION = 'Cyklotrasy, povrch, zastávky, bike spoty a traily: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL)';

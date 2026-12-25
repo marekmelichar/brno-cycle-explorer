@@ -9,7 +9,7 @@ const layer = (page: Page, id: string) => page.evaluate((l) => (window as any)._
 const visibility = (page: Page, id: string) => page.evaluate((l) => ((window as any).__bceMap.getLayer(l) ? (window as any).__bceMap.getLayoutProperty(l, 'visibility') : 'absent'), id);
 const jump = (page: Page, center: [number, number], zoom: number) => page.evaluate(([c, z]) => (window as any).__bceMap.jumpTo({ center: c, zoom: z }), [center, zoom] as const);
 
-async function toggle(page: Page, id: 'routes' | 'surface' | 'poi') {
+async function toggle(page: Page, id: 'routes' | 'surface' | 'poi' | 'spots' | 'trails') {
   await openLayers(page);
   await page.getByTestId(`cycle-${id}-switch`).click();
   await page.getByTestId('menu-button').click();
@@ -112,6 +112,30 @@ test.describe('cycling overlay (OSM)', () => {
     await expect(page.getByTestId('cycle-detail-poi')).toContainText('Otevírací doba');
     await expect(page.getByTestId('cycle-google-link')).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/search\/.+\/@49\./);
     await page.screenshot({ path: 'tests/screenshots/desktop-cycle-stops.png' });
+  });
+
+  test('bike spots and trails: legend, detail, route to a spot', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await toggle(page, 'spots');
+    await toggle(page, 'trails');
+    await openMenu(page);
+    await expect(page.getByTestId('map-legend')).toContainText('Pumptrack');
+    await expect(page.getByTestId('map-legend')).toContainText('Lehký trail');
+    await page.getByTestId('menu-button').click();
+
+    await jump(page, [16.608, 49.314], 14); // forest north of Brno
+    await expect.poll(() => layer(page, 'bce-cycle-trail-easy'), { timeout: 30_000 }).toBeGreaterThan(0);
+    await clickFeature(page, 'bce-cycle-trail-easy');
+    await expect(page.getByTestId('cycle-detail-trail')).toContainText('Obtížnost');
+    await page.screenshot({ path: 'tests/screenshots/desktop-cycle-trails.png' });
+
+    await jump(page, [16.664, 49.203], 15);
+    await expect.poll(() => layer(page, 'bce-cycle-spots'), { timeout: 30_000 }).toBeGreaterThan(0);
+    await clickFeature(page, 'bce-cycle-spots');
+    await expect(page.getByTestId('cycle-detail-poi')).toContainText('Pumptrack Vinohrady');
+    await expect(page.getByTestId('spot-go')).toBeVisible();
+    await page.screenshot({ path: 'tests/screenshots/desktop-cycle-spots.png' });
   });
 
   test('failing tiles: a clear message, the rest of the map works, retry recovers', async ({ page }) => {

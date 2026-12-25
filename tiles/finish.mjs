@@ -26,7 +26,7 @@ const header = await archive.getHeader();
 const metadata = await archive.getMetadata();
 
 const layers = metadata.vector_layers.map((l) => l.id);
-const missing = ['cycle_routes', 'cycle_ways', 'cycle_poi'].filter((l) => !layers.includes(l));
+const missing = ['cycle_routes', 'cycle_ways', 'cycle_poi', 'cycle_spots', 'cycle_trails'].filter((l) => !layers.includes(l));
 if (missing.length) throw new Error(`Missing layers: ${missing.join(', ')}`);
 const osmTimestamp = metadata['planetiler:osm:osmosisreplicationtime'];
 if (!osmTimestamp || Number.isNaN(Date.parse(osmTimestamp))) throw new Error('The OSM extract has no timestamp');

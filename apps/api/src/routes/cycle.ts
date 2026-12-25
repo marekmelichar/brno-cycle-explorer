@@ -20,7 +20,7 @@ export function parseRange(header: string | undefined, size: number): [number, n
 }
 
 export function registerCycleRoutes(app: FastifyInstance, { cycle }: Pick<AppDeps, 'cycle'>) {
-  // The PMTiles archive (layers cycle_routes, cycle_ways, cycle_poi). HEAD comes with it for free.
+  // The PMTiles archive (layers in tiles/CycleProfile.java). HEAD comes with it for free.
   app.get('/api/cycle/tiles.pmtiles', async (req, reply) => {
     const archive = cycle.archive;
     if (!archive) {

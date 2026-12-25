@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, CATEGORY_ORDER } from '@bce/shared';
 import { SURFACE_CLASSES } from '@bce/geo';
-import { CYCLE_COLORS, CYCLE_POI_TYPES, SURFACE_DASH, activePoiTypes, googleMapsUrl, osmUrl, parseRoutes, poiFilter } from '../src/features/map/cycleLayers';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, SURFACE_DASH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, activePoiTypes, googleMapsUrl, isSpot, osmUrl, parseRoutes, poiFilter, spotName } from '../src/features/map/cycleLayers';
 
 // OKLab distance (×100) under normal vision and simulated dichromacy (Machado et al. 2009, severity 1)
 const VISION = [
@@ -48,7 +48,32 @@ describe.each([['light', '#f4f2ed'], ['dark', '#0e0e0e']] as const)('cycling lay
   });
 });
 
+describe.each([['light', '#f4f2ed'], ['dark', '#0e0e0e']] as const)('trail colours on the %s map', (theme, background) => {
+  const trails = Object.entries(TRAIL_COLORS[theme]);
+  const lines = Object.entries(CYCLE_COLORS[theme]).filter(([k]) => k !== 'unknown');
+
+  it('stand out, stay apart from the other lines and from each other, also with colour blindness', () => {
+    trails.forEach(([k, c], i) => {
+      expect(contrast(c, background), k).toBeGreaterThan(4);
+      for (const cat of CATEGORY_ORDER) expect(distance(c, CATEGORIES[cat].color), `${k} vs ${cat}`).toBeGreaterThan(6);
+      for (const [l, other] of lines) expect(distance(c, other), `${k} vs ${l}`).toBeGreaterThan(8);
+      for (const [l, other] of trails.slice(i + 1)) expect(distance(c, other), `${k} vs ${l}`).toBeGreaterThan(8);
+    });
+  });
+});
+
 describe('cycling layer helpers', () => {
+  it('gives every trail level its own line pattern', () => {
+    expect(new Set(TRAIL_LEVELS.map((l) => JSON.stringify(TRAIL_DASH[l]))).size).toBe(TRAIL_LEVELS.length);
+  });
+
+  it('tells bike spots from stops and drops names that only repeat the type', () => {
+    expect(isSpot('pumptrack')).toBe(true);
+    expect(isSpot('pub')).toBe(false);
+    for (const n of [undefined, 'Pumptrack', 'pump track', 'PumpTrack']) expect(spotName(n)).toBeUndefined();
+    expect(spotName('Pumptrack Vinohrady')).toBe('Pumptrack Vinohrady');
+  });
+
   it('gives every surface class its own line pattern', () => {
     expect(new Set(SURFACE_CLASSES.map((c) => JSON.stringify(SURFACE_DASH[c]))).size).toBe(SURFACE_CLASSES.length);
   });
@@ -99,8 +124,14 @@ const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k:
     expect(s).toMatchObject({ showNoise: true, hillshade: false, sidebarWidth: 500, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
   });
 
+  it('bike spots and trails are off by default, also with older settings, and are saved', () => {
+    const { merge, partialize } = store.persist.getOptions();
+    expect(merge!({ showCyclePoi: true }, store.getInitialState())).toMatchObject({ showCyclePoi: true, showCycleSpots: false, showCycleTrails: false });
+    expect(partialize!({ ...store.getState(), showCycleSpots: true, showCycleTrails: true })).toMatchObject({ showCycleSpots: true, showCycleTrails: true });
+  });
+
   it('saves the switches and the filter, not the opened detail', () => {
-    store.getState().set({ showCyclePoi: true, cyclePoiTypes: { pub: false }, cycleDetail: { routes: [], way: null, poi: null } });
+    store.getState().set({ showCyclePoi: true, cyclePoiTypes: { pub: false }, cycleDetail: { routes: [], way: null, trail: null, poi: null } });
     const saved = JSON.parse(localStorage.getItem('bce-settings-v1')!).state;
     expect(saved).toMatchObject({ showCyclePoi: true, cyclePoiTypes: { pub: false } });
     expect(saved).not.toHaveProperty('cycleDetail');

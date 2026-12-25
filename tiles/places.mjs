@@ -18,7 +18,7 @@ export async function checkPlaces(archive, places, bbox) {
     const all = (id) => Array.from({ length: layers[id]?.length ?? 0 }, (_, i) => layers[id].feature(i).properties);
     const count = (list, key) => Object.fromEntries(Object.entries(Object.groupBy(list, (p) => p[key])).map(([k, v]) => [k, v.length]));
 
-    const [routes, ways, stops] = ['cycle_routes', 'cycle_ways', 'cycle_poi'].map(all);
+    const [routes, ways, stops, spots, trails] = ['cycle_routes', 'cycle_ways', 'cycle_poi', 'cycle_spots', 'cycle_trails'].map(all);
     if (!routes.length || !ways.length) throw new Error(`${name}: ${routes.length} route and ${ways.length} way features in ${Z}/${x}/${y}`);
     const guessed = ways.filter((w) => w.class !== 'unknown' && !w.surface);
     if (guessed.length) throw new Error(`${name}: ${guessed.length} ways have a surface class without a surface tag`);
@@ -27,5 +27,7 @@ export async function checkPlaces(archive, places, bbox) {
     console.log('  routes:', [...new Set(routes.map((p) => p.ref ?? p.name ?? '?'))].join(' | '));
     console.log('  surface:', JSON.stringify(count(ways, 'class')));
     console.log('  stops:', JSON.stringify(count(stops, 'type')), stops.filter((p) => p.name).slice(0, 6).map((p) => p.name).join(', '));
+    console.log('  spots:', spots.map((p) => `${p.type}${p.name ? ` ${p.name}` : ''}`).join(', ') || '-');
+    console.log('  trails:', JSON.stringify(count(trails, 'level')), [...new Set(trails.map((p) => p.name).filter(Boolean))].join(', '));
   }
 }

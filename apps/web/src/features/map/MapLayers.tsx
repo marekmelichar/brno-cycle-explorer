@@ -17,6 +17,8 @@ export function MapLayers() {
           <SwitchRow label={t('cycle.switch.routes')} checked={s.showCycleRoutes} onChange={(v) => s.set({ showCycleRoutes: v })} testid="cycle-routes-switch" />
           <SwitchRow label={t('cycle.switch.surface')} checked={s.showCycleSurface} onChange={(v) => s.set({ showCycleSurface: v })} testid="cycle-surface-switch" />
           <SwitchRow label={t('cycle.switch.poi')} checked={s.showCyclePoi} onChange={(v) => s.set({ showCyclePoi: v })} testid="cycle-poi-switch" />
+          <SwitchRow label={t('cycle.switch.spots')} checked={s.showCycleSpots} onChange={(v) => s.set({ showCycleSpots: v })} testid="cycle-spots-switch" />
+          <SwitchRow label={t('cycle.switch.trails')} checked={s.showCycleTrails} onChange={(v) => s.set({ showCycleTrails: v })} testid="cycle-trails-switch" />
         </>
       )}
       {config.traffic.available && <SwitchRow label={t('terrain.traffic')} checked={s.showTraffic} onChange={(v) => s.set({ showTraffic: v })} testid="traffic-switch" />}

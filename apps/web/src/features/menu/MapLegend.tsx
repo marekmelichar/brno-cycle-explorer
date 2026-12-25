@@ -9,7 +9,7 @@ import { fmtDate } from '../../services/format';
 import { legendParts } from '../../services/mapModes';
 import { useAppStore } from '../../store/useAppStore';
 import { resolveBasemap } from '../map/basemaps';
-import { CYCLE_COLORS, CYCLE_POI_TYPES, POI_ICONS, SURFACE_DASH, SURFACE_WIDTH } from '../map/cycleLayers';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, POI_ICONS, SPOT_TYPES, SURFACE_DASH, SURFACE_WIDTH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, TRAIL_WIDTH } from '../map/cycleLayers';
 
 /** Sample of a map line on the colour of the map, so light lines of the dark map stay visible. */
 function Sample({ color, width, dash, opacity = 0.9, dark }: { color: string; width: number; dash?: [number, number] | null; opacity?: number; dark: boolean }) {
@@ -59,8 +59,8 @@ export function MapLegend() {
   const basemap = config ? resolveBasemap(config.basemaps, state.basemapId, config.defaultBasemap, state.night) : null;
   const dark = !!basemap?.dark;
   const colors = CYCLE_COLORS[dark ? 'dark' : 'light'];
-  const { city, routes, surface, stops } = legendParts(state, !!config?.cycle.available && config.cycle.ready);
-  const osm = routes || surface || stops;
+  const { city, routes, surface, stops, spots, trails } = legendParts(state, !!config?.cycle.available && config.cycle.ready);
+  const osm = routes || surface || stops || spots || trails;
   if (!city.length && !osm) return <Typography color="text.secondary">{t('menu.nothingShown')}</Typography>;
   return (
     <Box data-testid="map-legend">
@@ -69,6 +69,12 @@ export function MapLegend() {
         {routes && <Item sample={<Sample color={colors.route} width={8} opacity={0.55} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
         {surface && SURFACE_CLASSES.map((c) => (
           <Item key={c} sample={<Sample color={colors[c]} width={SURFACE_WIDTH[c] * 1.4} dash={SURFACE_DASH[c]} dark={dark} />}>{t(`cycle.surfaceClass.${c}`)}</Item>
+        ))}
+        {trails && TRAIL_LEVELS.map((l) => (
+          <Item key={l} sample={<Sample color={TRAIL_COLORS[dark ? 'dark' : 'light'][l]} width={TRAIL_WIDTH * 1.2} dash={TRAIL_DASH[l]} dark={dark} />}>{t(`cycle.trailLevel.${l}`)}</Item>
+        ))}
+        {spots && SPOT_TYPES.map((s) => (
+          <Item key={s} sample={<SvgIcon sx={{ width: 34, fontSize: 22 }}><path d={POI_ICONS[s]} /></SvgIcon>}>{t(`cycle.poi.${s}`)}</Item>
         ))}
       </Box>
       {stops && <Stops />}
