@@ -554,6 +554,9 @@ test('loop of a chosen length: one start point + target km → loops in several 
   await page.mouse.click(box.x + p.x, box.y + p.y);
   const cand = page.getByTestId('candidates');
   await expect(cand).toContainText('Okruh na', { timeout: 120_000 });
+  // the first loop can be used while the others are still coming
+  if (await page.getByTestId('more-loops').isVisible()) await expect(page.getByTestId('plan-edit').or(page.getByTestId('plan-done'))).toBeEnabled();
+  await expect(page.getByTestId('more-loops')).toBeHidden({ timeout: 120_000 });
   const kms = await cand.getByTestId('candidate-km').allInnerTexts();
   const values = kms.map((s) => s.match(/^(\d+),(\d) km$/)).filter(Boolean).map((m) => Number(`${m![1]}.${m![2]}`));
   console.log('loop lengths (km):', values.join(', '));

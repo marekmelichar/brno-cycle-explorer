@@ -11,11 +11,12 @@ export function usePlanStatus() {
   const { t } = useI18n();
   const { data: config } = useAppConfig();
   const { calculating } = useRoutePlanner();
-  const { waypoints, roundTrip, plannerMode, routeDirty, activeRoute } = useAppStore();
+  const { waypoints, roundTrip, plannerMode, routeDirty, activeRoute, loops } = useAppStore();
   const available = !!config?.routing.available;
   const auto = plannerMode === 'auto';
+  // the first loop can be used while the others are being calculated
   // a change waits a moment for further taps before it is sent
-  const busy = auto && (calculating || (routeDirty && available && canRoute({ waypoints, roundTrip })));
+  const busy = auto && ((calculating && !loops) || (routeDirty && available && canRoute({ waypoints, roundTrip })));
   const own = activeRoute && activeRoute.kind !== 'gpx' && (auto ? activeRoute.kind === 'calculated' : activeRoute.kind === 'manual') ? activeRoute : null;
 
   let title = t('tabs.planner');

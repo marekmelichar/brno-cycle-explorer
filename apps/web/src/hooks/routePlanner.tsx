@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { analyzeRoute, elevationStats, haversine, scoreRoute } from '@bce/geo';
-import type { LngLat, RouteCandidate, RouteResponse } from '@bce/shared';
+import type { LngLat, RouteCandidate, RouteRequest, RouteResponse } from '@bce/shared';
 import { api, ApiError, apiErrorText } from '../services/api';
-import { routeOfCandidate } from '../services/variant';
+import { loopsArea, routeOfCandidate } from '../services/variant';
 import { linesBounds } from '../services/geometry';
 import { ARRIVED_M } from '../services/places';
 import { nameWaypoint } from '../services/waypointNames';
-import { newWaypointId, useAppStore, type Waypoint } from '../store/useAppStore';
+import { newWaypointId, useAppStore, type ActiveRoute, type Waypoint } from '../store/useAppStore';
 import { useNotify } from '../components/Notifier';
 import { useI18n } from '../i18n';
 import { useAppConfig, useInfraIndex } from './data';
@@ -70,7 +70,14 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const plannerMode = useAppStore((s) => s.plannerMode);
   const routeDirty = useAppStore((s) => s.routeDirty);
   const gpxShown = useAppStore((s) => s.activeRoute?.kind === 'gpx');
-  const { mutate, isPending } = useMutation({ mutationFn: api.route });
+  const { mutate, isPending } = useMutation({
+    mutationFn: (v: { req: RouteRequest; loops: { onCandidate: (c: RouteCandidate) => void; abort: AbortController } | null }): Promise<RouteResponse & { complete?: boolean }> =>
+      v.loops ? api.loops(v.req, v.loops.onCandidate, v.loops.abort) : api.route(v.req),
+  });
+  /** The calculation of loops that is running, to stop it when another one starts. */
+  const running = useRef<AbortController | null>(null);
+  /** The loop shown on its own accord while the others are being calculated. */
+  const firstLoop = useRef<ActiveRoute | null>(null);
   const [locatingTo, setLocatingTo] = useState<LngLat | null>(null);
   const [locatingLoop, setLocatingLoop] = useState<number | null>(null);
   const goToSeq = useRef(0);
@@ -85,8 +92,36 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const handleResult = (res: RouteResponse, wps: Waypoint[], fit: boolean) => {
+  /** One loop of several: show it at once, and leave the choice to the user from then on. */
+  const handleLoop = (c: RouteCandidate, wps: Waypoint[], fit: boolean, abort: AbortController) => {
     const st = useAppStore.getState();
+    if (abort.signal.aborted) return;
+    if (!samePoints(st.waypoints, wps)) {
+      abort.abort(); // cleared or changed meanwhile
+      return;
+    }
+    if (st.tab === 'gpx' && st.activeRoute?.kind === 'gpx') return;
+    const first = st.loops !== 'coming';
+    st.set({ candidates: first ? [c] : [...st.candidates, c], loops: 'coming' });
+    const wanted = st.wantedVariant?.startId === wps[0].id && st.wantedVariant.id === c.id;
+    if (first || (wanted && !tookOver())) {
+      selectCandidate(c);
+      firstLoop.current = useAppStore.getState().activeRoute;
+    }
+    // room for all directions at once, so the map does not move with every loop
+    if (first && (fit || st.fitResult)) st.fitTo(loopsArea(wps[0].position, c.targetDistance ?? c.distance));
+  };
+
+  /** The user chose a loop, opened it or set off before the others were ready. */
+  const tookOver = () => {
+    const st = useAppStore.getState();
+    return st.loops === 'coming' && (st.activeRoute !== firstLoop.current || st.tripOpen || !!st.ride);
+  };
+
+  const handleResult = (res: RouteResponse & { complete?: boolean }, wps: Waypoint[], fit: boolean) => {
+    const st = useAppStore.getState();
+    const keep = tookOver();
+    st.set({ loops: keep ? 'kept' : st.loops && 'done' });
     // cleared or changed meanwhile (a change triggers its own calculation)
     if (!samePoints(st.waypoints, wps)) return;
     if (st.tab === 'gpx' && st.activeRoute?.kind === 'gpx') {
@@ -100,6 +135,9 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     const wanted = st.wantedVariant?.startId === wps[0].id ? st.wantedVariant.id : null;
     const showAll = fit || st.fitResult;
     st.set({ candidates: res.candidates, wantedVariant: null, fitResult: false });
+    if (res.complete === false) notify(t('planner.loopsCut'), 'warning');
+    if (res.warnings.length) notify(res.warnings.join(' '), 'warning');
+    if (keep) return;
     // pick best-scored candidate
     const minDist = Math.min(...res.candidates.map((c) => c.distance));
     const best = [...res.candidates]
@@ -117,7 +155,6 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       const b = linesBounds(res.candidates.map((c) => c.coordinates));
       if (b) st.fitTo(b);
     }
-    if (res.warnings.length) notify(res.warnings.join(' '), 'warning');
   };
 
   /** fit: zoom to the result (explicit calculations); automatic recalculations keep the view. */
@@ -128,16 +165,22 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
       notify(t('planner.needTwo'), 'info');
       return;
     }
-    s.set({ routeDirty: false });
+    s.set({ routeDirty: false, loops: null });
+    running.current?.abort();
+    const abort = new AbortController();
+    running.current = loop ? abort : null;
     // TanStack Query runs per-call callbacks only for the latest mutate(): older responses are dropped.
     mutate(
       {
-        waypoints: wps.map((w) => w.position),
-        rideType: s.rideType,
-        preference: s.preference,
-        roundTrip: s.roundTrip,
-        engine: engine ?? undefined,
-        ...(loop ? { targetDistance: s.targetKm * 1000 } : {}),
+        req: {
+          waypoints: wps.map((w) => w.position),
+          rideType: s.rideType,
+          preference: s.preference,
+          roundTrip: s.roundTrip,
+          engine: engine ?? undefined,
+          ...(loop ? { targetDistance: s.targetKm * 1000 } : {}),
+        },
+        loops: loop ? { abort, onCandidate: (c) => handleLoop(c, wps, fit, abort) } : null,
       },
       {
         onSuccess: (res) => handleResult(res, wps, fit),

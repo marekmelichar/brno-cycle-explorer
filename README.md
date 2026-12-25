@@ -133,6 +133,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   misses the target by more than 10 %, or turns it a little if a helper point cannot be reached; up to
   four requests per direction on our own server, three on a public one (`packages/geo/src/loops.ts`, `apps/api/src/adapters/routing/loops.ts`).
   Our own BRouter calculates the four directions side by side, a public server one by one.
+  Loops appear one by one as they are ready: with `Accept: application/x-ndjson`, `POST /api/route`
+  sends each loop as a line of JSON and a closing `done` line; otherwise it answers with one JSON at the
+  end. A proxy in front must not buffer the response (nginx obeys the `X-Accel-Buffering` header).
   The app scores every candidate by matched infrastructure, distance and climb, and lets you
   compare them. Manual drawing is clearly labelled "nenavigovaná trasa" (not a navigable route).
   You can import a GPX as a starting point, export GPX, and save routes in the browser.

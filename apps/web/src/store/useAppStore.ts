@@ -147,6 +147,8 @@ interface State {
   /** Waypoints or route options changed since the last calculation: the planner recalculates automatically. */
   routeDirty: boolean;
   candidates: RouteCandidate[];
+  /** Loops come one by one: `coming` = some are shown and the rest is being calculated, `done` = that was all, `kept` = the same, but the user had chosen before. */
+  loops: 'coming' | 'done' | 'kept' | null;
   selectedCandidateId: string | null;
   /** Variant chosen in an opened link, until the route is calculated; only for the plan with that start point. */
   wantedVariant: { id: string; startId: string } | null;
@@ -256,6 +258,7 @@ export const useAppStore = create<State>()(
       targetKm: 25,
       routeDirty: false,
       candidates: [],
+      loops: null,
       selectedCandidateId: null,
       savedRoutes: [],
       places: DEFAULT_PLACES,

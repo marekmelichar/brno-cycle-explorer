@@ -18,7 +18,7 @@ export interface Variant {
   exposure: Record<ExposureClass, number> | null;
 }
 
-function rate(candidates: RouteCandidate[], index: InfraIndex | null, options: MatchOptions, preference: RoutePreference, t: TFunction): Variant[] {
+function rate(candidates: RouteCandidate[], index: InfraIndex | null, options: MatchOptions, preference: RoutePreference, t: TFunction, asTheyCame: boolean): Variant[] {
   const shortest = Math.min(...candidates.map((c) => c.distance));
   const list = candidates.map((c) => {
     const analysis: RouteAnalysis | null = index ? analyzeRoute([c.coordinates], index, options) : null;
@@ -32,7 +32,9 @@ function rate(candidates: RouteCandidate[], index: InfraIndex | null, options: M
     };
   });
   const badges = variantBadges(list.map(({ c, gain }) => ({ id: c.id, distance: c.distance, gain, noise: c.noise })));
-  return list.map((x) => ({ ...x, title: variantTitle(x.c, badges.get(x.c.id) ?? [], t) })).sort((a, b) => (b.score?.score ?? 0) - (a.score?.score ?? 0));
+  const named = list.map((x) => ({ ...x, title: variantTitle(x.c, badges.get(x.c.id) ?? [], t) }));
+  // while loops keep coming, a new one goes to the end, and a list the user has chosen from stays: nothing moves under the finger
+  return asTheyCame ? named : named.sort((a, b) => (b.score?.score ?? 0) - (a.score?.score ?? 0));
 }
 
 // the panel and the map show the same variants: matching them to the city data once is enough
@@ -47,14 +49,15 @@ export function useVariants(): Variant[] {
   const candidates = useAppStore((s) => s.candidates);
   const options = useAppStore((s) => s.matchOptions);
   const preference = useAppStore((s) => s.preference);
+  const asTheyCame = useAppStore((s) => s.loops === 'coming' || s.loops === 'kept');
   const index = useInfraIndex();
   const { t } = useI18n();
-  return useMemo(() => rateOnce(candidates, index, options, preference, t), [candidates, index, options, preference, t]);
+  return useMemo(() => rateOnce(candidates, index, options, preference, t, asTheyCame), [candidates, index, options, preference, t, asTheyCame]);
 }
 
-/** The few worth choosing from (the rest is one tap away in the panel). */
+/** The few worth choosing from (the rest is one tap away in the panel); loops go to different places, so all of them. */
 export function useShownVariants(): Variant[] {
   const all = useVariants();
   const selectedId = useAppStore((s) => s.selectedCandidateId);
-  return useMemo(() => shownVariants(all, selectedId), [all, selectedId]);
+  return useMemo(() => (all[0]?.c.variantCode?.startsWith('loop.') ? all : shownVariants(all, selectedId)), [all, selectedId]);
 }

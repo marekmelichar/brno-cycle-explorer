@@ -241,6 +241,11 @@ export interface WeatherResponse {
   attribution: string;
 }
 
+/** Media type of loops sent one by one: a `LoopLine` of JSON per line, asked for in the Accept header. */
+export const LOOP_STREAM = 'application/x-ndjson';
+/** Every loop as soon as it is calculated, then the rest of the response; a stream without `done` was cut off. */
+export type LoopLine = { candidate: RouteCandidate } | { done: Omit<RouteResponse, 'candidates'> };
+
 export interface RouteResponse {
   provider: string;
   attribution: string;

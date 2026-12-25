@@ -1,4 +1,5 @@
-import type { AppConfig, GeocodeResult, InfrastructureResponse, RouteRequest, RouteResponse, StairsResponse, LngLat, NoiseProfile, TrafficResponse, WeatherResponse } from '@bce/shared';
+import { LOOP_STREAM, type LoopLine } from '@bce/shared';
+import type { AppConfig, GeocodeResult, InfrastructureResponse, RouteCandidate, RouteRequest, RouteResponse, StairsResponse, LngLat, NoiseProfile, TrafficResponse, WeatherResponse } from '@bce/shared';
 
 import type { TFunction } from 'i18next';
 import { currentLang } from '../i18n';
@@ -20,21 +21,82 @@ export function apiErrorText(e: unknown, t: TFunction): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-async function request<T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
-  let res: Response;
+async function send(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<Response> {
   try {
-    res = await fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(init?.timeoutMs ?? 90000) });
+    return await fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(init?.timeoutMs ?? 90000) });
   } catch (e) {
     const name = (e as Error)?.name;
     if (name === 'AbortError') throw e;
     throw new ApiError(name === 'TimeoutError' ? 'Server neodpověděl v časovém limitu.' : 'Nelze se spojit se serverem aplikace (API).', 0, name === 'TimeoutError' ? 'timeout' : 'network');
   }
+}
+
+async function read<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const b = (body ?? {}) as { error?: string; code?: string; detail?: string };
     throw new ApiError(b.error ?? `Chyba serveru (HTTP ${res.status}).`, res.status, b.code ?? 'server_error', b.detail);
   }
   return body as T;
+}
+
+const request = async <T>(url: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> => read<T>(await send(url, init));
+
+const LOOPS_TIMEOUT_MS = 120_000;
+
+/**
+ * Loops one by one, each handed over when the server has it. A connection lost half way is not an
+ * error: the result is `complete: false` with what has come.
+ */
+async function loops(req: RouteRequest, onCandidate: (c: RouteCandidate) => void, abort: AbortController): Promise<RouteResponse & { complete: boolean }> {
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    abort.abort();
+  }, LOOPS_TIMEOUT_MS);
+  try {
+    const res = await send('/api/route', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: `${LOOP_STREAM}, application/json` },
+      body: JSON.stringify(req),
+      signal: abort.signal,
+    });
+    if (!res.ok || !res.body || !res.headers.get('content-type')?.includes(LOOP_STREAM)) return { ...(await read<RouteResponse>(res)), complete: true };
+    const candidates: RouteCandidate[] = [];
+    let rest: Omit<RouteResponse, 'candidates'> | null = null;
+    const line = (text: string) => {
+      if (!text.trim()) return;
+      const l = JSON.parse(text) as LoopLine;
+      if ('done' in l) {
+        rest = l.done;
+        return;
+      }
+      candidates.push(l.candidate);
+      onCandidate(l.candidate);
+    };
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    for (;;) {
+      const chunk = await reader.read().catch((e: unknown) => {
+        if (abort.signal.aborted && !late) throw e; // not wanted any more
+        return { done: true as const, value: undefined };
+      });
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      const lines = pending.split('\n');
+      pending = lines.pop()!; // an unfinished line waits for the rest
+      lines.forEach(line);
+    }
+    if (rest) return { ...(rest as Omit<RouteResponse, 'candidates'>), candidates, complete: true };
+    if (!candidates.length) throw new ApiError('Nelze se spojit se serverem aplikace (API).', 0, 'network');
+    return { provider: '', attribution: '', warnings: [], candidates, complete: false };
+  } catch (e) {
+    if (late && !(e instanceof ApiError)) throw new ApiError('Server neodpověděl v časovém limitu.', 0, 'timeout');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const api = {
@@ -54,6 +116,7 @@ export const api = {
       body: JSON.stringify(req),
       timeoutMs: 120000,
     }),
+  loops,
   stairs: () => request<StairsResponse>('/api/stairs', { timeoutMs: 30000 }),
   noiseProfile: (lines: LngLat[][]) =>
     request<NoiseProfile>('/api/noise/profile', {

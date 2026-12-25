@@ -1,5 +1,5 @@
 import type { RouteRequest, RouteResponse, RoutingEngineInfo } from '@bce/shared';
-import { RoutingError, type RoutingProvider } from './types';
+import { RoutingError, type LoopProgress, type RoutingProvider } from './types';
 import { isLoopRequest, planLoops } from './loops';
 
 const LABELS: Record<string, string> = {
@@ -33,10 +33,10 @@ export class MultiRoutingProvider implements RoutingProvider {
     return this.engines.map((e) => ({ id: e.id, label: LABELS[e.id] ?? e.id, description: e.description, attribution: e.attribution }));
   }
 
-  route(req: RouteRequest): Promise<RouteResponse> {
+  route(req: RouteRequest, progress?: LoopProgress): Promise<RouteResponse> {
     const id = req.engine ?? this.defaultEngine;
     const engine = this.engines.find((e) => e.id === id);
     if (!engine) return Promise.reject(new RoutingError(`Neznámý směrovač: ${id}`, 400));
-    return isLoopRequest(req) ? planLoops(engine, req) : engine.route(req);
+    return isLoopRequest(req) ? planLoops(engine, req, progress) : engine.route(req);
   }
 }

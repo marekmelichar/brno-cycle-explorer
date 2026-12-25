@@ -93,6 +93,15 @@ describe('loop planner', () => {
     expect(calls.length).toBe(4);
   });
 
+  it('stops asking when nobody waits for the loops any more', async () => {
+    const { engine, calls } = fakeEngine(1.3);
+    const gone = new AbortController();
+    const seen: string[] = [];
+    await planLoops(engine, base, { signal: gone.signal, onCandidate: (c) => { seen.push(c.id); gone.abort(); } });
+    expect(seen).toEqual(['loop-n']);
+    expect(calls.length).toBeLessThanOrEqual(2);
+  });
+
   it('skips directions that fail and reports them', async () => {
     const { engine } = fakeEngine(1.3, (pts) => pts[2][1] < START[1] - 0.01); // fails heading south
     const r = await planLoops(engine, base);
