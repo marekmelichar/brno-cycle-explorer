@@ -129,8 +129,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 
   **Loops of a chosen length:** with "Okruh" (round trip) on and only a start point, a slider sets
   the length (5–100 km). The server places helper points on a ring around the start for four
-  directions, routes them with the engine's pleasant variant, and resizes the ring once if a loop
-  misses the target by more than 10 % (`packages/geo/src/loops.ts`, `apps/api/src/adapters/routing/loops.ts`).
+  directions, routes them with the engine's pleasant variant, and resizes the ring if a loop
+  misses the target by more than 10 %, or turns it a little if a helper point cannot be reached; up to
+  four requests per direction on our own server, three on a public one (`packages/geo/src/loops.ts`, `apps/api/src/adapters/routing/loops.ts`).
   Our own BRouter calculates the four directions side by side, a public server one by one.
   The app scores every candidate by matched infrastructure, distance and climb, and lets you
   compare them. Manual drawing is clearly labelled "nenavigovaná trasa" (not a navigable route).
