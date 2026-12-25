@@ -24,7 +24,7 @@ import { CycleInspector } from './CycleInspector';
 import { CycleLegend } from './CycleLegend';
 import { resolveBasemap } from './basemaps';
 import { TerrainButton } from './TerrainButton';
-import { stairsFromTiles, type TileStepFeature } from '@bce/geo';
+import { nearestOnRoute, samplePoints, stairsFromTiles, type TileStepFeature } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 import { useStairs, useStepsLabel } from '../../hooks/useStairs';
 import { setMapHandle } from '../../services/mapHandle';
@@ -32,6 +32,8 @@ import { FeatureInspector } from './FeatureInspector';
 import { sectionLabel } from '../../services/osm';
 import i18n, { currentLang, useI18n } from '../../i18n';
 import { nameWaypoint } from '../../services/waypointNames';
+import { useTripOpen } from '../../hooks/useTrip';
+import { TripOnMap } from '../trip/TripOnMap';
 import { SeeThroughButton } from './SeeThroughButton';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
 
@@ -122,6 +124,7 @@ export function MapView() {
   const fitRequest = useAppStore((s) => s.fitRequest);
   const tab = useAppStore((s) => s.tab);
   const plannerMode = useAppStore((s) => s.plannerMode);
+  const tripOpen = useTripOpen();
   const stairsView = useStairs();
   const selectedStairId = useAppStore((s) => s.selectedStairId);
   const stepsLabel = useStepsLabel();
@@ -237,7 +240,8 @@ export function MapView() {
     map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
     applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes }, k);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
-    const simple = s.routeColorMode === 'simple';
+    // The route screen draws it so as well, unless a colour mode was chosen: one line, like its profile.
+    const simple = s.routeColorMode === 'simple' || (s.routeColorMode === 'smart' && s.tripOpen && !!s.activeRoute);
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
     map.setPaintProperty('bce-route-unmatched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : '#f1f5f9');
     map.setPaintProperty('bce-route-unmatched', 'line-dasharray', simple ? [1, 0] : [1.2, 1]);
@@ -463,7 +467,7 @@ export function MapView() {
     };
   }, [tab, stairsView.mode, mapReady]);
 
-  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, applyLayerState]);
+  useEffect(applyLayerState, [visible, showInfra, opacity, overlayOpacity, routeColorMode, showNoise, showTraffic, showCycleRoutes, showCycleSurface, showCyclePoi, cyclePoiTypes, config?.cycle.ready, selectedFeatureId, mapReady, overlay.routeClasses, tripOpen, applyLayerState]);
 
   const hasRoute = !!analysis?.sections.length;
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
@@ -498,7 +502,7 @@ export function MapView() {
   // ---------- my places (home screen only: elsewhere they would catch clicks meant for the map) ----------
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || tab !== 'map') return;
+    if (!map || tab !== 'map' || tripOpen) return;
     const target = routeDestination(places, waypoints);
     const pins = places.flatMap((p) => {
       if (!p.position) return [];
@@ -518,13 +522,14 @@ export function MapView() {
       return [new maplibregl.Marker({ element: el }).setLngLat(position).addTo(map)];
     });
     return () => pins.forEach((m) => m.remove());
-  }, [places, waypoints, tab, lang, mapReady, goTo]);
+  }, [places, waypoints, tab, tripOpen, lang, mapReady, goTo]);
 
   // ---------- fit bounds ----------
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !fitRequest) return;
     const [a, b, c, d] = fitRequest.bounds;
+    map.resize(); // a panel under the map may have just changed its height
     const mobile = window.innerWidth < 900;
     // a single point (e.g. "my location" alone): street level, but keep the neighbourhood in view
     const single = a === c && b === d;
@@ -545,6 +550,15 @@ export function MapView() {
 
     const onClick = (e: maplibregl.MapMouseEvent) => {
       const s = useAppStore.getState();
+      if (s.tripOpen && s.activeRoute) {
+        // the route screen: a stop shows its detail, a click on the route chooses the place
+        const poi = cyclePoiAt(map, e.point);
+        const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
+        if (poi) s.set({ cycleDetail: { poi, routes: [], way: null } });
+        else if (map.queryRenderedFeatures(box, { layers: queryLayers([...ROUTE_LAYER_IDS, ROUTE_CLASS_LAYER]) }).length)
+          s.set({ cycleDetail: null, tripAt: nearestOnRoute(samplePoints(s.activeRoute.lines, 25), [e.lngLat.lng, e.lngLat.lat]) });
+        return;
+      }
       if (s.tab === 'stairs') {
         const hit = map.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: queryLayers(STAIRS_LAYER_IDS) });
         if (hit.length) s.set({ selectedStairId: String(hit[0].properties.id) });
@@ -596,7 +610,7 @@ export function MapView() {
         setHoverInfo(hit.length ? { x: e.point.x, y: e.point.y, label: i18n.t('stairs.hover', { info: hit[0].properties.label }) } : null);
         return;
       }
-      if (s.tab === 'planner') {
+      if (s.tab === 'planner' && !s.tripOpen) {
         map.getCanvas().style.cursor = 'crosshair';
         setHover(null);
         setHoverInfo(null);
@@ -666,8 +680,8 @@ export function MapView() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map) map.getCanvas().style.cursor = tab === 'planner' ? 'crosshair' : '';
-  }, [tab, plannerMode]);
+    if (map) map.getCanvas().style.cursor = tab === 'planner' && !tripOpen ? 'crosshair' : '';
+  }, [tab, plannerMode, tripOpen]);
 
   const showError = styleStatus.status === 'error' || !!configError;
   return (
@@ -739,7 +753,8 @@ export function MapView() {
         </Box>
       )}
 
-      {tab === 'planner' && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
+      {mapReady && mapRef.current && <TripOnMap map={mapRef.current} styleGen={styleGen} />}
+      {tab === 'planner' && !tripOpen && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
         <Paper sx={{ position: 'absolute', top: config?.weather.available ? 56 : 12, left: 12, px: 1.5, py: 0.75, zIndex: 2, maxWidth: 'calc(100% - 80px)' }} elevation={3} data-testid="planner-hint">
           <Typography variant="caption">
             {plannerMode === 'auto' ? t('map.hintAuto') : t('map.hintManual')}
@@ -751,9 +766,9 @@ export function MapView() {
       <CycleInspector />
       <SeeThroughButton />
       <TerrainButton />
-      {config?.weather.available && !(desktop && tab === 'map') && <WeatherChip center={weatherAt} />}
+      {config?.weather.available && !(desktop && tab === 'map' && !tripOpen) && <WeatherChip center={weatherAt} />}
       <LegendStack>
-        <MapModesCard />
+        {!tripOpen && <MapModesCard />}
         {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
         {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
         {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}

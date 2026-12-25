@@ -23,6 +23,8 @@ import { useGpxImport } from './hooks/useRouteActions';
 import { useActiveAnalysis } from './hooks/data';
 import { RouteSummaryBar } from './components/RouteSummaryBar';
 import { SidebarResizer } from './components/SidebarResizer';
+import { useTripOpen } from './hooks/useTrip';
+import { TripPanel, TripProfilePanel } from './features/trip/TripPanel';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
 const TABS: Array<{ id: SidebarTab; label: string; short: string; icon: ReactNode }> = [
@@ -116,9 +118,11 @@ export function App() {
   const sheet = useAppStore((s) => s.sheet);
   const sidebarWidth = useAppStore((s) => s.sidebarWidth);
   const setSheet = (v: 'peek' | 'half' | 'full') => useAppStore.getState().set({ sheet: v });
+  const trip = useTripOpen();
   const hasSummary = !!useActiveAnalysis();
   // collapsed sheet = handle (30) + tabs (48) [+ route summary (44)]
-  const peekHeight = hasSummary ? 122 : 78;
+  // the route screen has no tabs
+  const peekHeight = (hasSummary ? 122 : 78) - (trip ? 48 : 0);
   useEffect(() => {
     // keep the map's bottom controls (scale, attribution) above the collapsed sheet
     document.documentElement.style.setProperty('--bce-sheet-peek', `${peekHeight}px`);
@@ -132,9 +136,9 @@ export function App() {
       {desktop ? (
         <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
           <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
-            <SidebarTabs />
-            <Box id="sidebar-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} sx={{ flex: 1, overflow: 'auto' }}>
-              <TabContent tab={tab} />
+            {!trip && <SidebarTabs />}
+            <Box key={trip ? 'trip' : 'tabs'} id="sidebar-panel" {...(trip ? {} : { role: 'tabpanel', 'aria-labelledby': `tab-${tab}` })} sx={{ flex: 1, overflow: 'auto' }}>
+              {trip ? <TripPanel /> : <TabContent tab={tab} />}
             </Box>
             <SidebarResizer />
           </Box>
@@ -143,7 +147,7 @@ export function App() {
               <MapView />
               {drop.dragging && <DropOverlay />}
             </Box>
-            <AnalysisPanel />
+            {trip ? <TripProfilePanel /> : <AnalysisPanel />}
           </Box>
         </Box>
       ) : (
@@ -204,12 +208,14 @@ export function App() {
               )}
             </Box>
             {sheet === 'peek' && <RouteSummaryBar onOpen={() => setSheet('half')} />}
-            <Box onClick={() => sheet === 'peek' && setSheet('half')}>
-              <SidebarTabs compact />
-            </Box>
-            <Box id="sidebar-panel" role="tabpanel" sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
-              <TabContent tab={tab} />
-              {(tab === 'planner' || tab === 'gpx') && <AnalysisPanel />}
+            {!trip && (
+              <Box onClick={() => sheet === 'peek' && setSheet('half')}>
+                <SidebarTabs compact />
+              </Box>
+            )}
+            <Box key={trip ? 'trip' : 'tabs'} id="sidebar-panel" role={trip ? undefined : 'tabpanel'} sx={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+              {trip ? <TripPanel /> : <TabContent tab={tab} />}
+              {!trip && (tab === 'planner' || tab === 'gpx') && <AnalysisPanel />}
             </Box>
           </Paper>
         </Box>

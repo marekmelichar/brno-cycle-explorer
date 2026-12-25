@@ -13,7 +13,7 @@ import { currentPosition, useRoutePlanner } from '../../hooks/routePlanner';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtKm } from '../../services/format';
 import { BRNO_CENTER } from '../../services/geometry';
-import { ARRIVED_M, MAX_PLACES, cityRideTime, estimateRide, profilePath, routeDestination, type MyPlace, type PlaceKind } from '../../services/places';
+import { ARRIVED_M, MAX_PLACES, estimateRide, profilePath, rideTime, routeDestination, type MyPlace, type PlaceKind } from '../../services/places';
 import { openSavedRoute } from '../../services/savedRoutes';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
@@ -88,7 +88,7 @@ function Places() {
   const waypoints = useAppStore((s) => s.waypoints);
   const active = useAppStore((s) => s.activeRoute);
   const candidate = useAppStore((s) => s.candidates.find((c) => c.id === s.selectedCandidateId));
-  const setTab = useAppStore((s) => s.setTab);
+  const openTrip = useAppStore((s) => s.openTrip);
   const clearPlanner = useAppStore((s) => s.clearPlanner);
   const { goTo, calculating, locatingTo } = useRoutePlanner();
   const origin = useOrigin();
@@ -102,7 +102,7 @@ function Places() {
   const other = planned && !target ? waypoints[waypoints.length - 1] : null;
   const spinner = <CircularProgress size={18} color="inherit" />;
   const newPlace = (position: LngLat | null = null, name: string | null = null): MyPlace => ({ id: `p-${Date.now().toString(36)}`, kind: 'other', name, position });
-  const real = !calculating && candidate ? { detail: fmtKm(candidate.distance), time: `~${fmtDuration(cityRideTime(candidate.distance))}` } : { time: calculating ? spinner : undefined };
+  const real = !calculating && candidate ? { detail: fmtKm(candidate.distance), time: `~${fmtDuration(rideTime(candidate.distance))}` } : { time: calculating ? spinner : undefined };
 
   return (
     <Box component="section" aria-label={t('home.places')} data-testid="my-places">
@@ -131,7 +131,7 @@ function Places() {
       )}
       {planned && !editing && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, px: 1, py: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Button size="small" endIcon={<ArrowForwardIcon />} onClick={() => setTab('planner')} data-testid="route-detail">{t('home.routeDetail')}</Button>
+          <Button size="small" endIcon={<ArrowForwardIcon />} disabled={calculating || !active} onClick={openTrip} data-testid="route-detail">{t('home.routeDetail')}</Button>
           {other && places.length < MAX_PLACES && <Button size="small" onClick={() => setDialog(newPlace(other.position, other.name.slice(0, 30)))}>{t('home.savePlace')}</Button>}
           <Button size="small" onClick={clearPlanner} data-testid="route-clear">{t('home.clearRoute')}</Button>
         </Box>
@@ -146,14 +146,16 @@ function SavedTrip() {
   const { t } = useI18n();
   const route = useAppStore((s) => s.savedRoutes[0]);
   const setTab = useAppStore((s) => s.setTab);
+  const openTrip = useAppStore((s) => s.openTrip);
   const info = useMemo(() => {
     if (!route) return null;
     const gain = route.elevations ? elevationStats(route.elevations)?.gain ?? null : null;
     return { distance: route.distance ?? route.lines.reduce((a, l) => a + lineLength(l), 0), gain, path: profilePath(route.elevations, 300, 44) };
   }, [route]);
   const open = () => {
-    if (route) openSavedRoute(route);
-    setTab('planner');
+    if (!route) return setTab('planner');
+    openTrip(); // first, so the map is already its new size when it fits the route
+    openSavedRoute(route);
   };
   return (
     <ButtonBase
@@ -176,7 +178,7 @@ function SavedTrip() {
         <Box component="span" sx={{ ...HEAD, display: 'flex', gap: 2, fontSize: 21, mt: 0.75 }}>
           <span>{fmtKm(info.distance)}</span>
           {info.gain !== null && <span>{t('home.climb', { m: Math.round(info.gain) })}</span>}
-          <span>~{fmtDuration(cityRideTime(info.distance))}</span>
+          <span>~{fmtDuration(rideTime(info.distance))}</span>
         </Box>
       )}
     </ButtonBase>
