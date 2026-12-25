@@ -27,6 +27,13 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
   share; a clearly quieter variant gets a "Nejtišší" chip.
+- **Cycling layer from OpenStreetMap**: three separate switches under "Vrstvy mapy" (Map layers), all
+  off by default: **Cyklotrasy** (marked cycle and MTB routes with all their numbers), **Povrch**
+  (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
+  water, restaurants, cafés, pubs, bike shops, self-service repair, bike parking, train stations;
+  with a filter, from zoom 13). A click shows the detail. Businesses have a plain link to a Google
+  Maps search; nothing is loaded from Google. A missing surface shows as "není v OSM" (not in OSM),
+  never guessed. See [Cycling layer](#cycling-layer-openstreetmap).
 - **Live traffic**: jams, accidents, road closures and on-road hazards from the city's Waze
   feeds, as a switchable layer refreshed every 2 minutes. Implausible reports (short delays on
   quiet streets, parking lots, repeated reports of the same spot) are filtered out on the server;
@@ -185,6 +192,7 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `BASEMAP_STYLES` | Cyklo + OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
 | `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
 | `NOISE_LAYER_URL` / `NOISE_REFRESH_DAYS` | Brno noise map 2022 / 30 | ArcGIS FeatureServer layer of the noise map; `none` = off |
+| `CYCLE_TILES_URL` / `CYCLE_TILES_REFRESH_HOURS` | `cycle.json` of the release `cycle-tiles` / 24 | OSM cycling layer; `none` = off |
 | `TRAFFIC_JAMS_URL` / `TRAFFIC_ALERTS_URL` / `TRAFFIC_REFRESH_SECONDS` | City of Brno Waze feeds / 120 | Live traffic layer; `none` = off |
 | `WEATHER_URL` / `WEATHER_USER_AGENT` | MET Norway locationforecast / `GEOCODER_USER_AGENT` | Hourly weather; `none` = off. MET requires an identifying User-Agent |
 
@@ -214,6 +222,54 @@ OpenFreeMap's public instance has no SLA. To use another provider, set `BASEMAP_
 example:
 `[{"id":"maptiler","label":"MapTiler","url":"https://api.maptiler.com/maps/streets-v2/style.json?key=KEY","dark":false}]`.
 
+## Cycling layer (OpenStreetMap)
+
+```
+Geofabrik extract → tiles/CycleProfile.java (Planetiler) → GitHub release "cycle-tiles" → API (CACHE_DIR) → browser (HTTP ranges)
+```
+
+**Build.** `.github/workflows/cycle-tiles.yml` runs every Monday and by hand (Actions → Cycle tiles →
+Run workflow). It uploads `cycle-<hash>.pmtiles` and then `cycle.json` (date of the OSM data, bbox,
+size, SHA-256) to the release with the fixed tag `cycle-tiles`. Pull requests that touch the build
+only build it and keep the result as a workflow artifact. Neither tiles nor OSM extracts are committed.
+**The first release needs one manual run after the workflow is on `main`**; until then the app says
+that the data is not available. GitHub pauses scheduled workflows in a public repository after 60 days
+without activity; the layer then keeps its last data, and the legend shows their date.
+
+**Area.** `bbox` in `tiles/config.json` (now 16.0,48.75,17.2,49.6) is the only place to change. The
+extract already covers the whole country. Every build prints what it holds at `samplePlaces` and fails
+if one of them is empty. The API and the web take the area from `cycle.json`.
+
+**Local build** (Java 25+, Node 20+, about 1 GB download):
+
+```bash
+tiles/build.sh
+```
+
+Serve `tiles/build` with any web server and set `CYCLE_TILES_URL=http://localhost:<port>/cycle.json`.
+`OSM_PBF=/path/file.osm.pbf` uses a file you already have.
+
+**Tile layers.**
+
+| Layer | Content | Attributes |
+|---|---|---|
+| `cycle_routes` (z7–14) | ways in `route=bicycle` / `route=mtb` relations (not `state=proposed`) | `ref`, `name`, `network` (all routes of the way, joined with `;`), `routes` (JSON, one entry per route) |
+| `cycle_ways` (z11–14) | ways usable by bike; without motorways, private roads, `bicycle=no`, footways without a bicycle tag, driveways and parking aisles | `highway`, `surface`, `smoothness`, `tracktype`, `bicycle`, `class` |
+| `cycle_poi` (z11–14) | stops for cyclists | `type`, `name`, `opening_hours`, `repair`, `osm` (e.g. `node/123`) |
+
+**Surface class.** The rules are in `packages/geo/src/surface-rules.json`, read by both the tile build
+and `classifySurface()` in `packages/geo`; both are checked against the same cases. Without a `surface`
+tag, or with a value the rules do not know, the class is always `unknown`. `tracktype` and
+`smoothness` only refine a surface that is there (broken asphalt is rough).
+
+**API.** The archive is streamed to disk, checked against its size and SHA-256 and only then swapped
+in; any failure keeps the last valid one. `/api/cycle/tiles.pmtiles` supports ranges (206, 416, ETag).
+`/api/config` has the availability, attribution and data date, `/api/health` the state (`cycleTiles`).
+
+**Licence.** The tiles are a database derived from OpenStreetMap, © OpenStreetMap contributors, under
+the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Whoever reuses the
+published archive has to credit OpenStreetMap and share adapted databases under the same licence.
+
 ## Architecture
 
 ```
@@ -224,9 +280,10 @@ apps/
     src/adapters/geocoding/   Nominatim (rate-limited queue + cache)
     src/services/             InfrastructureService (refresh, cache, import, last error)
     src/cache/                atomic JSON file cache
-    src/routes/               /api/health, /api/config, /api/infrastructure[/meta|/refresh|/import], /api/route, /api/geocode
+    src/routes/               /api/health, /api/config, /api/infrastructure[/meta|/refresh|/import], /api/route, /api/geocode, /api/cycle
   web/        React + TS + Vite + MUI + MapLibre + TanStack Query + Zustand + Recharts
     src/features/map|infrastructure|gpx|routing|analytics
+tiles/        build of the OSM cycling overlay (Planetiler profile, area, metadata)
 packages/
   shared/     types, category definitions + normalization table, example route
   geo/        geospatial core with no React: distance, GPX parse/export, normalization, matching, statistics, scoring
@@ -241,7 +298,7 @@ routes are kept in `localStorage`.
 ## Tests
 
 ```bash
-npm test             # Vitest: 56 unit + integration tests
+npm test             # Vitest: unit + integration tests
 npm run test:e2e     # Playwright: starts dev servers if they are not running
 E2E_BASE_URL=http://localhost:8080 npm run test:e2e   # against the Docker build
 ```
@@ -277,6 +334,7 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 
 - Cycling measures: © Statutární město Brno, open data (data.brno.cz).
 - Basemap: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors (ODbL).
+- Cycling layer: © OpenStreetMap contributors, ODbL 1.0; extract by Geofabrik, tiles built with Planetiler. Not official city data.
 - Routing: Valhalla (FOSSGIS), data © OpenStreetMap contributors.
 - Search: Nominatim, data © OpenStreetMap contributors.
 - Traffic noise: strategic noise map 2022, © Statutární město Brno, open data (CC BY).

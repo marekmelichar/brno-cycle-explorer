@@ -3,13 +3,14 @@ import type { AppConfig, HealthResponse } from '@bce/shared';
 import type { AppDeps } from '../app';
 import { MultiRoutingProvider } from '../adapters/routing/multi';
 import { NOISE_ATTRIBUTION } from '../services/noise-service';
+import { CYCLE_ATTRIBUTION } from '../services/cycle-tiles-service';
 import { WEATHER_ATTRIBUTION } from '../services/weather-service';
 import { TRAFFIC_ATTRIBUTION } from '../services/traffic-service';
 
 const started = Date.now();
 const mb = (bytes: number) => Math.round(bytes / 1048576);
 
-export function registerHealthRoutes(app: FastifyInstance, { config, infrastructure, routing, geocoder, stairs, noise, weather, traffic }: AppDeps) {
+export function registerHealthRoutes(app: FastifyInstance, { config, infrastructure, routing, geocoder, stairs, noise, cycle, weather, traffic }: AppDeps) {
   app.get('/api/health', async (): Promise<HealthResponse> => {
     const meta = infrastructure.getMeta();
     return {
@@ -18,6 +19,7 @@ export function registerHealthRoutes(app: FastifyInstance, { config, infrastruct
       version: config.version,
       dataset: { featureCount: meta.featureCount, lastRefreshed: meta.lastRefreshed, lastError: meta.lastError?.message ?? null },
       routing: { provider: routing.id, available: routing.available },
+      cycleTiles: cycle.status(),
       memory: (({ rss, heapUsed, heapTotal }) => ({ rssMb: mb(rss), heapUsedMb: mb(heapUsed), heapTotalMb: mb(heapTotal) }))(process.memoryUsage()),
     };
   });
@@ -27,6 +29,14 @@ export function registerHealthRoutes(app: FastifyInstance, { config, infrastruct
     defaultBasemap: config.defaultBasemap,
     terrain: config.terrain,
     noise: { available: noise.available, attribution: NOISE_ATTRIBUTION },
+    cycle: {
+      available: cycle.available,
+      ready: cycle.ready,
+      attribution: CYCLE_ATTRIBUTION,
+      dataDate: cycle.meta?.osmTimestamp ?? null,
+      bbox: cycle.meta?.bbox ?? null,
+      maxzoom: cycle.meta?.maxzoom ?? 14,
+    },
     weather: { available: weather.available, attribution: WEATHER_ATTRIBUTION },
     traffic: { available: traffic.available, attribution: TRAFFIC_ATTRIBUTION },
     routing: {

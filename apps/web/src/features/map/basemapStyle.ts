@@ -76,6 +76,19 @@ export function applyCyclingVariant(style: StyleSpecification): StyleSpecificati
   return { ...style, layers: style.layers.map((l) => restyle(l) ?? l) };
 }
 
+/**
+ * The basemap layer our overlays go under: its first label layer, so street names stay on top.
+ * Some styles (OpenFreeMap Dark) start with water names below all roads and buildings; overlays put
+ * there would be covered by them, so the first label above the roads is used instead.
+ */
+export function overlayAnchor(layers: LayerSpecification[]): string | undefined {
+  const first = layers.findIndex((l) => l.type === 'symbol');
+  const isRoad = (l: LayerSpecification) => l.type === 'line' && l['source-layer'] === 'transportation';
+  if (first < 0 || layers.slice(0, first).some(isRoad) || !layers.some(isRoad)) return layers[first]?.id;
+  const lastRoad = layers.map(isRoad).lastIndexOf(true);
+  return layers.find((l, i) => i > lastRoad && l.type === 'symbol')?.id;
+}
+
 export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
   return basemap.variant === 'cycling' ? applyCyclingVariant(style) : style;
 }

@@ -6,10 +6,12 @@ import type { RoutingProvider } from './adapters/routing/types';
 import type { NominatimGeocoder } from './adapters/geocoding/nominatim';
 import type { StairsService } from './services/stairs-service';
 import type { NoiseService } from './services/noise-service';
+import type { CycleTilesService } from './services/cycle-tiles-service';
 import type { WeatherService } from './services/weather-service';
 import type { TrafficService } from './services/traffic-service';
 import { registerTrafficRoutes } from './routes/traffic';
 import { registerNoiseRoutes } from './routes/noise';
+import { registerCycleRoutes } from './routes/cycle';
 import { registerWeatherRoutes } from './routes/weather';
 import { registerHealthRoutes } from './routes/health';
 import { registerInfrastructureRoutes } from './routes/infrastructure';
@@ -24,6 +26,7 @@ export interface AppDeps {
   geocoder: NominatimGeocoder | null;
   stairs: StairsService;
   noise: NoiseService;
+  cycle: CycleTilesService;
   weather: WeatherService;
   traffic: TrafficService;
 }
@@ -46,6 +49,7 @@ export async function buildApp(deps: AppDeps, opts: { logger?: boolean | object 
   registerGeocodeRoutes(app, deps);
   registerStairsRoutes(app, deps);
   registerNoiseRoutes(app, deps);
+  registerCycleRoutes(app, deps);
   registerWeatherRoutes(app, deps);
   registerTrafficRoutes(app, deps);
   return app;

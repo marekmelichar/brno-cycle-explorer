@@ -110,6 +110,17 @@ export interface AppConfig {
   terrain: TerrainConfig | null;
   /** Traffic noise map (Brno, Lden 2022) as vector tiles under /api/noise/tiles. */
   noise: { available: boolean; attribution: string };
+  /** Cycling overlay from OSM: one PMTiles archive under /api/cycle/tiles.pmtiles. */
+  cycle: {
+    available: boolean;
+    /** False until the server has a verified archive. */
+    ready: boolean;
+    attribution: string;
+    /** Date of the OSM data (ISO). */
+    dataDate: string | null;
+    bbox: [number, number, number, number] | null;
+    maxzoom: number;
+  };
   /** Weather and wind (MET Norway) under /api/weather. */
   weather: { available: boolean; attribution: string };
   traffic: { available: boolean; attribution: string };
@@ -227,12 +238,24 @@ export interface GeocodeResult {
   bbox?: [number, number, number, number];
 }
 
+export interface CycleTilesStatus {
+  available: boolean;
+  ready: boolean;
+  dataDate: string | null;
+  sizeBytes: number | null;
+  lastChecked: string | null;
+  refreshing: boolean;
+  lastError: { message: string; at: string } | null;
+}
+
 export interface HealthResponse {
   status: 'ok' | 'degraded';
   uptimeSeconds: number;
   version: string;
   dataset: { featureCount: number; lastRefreshed: string | null; lastError: string | null };
   routing: { provider: string; available: boolean };
+  /** Cycling overlay archive (OSM). */
+  cycleTiles: CycleTilesStatus;
   /** Process memory in MB (rss = what the container limit counts; heap = JS objects). */
   memory: { rssMb: number; heapUsedMb: number; heapTotalMb: number };
 }

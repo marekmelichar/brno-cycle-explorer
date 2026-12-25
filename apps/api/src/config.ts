@@ -32,6 +32,10 @@ export interface ApiConfig {
   /** ArcGIS FeatureServer layer of the noise map; empty = noise features off. */
   noiseLayerUrl: string;
   noiseRefreshDays: number;
+  /** cycle.json of the cycling overlay (OSM tiles built by GitHub Actions); empty = layer off. */
+  cycleTilesUrl: string;
+  /** Hours between checks for a new tile archive. */
+  cycleTilesRefreshHours: number;
   /** MET Norway locationforecast endpoint; empty = weather off. */
   weatherUrl: string;
   /** MET Norway requires an identifying User-Agent (app name + contact or site). */
@@ -57,6 +61,7 @@ export const DEFAULT_BASEMAPS: BasemapStyle[] = [
 ];
 
 export const DEFAULT_NOISE_URL = 'https://gis.brno.cz/ags1/rest/services/ODAE/ODAE_uroven_hluku_2022/FeatureServer/0';
+export const DEFAULT_CYCLE_TILES_URL = 'https://github.com/marekmelichar/brno-cycle-explorer/releases/download/cycle-tiles/cycle.json';
 export const DEFAULT_TRAFFIC_JAMS_URL = 'https://gis.brno.cz/ags1/rest/services/Hosted/WazeJams/FeatureServer/0';
 export const DEFAULT_TRAFFIC_ALERTS_URL = 'https://gis.brno.cz/ags1/rest/services/Hosted/WazeAlerts/FeatureServer/0';
 export const DEFAULT_WEATHER_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
@@ -135,6 +140,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     terrain: parseTerrain(env),
     noiseLayerUrl: off(env.NOISE_LAYER_URL, DEFAULT_NOISE_URL).replace(/\/$/, ''),
     noiseRefreshDays: num(env.NOISE_REFRESH_DAYS, 30),
+    cycleTilesUrl: off(env.CYCLE_TILES_URL, DEFAULT_CYCLE_TILES_URL),
+    cycleTilesRefreshHours: Math.max(1, num(env.CYCLE_TILES_REFRESH_HOURS, 24)),
     weatherUrl: off(env.WEATHER_URL, DEFAULT_WEATHER_URL),
     weatherUserAgent: env.WEATHER_USER_AGENT ?? env.GEOCODER_USER_AGENT ?? 'BrnoCycleExplorer/1.0 (self-hosted open-source app)',
     trafficJamsUrl: off(env.TRAFFIC_JAMS_URL, DEFAULT_TRAFFIC_JAMS_URL).replace(/\/$/, ''),

@@ -11,6 +11,7 @@ import { NominatimGeocoder } from './adapters/geocoding/nominatim';
 import { OverpassClient } from './adapters/osm/overpass-client';
 import { StairsService } from './services/stairs-service';
 import { NoiseService } from './services/noise-service';
+import { CycleTilesService } from './services/cycle-tiles-service';
 import { WeatherService } from './services/weather-service';
 import { TrafficService } from './services/traffic-service';
 import pino from 'pino';
@@ -35,13 +36,19 @@ const overpass = new OverpassClient(config.overpassUrls, { timeoutMs: config.ove
 const stairs = new StairsService(overpass, new FileCache(config.cacheDir, 'stairs'), config.stairsBbox, log);
 
 const noise = new NoiseService(config.noiseLayerUrl, new FileCache(config.cacheDir, 'noise'), log);
+const cycle = new CycleTilesService(config.cycleTilesUrl, config.cacheDir, new FileCache(config.cacheDir, 'cycle-tiles'), log);
 const weather = new WeatherService(config.weatherUrl, config.weatherUserAgent, log);
 const traffic = new TrafficService(config.trafficJamsUrl, config.trafficAlertsUrl, config.trafficRefreshSeconds * 1000, log);
 
-const app = await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, weather, traffic });
+const app = await buildApp({ config, infrastructure, routing, geocoder, stairs, noise, cycle, weather, traffic });
 await infrastructure.init(config.refreshOnStartIfOlderThanHours);
 await stairs.init(config.stairsRefreshDays);
 await noise.init(config.noiseRefreshDays);
+await cycle.init(config.cycleTilesRefreshHours);
+if (cycle.available) {
+  // look every hour; the service asks for a new archive only when the last successful check is old
+  setInterval(() => cycle.refreshIfStale(config.cycleTilesRefreshHours), 3.6e6).unref();
+}
 if (stairs.available) {
   // check daily; the service refreshes only data older than STAIRS_REFRESH_DAYS
   setInterval(() => stairs.refreshIfStale(config.stairsRefreshDays), 24 * 3.6e6).unref();
