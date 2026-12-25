@@ -11,6 +11,7 @@ import { AppTheme } from './components/AppTheme';
 import { App } from './App';
 import './i18n';
 import { NotifierProvider } from './components/Notifier';
+import { RoutePlannerProvider } from './hooks/routePlanner';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 
@@ -19,7 +20,9 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AppTheme>
         <NotifierProvider>
-          <App />
+          <RoutePlannerProvider>
+            <App />
+          </RoutePlannerProvider>
         </NotifierProvider>
       </AppTheme>
     </QueryClientProvider>

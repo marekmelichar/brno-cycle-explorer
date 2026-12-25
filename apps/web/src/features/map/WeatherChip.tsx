@@ -7,6 +7,7 @@ import type { LngLat, WeatherStep } from '@bce/shared';
 import { api } from '../../services/api';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
+import { FONT_HEAD } from '../../theme';
 
 /** Below this the wind hardly matters on a bike (≈ 7 km/h). */
 const CALM_MS = 2;
@@ -41,11 +42,11 @@ const fmtTemp = (v: number | null) => (v === null ? '–' : `${Math.round(v)}°`
  * of the active route goes into the wind. Location = the route start, otherwise the map centre
  * (on a ~5 km grid, so panning around town does not refetch).
  */
-export function WeatherChip({ center }: { center: LngLat }) {
+export function WeatherChip({ center, inline }: { center: LngLat; /** In the header of the home screen instead of the map corner. */ inline?: boolean }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const lines = useAppStore((s) => s.activeRoute?.lines ?? null);
-  const at: LngLat = lines?.[0]?.[0] ?? center;
+  const at: LngLat = (inline ? null : lines?.[0]?.[0]) ?? center;
   const lat = Math.round(at[1] / 0.05) * 0.05;
   const lon = Math.round(at[0] / 0.05) * 0.05;
   const q = useQuery({
@@ -70,7 +71,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
 
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
-      <Box sx={{ position: 'absolute', top: 10, left: 10, zIndex: 3 }}>
+      <Box sx={inline ? { position: 'relative', zIndex: 3 } : { position: 'absolute', top: 10, left: 10, zIndex: 3 }}>
         <ButtonBase
           onClick={() => setOpen(!open)}
           aria-expanded={open}
@@ -88,6 +89,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
             fontSize: 14,
             fontFamily: 'fontFamily',
             fontVariantNumeric: 'tabular-nums',
+            ...(inline ? { height: 40, px: 0.75, mr: -0.75, boxShadow: 'none', whiteSpace: 'nowrap', fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 24 } : {}),
           }}
         >
           {q.isPending || !now ? (
@@ -107,7 +109,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
           )}
         </ButtonBase>
         {open && q.data && (
-          <Paper elevation={8} data-testid="weather-panel" sx={{ position: 'absolute', top: 42, left: 0, width: 280, maxWidth: 'calc(100vw - 20px)', p: 1.5 }}>
+          <Paper elevation={8} data-testid="weather-panel" sx={{ position: 'absolute', top: 42, ...(inline ? { right: 0 } : { left: 0 }), width: 280, maxWidth: 'calc(100vw - 20px)', p: 1.5 }}>
             <Typography variant="subtitle2" gutterBottom>
               {t('weather.title')}
             </Typography>

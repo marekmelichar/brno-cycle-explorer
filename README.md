@@ -12,10 +12,17 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   blocked, times out or sends an invalid style, the app shows an error with a **Zkusit znovu**
   (retry) button. It also warns when tiles fail to load. The basemap list can be changed via
   `BASEMAP_STYLES` (MapTiler, self-hosted tiles and so on).
-- **Topo sheet, day and night**: the default basemap is OpenFreeMap restyled in the browser as a
-  hiking map with green woods, relief and contour lines. Contours are computed in the browser from
-  the same elevation tiles as the relief. The moon button switches the whole interface and the map
-  to the night sheet; the choice is remembered.
+- **Cyklo and Topo basemaps, day and night**: both are OpenFreeMap restyled in the browser. *Cyklo*
+  (default) is a quiet neutral map on which only the cycling layers carry strong colours. *Topo* is
+  a hiking map with green woods, relief and contour lines, computed in the browser from the same
+  elevation tiles as the relief. The app starts in the night sheet; the sun/moon button switches the
+  whole interface and the map, and the choice is remembered.
+- **Home screen** ("Dnes" / "Today" tab): search "Kam jedeš?", my places (home, work, climbing wall
+  and up to five more), the last saved route and three map modes: *Do práce* (city infrastructure),
+  *Výlet* (marked routes and stops), *Šotolina* (surface). A click on a place plans the route from
+  the device location, or from home when location is not available. Places are stored only in the
+  browser. Distances before the click are a local estimate (straight line × 1.3); times are always
+  an estimate at 16 km/h. Single city layers and the data status are folded at the end.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and

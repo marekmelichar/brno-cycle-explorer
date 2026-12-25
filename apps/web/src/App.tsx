@@ -10,7 +10,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { TopBar } from './components/TopBar';
 import { useI18n } from './i18n';
 import { MapView } from './features/map/MapView';
-import { InfrastructurePanel } from './features/infrastructure/InfrastructurePanel';
+import { HomePanel } from './features/home/HomePanel';
 import { PlannerPanel } from './features/routing/PlannerPanel';
 import { GpxPanel } from './features/gpx/GpxPanel';
 import { AnalysisPanel } from './features/gpx/AnalysisPanel';
@@ -36,7 +36,7 @@ const TABS: Array<{ id: SidebarTab; label: string; short: string; icon: ReactNod
 function TabContent({ tab }: { tab: SidebarTab }) {
   return (
     <>
-      {tab === 'map' && <InfrastructurePanel />}
+      {tab === 'map' && <HomePanel />}
       {tab === 'planner' && <PlannerPanel />}
       {tab === 'gpx' && <GpxPanel />}
       {tab === 'stats' && <StatsPanel />}

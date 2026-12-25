@@ -1,0 +1,231 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { analyzeRoute, elevationStats, haversine, scoreRoute } from '@bce/geo';
+import type { LngLat, RouteCandidate, RouteResponse } from '@bce/shared';
+import { api, ApiError, apiErrorText } from '../services/api';
+import { variantLabel } from '../services/variant';
+import { linesBounds } from '../services/geometry';
+import { ARRIVED_M } from '../services/places';
+import { nameWaypoint } from '../services/waypointNames';
+import { newWaypointId, useAppStore, type Waypoint } from '../store/useAppStore';
+import { useNotify } from '../components/Notifier';
+import { useI18n } from '../i18n';
+import { useAppConfig, useInfraIndex } from './data';
+
+interface RoutePlanner {
+  /** Calculates the route through the points; fit zooms the map to the result. */
+  calculate: (wps?: Waypoint[], fit?: boolean) => void;
+  calculating: boolean;
+  selectCandidate: (c: RouteCandidate) => void;
+  /** Route from where I am (or from home) to a destination, without leaving the current panel. */
+  goTo: (dest: { name: string; position: LngLat }) => void;
+  /** Destination whose start is being located right now. */
+  locatingTo: LngLat | null;
+}
+
+const Ctx = createContext<RoutePlanner | null>(null);
+
+export function useRoutePlanner(): RoutePlanner {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('RoutePlannerProvider is missing');
+  return v;
+}
+
+const samePoints = (a: Waypoint[], b: Waypoint[]) =>
+  a.length === b.length && a.every((w, i) => w.position[0] === b[i].position[0] && w.position[1] === b[i].position[1]);
+
+/** Device location, or null when it is refused, unknown or too slow. */
+export function currentPosition(): Promise<LngLat | null> {
+  if (!('geolocation' in navigator)) return Promise.resolve(null);
+  return new Promise((resolve) =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve([Number(p.coords.longitude.toFixed(6)), Number(p.coords.latitude.toFixed(6))]),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    ),
+  );
+}
+
+/**
+ * Route calculation shared by the home screen, the map and the planner. It lives above the panels,
+ * so switching a panel does not drop a running calculation.
+ */
+export function RoutePlannerProvider({ children }: { children: ReactNode }) {
+  const notify = useNotify();
+  const { t } = useI18n();
+  const { data: config } = useAppConfig();
+  const index = useInfraIndex();
+  const routingAvailable = !!config?.routing.available;
+  const engineId = useAppStore((s) => s.engine);
+  const engine = config?.routing.engines.some((e) => e.id === engineId) ? engineId : config?.routing.defaultEngine ?? null;
+  const tab = useAppStore((s) => s.tab);
+  const waypoints = useAppStore((s) => s.waypoints);
+  const roundTrip = useAppStore((s) => s.roundTrip);
+  const rideType = useAppStore((s) => s.rideType);
+  const preference = useAppStore((s) => s.preference);
+  const plannerMode = useAppStore((s) => s.plannerMode);
+  const routeDirty = useAppStore((s) => s.routeDirty);
+  const gpxShown = useAppStore((s) => s.activeRoute?.kind === 'gpx');
+  const { mutate, isPending } = useMutation({ mutationFn: api.route });
+  const [locatingTo, setLocatingTo] = useState<LngLat | null>(null);
+  const goToSeq = useRef(0);
+  const interrupted = useRef(false);
+
+  const selectCandidate = (c: RouteCandidate) => {
+    useAppStore.getState().set({
+      selectedCandidateId: c.id,
+      activeRoute: { kind: 'calculated', name: t('planner.plannedName'), lines: [c.coordinates], elevations: c.elevation, meta: { variant: variantLabel(c, t) }, osm: c.osm ?? null, engineDistance: c.distance },
+      selectedSectionId: null,
+      analysisOpen: false, // planner: map first, section table on demand
+    });
+  };
+
+  const handleResult = (res: RouteResponse, wps: Waypoint[], fit: boolean) => {
+    const st = useAppStore.getState();
+    // cleared or changed meanwhile (a change triggers its own calculation)
+    if (!samePoints(st.waypoints, wps)) return;
+    if (st.tab === 'gpx' && st.activeRoute?.kind === 'gpx') {
+      st.set({ routeDirty: true }); // a GPX file was opened meanwhile: keep it, calculate again in the planner
+      return;
+    }
+    if (!res.candidates.length) {
+      notify(t('planner.noRoute'), 'warning');
+      return;
+    }
+    st.set({ candidates: res.candidates });
+    // pick best-scored candidate
+    const minDist = Math.min(...res.candidates.map((c) => c.distance));
+    const best = [...res.candidates]
+      .map((c) => {
+        const a = index ? analyzeRoute([c.coordinates], index, st.matchOptions) : null;
+        const g = c.elevation ? elevationStats(c.elevation)?.gain ?? null : null;
+        return { c, sc: a ? scoreRoute(a, st.preference, { elevationGain: g, shortestDistance: minDist }).score : 0 };
+      })
+      .sort((a, b) => b.sc - a.sc)[0].c;
+    selectCandidate(best);
+    if (fit) {
+      const b = linesBounds([best.coordinates]);
+      if (b) st.fitTo(b);
+    }
+    if (res.warnings.length) notify(res.warnings.join(' '), 'warning');
+  };
+
+  /** fit: zoom to the result (explicit calculations); automatic recalculations keep the view. */
+  const calculate = (wps = useAppStore.getState().waypoints, fit = true) => {
+    const s = useAppStore.getState();
+    const loop = s.roundTrip && wps.length === 1;
+    if (wps.length < 2 && !loop) {
+      notify(t('planner.needTwo'), 'info');
+      return;
+    }
+    s.set({ routeDirty: false });
+    // TanStack Query runs per-call callbacks only for the latest mutate(): older responses are dropped.
+    mutate(
+      {
+        waypoints: wps.map((w) => w.position),
+        rideType: s.rideType,
+        preference: s.preference,
+        roundTrip: s.roundTrip,
+        engine: engine ?? undefined,
+        ...(loop ? { targetDistance: s.targetKm * 1000 } : {}),
+      },
+      {
+        onSuccess: (res) => handleResult(res, wps, fit),
+        onError: (e) => {
+          if (!samePoints(useAppStore.getState().waypoints, wps)) return;
+          const retry = { label: t('planner.retry'), onClick: () => latest.current.calculate(undefined, fit) };
+          if (e instanceof ApiError && (e.code === 'network' || e.code === 'timeout')) {
+            // Phones drop requests when the browser goes to the background: recalculate on return.
+            interrupted.current = true;
+            notify(t('planner.interrupted'), 'warning', retry);
+          } else {
+            notify(apiErrorText(e, t), 'error', retry);
+          }
+        },
+      },
+    );
+  };
+
+  const goTo = async (dest: { name: string; position: LngLat }) => {
+    const seq = ++goToSeq.current;
+    setLocatingTo(dest.position);
+    const here = await currentPosition();
+    if (seq !== goToSeq.current) return; // another destination was chosen meanwhile
+    setLocatingTo(null);
+    const st = useAppStore.getState();
+    if (st.tab !== 'map') return; // the user went on to another panel
+    if (here && haversine(here, dest.position) < ARRIVED_M) {
+      notify(t('home.arrived', { name: dest.name }), 'info');
+      return;
+    }
+    const home = st.places.find((p) => p.kind === 'home' && p.position);
+    const fromHome = !here && home?.position && haversine(home.position, dest.position) >= ARRIVED_M ? home : null;
+    const end: Waypoint = { id: newWaypointId(), position: dest.position, name: dest.name, autoName: false };
+    const start: Waypoint | null = here
+      ? { id: newWaypointId(), position: here, name: t('planner.myLocation'), autoName: true, fromLocation: true }
+      : fromHome
+        ? { id: newWaypointId(), position: fromHome.position!, name: fromHome.name ?? t('home.kind.home'), autoName: false }
+        : null;
+    if (!start) {
+      // nowhere to start from: show the destination and say what is missing, keep the current plan
+      st.fitTo([...dest.position, ...dest.position]);
+      notify(t('home.needStart'), 'warning');
+      return;
+    }
+    const wps = [start, end];
+    st.set({
+      plannerMode: 'auto',
+      roundTrip: false,
+      waypoints: wps,
+      manualLine: [],
+      candidates: [],
+      selectedCandidateId: null,
+      activeRoute: null,
+      selectedSectionId: null,
+      routeDirty: false,
+    });
+    const b = linesBounds([wps.map((w) => w.position)]);
+    if (b) st.fitTo(b);
+    if (fromHome) notify(t('home.fromHome', { name: start.name }), 'info');
+    latest.current.calculate(wps, true);
+    if (here) void nameWaypoint(start.id);
+  };
+
+  // Stable callbacks over the current closures, so the map does not rebuild its markers on every render.
+  const latest = useRef({ calculate, selectCandidate, goTo });
+  latest.current = { calculate, selectCandidate, goTo };
+
+  // After a dropped connection, recalculate as soon as the page is visible again.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !interrupted.current) return;
+      interrupted.current = false;
+      useAppStore.getState().set({ routeDirty: true });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, []);
+
+  // Automatic (re)calculation once there are two points, whenever points or options change.
+  // Outside the planner only on the home screen, and never over an opened GPX file.
+  const active = tab === 'planner' || (tab === 'map' && !gpxShown);
+  useEffect(() => {
+    const enough = waypoints.length >= 2 || (roundTrip && waypoints.length === 1);
+    if (!active || !routeDirty || plannerMode !== 'auto' || !routingAvailable || !enough) return;
+    const timer = setTimeout(() => latest.current.calculate(undefined, false), 700);
+    return () => clearTimeout(timer);
+  }, [active, routeDirty, waypoints, roundTrip, rideType, preference, engine, plannerMode, routingAvailable]);
+
+  const stableCalculate = useCallback<RoutePlanner['calculate']>((w, f) => latest.current.calculate(w, f), []);
+  const stableSelect = useCallback<RoutePlanner['selectCandidate']>((c) => latest.current.selectCandidate(c), []);
+  const stableGoTo = useCallback<RoutePlanner['goTo']>((d) => void latest.current.goTo(d), []);
+  const value = useMemo(
+    () => ({ calculate: stableCalculate, calculating: isPending, selectCandidate: stableSelect, goTo: stableGoTo, locatingTo }),
+    [stableCalculate, isPending, stableSelect, stableGoTo, locatingTo],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

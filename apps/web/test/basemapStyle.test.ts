@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { pickableBasemaps, resolveBasemap } from '../src/features/map/basemaps';
-import { TOPO } from '../src/features/map/topoStyle';
+import { CYCLING_NIGHT, TOPO } from '../src/features/map/topoStyle';
 import { DEFAULT_BASEMAPS } from '../../api/src/config';
-import { applyCyclingVariant, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
+import { applyCyclingVariant, lineHalo, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
 
 const base: StyleSpecification = {
   version: 8,
@@ -48,6 +48,16 @@ describe('cycling basemap variant', () => {
     expect(styleForBasemap(base, plain)).toBe(base);
     expect(styleForBasemap(base, { ...plain, variant: 'cycling' })).not.toBe(base);
   });
+
+  it('has a night sheet of its own, without the light colours', () => {
+    const night = { id: 'x', label: 'x', url: 'u', dark: true, variant: 'cycling' as const };
+    const dark = styleForBasemap(base, night);
+    expect(byId(dark, 'background').paint['background-color']).toBe(CYCLING_NIGHT.land);
+    expect(byId(dark, 'road_motorway').paint['line-color']).toBe(CYCLING_NIGHT.road);
+    expect(byId(dark, 'label_city').paint['text-color']).toBe(CYCLING_NIGHT.ink);
+    expect(lineHalo(night)).toBe(CYCLING_NIGHT.halo);
+    expect(lineHalo({ ...night, dark: false })).toBeNull();
+  });
 });
 
 describe('topo basemap', () => {
@@ -77,19 +87,22 @@ describe('topo layer order', () => {
 });
 
 describe('choice of basemap', () => {
-  const pick = (chosen: string | null, night: boolean) => resolveBasemap(DEFAULT_BASEMAPS, chosen, 'bce-topo', night)?.id;
+  const pick = (chosen: string | null, night: boolean) => resolveBasemap(DEFAULT_BASEMAPS, chosen, DEFAULT_BASEMAPS[0].id, night)?.id;
 
-  it('switches the topo sheet with day and night, other basemaps stay', () => {
-    expect(pick(null, false)).toBe('bce-topo');
-    expect(pick(null, true)).toBe('bce-topo-night');
+  it('switches the topo and cycling sheets with day and night, other basemaps stay', () => {
+    expect(pick('bce-cycling', true)).toBe('bce-cycling-night');
+    expect(pick('bce-cycling', false)).toBe('bce-cycling');
+    expect(pick(null, false)).toBe('bce-cycling');
+    expect(pick('bce-topo', true)).toBe('bce-topo-night');
+    expect(pick(null, true)).toBe('bce-cycling-night');
     expect(pick('bce-topo-night', false)).toBe('bce-topo');
     expect(pick('ofm-positron', true)).toBe('ofm-positron');
-    expect(pick('gone', false)).toBe('bce-topo');
+    expect(pick('gone', false)).toBe('bce-cycling');
     expect(resolveBasemap([], null, 'x', true)).toBeNull();
   });
 
   it('does not offer the night sheet on its own', () => {
-    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['bce-topo', 'bce-cycling', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
+    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['bce-cycling', 'bce-topo', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
   });
 });
 

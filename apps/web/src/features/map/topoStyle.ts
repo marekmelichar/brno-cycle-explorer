@@ -26,6 +26,17 @@ export const TOPO: Record<'day' | 'night', TopoPalette> = {
   },
 };
 
+/**
+ * Night sheet of the "cycling" basemap: flat neutral charcoal, quieter than the topo sheet. Only the
+ * cycling layers carry a strong colour; woods and water are just tinted. It draws no contours.
+ */
+export const CYCLING_NIGHT: TopoPalette = {
+  land: '#1a1c1f', wood: '#1e2722', grass: '#1e2422', built: '#212327', building: '#2a2d31',
+  water: '#1a303e', stream: '#2b5268', contour: '#1a1c1f', contourMajor: '#1a1c1f',
+  road: '#4a4e54', roadCasing: '#121315', minor: '#373a3f', minorCasing: '#1f2124', path: '#5c6067', rail: '#54585e',
+  ink: '#e6e8ea', soft: '#a3a8ae', waterInk: '#7fb0ca', halo: '#141517',
+};
+
 type Props = Record<string, unknown>;
 
 function restyle(layer: LayerSpecification, c: TopoPalette, night: boolean): LayerSpecification {
@@ -92,10 +103,10 @@ const sourceLayer = (l: LayerSpecification) => ('source-layer' in l ? l['source-
  * overlays go), then bridges and buildings, which would cut into routes, plates and stop icons. The
  * sheet has no arrows and draws buildings under the roads, so only labels stay above the overlays.
  */
-export function applyTopoVariant(style: StyleSpecification, night: boolean): StyleSpecification {
+export function applyTopoVariant(style: StyleSpecification, night: boolean, palette = TOPO[night ? 'night' : 'day']): StyleSpecification {
   const all = style.layers
     .filter((l) => !(l.type === 'symbol' && sourceLayer(l) === 'transportation'))
-    .map((l) => restyle(l, TOPO[night ? 'night' : 'day'], night));
+    .map((l) => restyle(l, palette, night));
   const buildings = all.filter((l) => sourceLayer(l) === 'building');
   const rest = all.filter((l) => sourceLayer(l) !== 'building');
   const road = rest.findIndex((l) => sourceLayer(l) === 'transportation');
