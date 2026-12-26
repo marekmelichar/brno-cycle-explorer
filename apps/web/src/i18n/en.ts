@@ -144,6 +144,7 @@ export const en: Messages = {
     end: "Finish",
     top: "Highest point",
     climb: "Crux",
+    steep: "Uphill over {{pct}}%, {{length}} in total",
     climbDetail: "{{pct}}% on average over {{m}} m",
     climbStart: "starts on {{surface}}",
     noHours: "opening hours not in OSM",

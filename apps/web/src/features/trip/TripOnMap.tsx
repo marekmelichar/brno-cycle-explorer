@@ -9,18 +9,35 @@ const freeHeight = (map: MlMap) => {
   return window.innerWidth < 900 ? h * 0.5 : h;
 };
 
-/** The route screen on the map: stops, the hardest climb and the place chosen in the profile. */
+/** The route screen on the map: stops, steep climbs with the hardest one named, and the place chosen in the profile. */
 export function TripOnMap({ map, styleGen }: { map: MlMap; styleGen: number }) {
   const trip = useTrip();
   const at = useAppStore((s) => (s.ride ? null : s.tripAt));
+  const riding = useAppStore((s) => !!s.ride);
   const cursor = useRef<maplibregl.Marker | null>(null);
 
   useEffect(() => {
     const src = map.getSource('bce-route-climb') as GeoJSONSource | undefined;
-    const climb = trip?.climb;
-    const coordinates = climb ? trip.points.filter((p) => p.d >= climb.from && p.d <= climb.to).map((p) => p.p) : [];
-    src?.setData({ type: 'FeatureCollection', features: coordinates.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }] : [] });
+    const lines = (trip?.steep ?? []).map((r) => trip!.points.filter((p) => p.d >= r.from && p.d <= r.to).map((p) => p.p)).filter((l) => l.length > 1);
+    src?.setData({ type: 'FeatureCollection', features: lines.map((coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })) });
   }, [map, trip, styleGen]);
+
+  const climb = riding ? null : trip?.climb;
+  useEffect(() => {
+    if (!climb || !trip) return;
+    // the same place is a button in the list, like the stops
+    const el = document.createElement('div');
+    el.className = 'bce-climb';
+    el.dataset.testid = 'climb-plate';
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = `${Math.round(climb.grade)} %`;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      useAppStore.getState().set({ tripAt: climb.from });
+    });
+    const plate = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -10] }).setLngLat(tripPlaceAt(trip, (climb.from + climb.to) / 2).point.p).addTo(map);
+    return () => void plate.remove();
+  }, [map, trip, climb]);
 
   useEffect(() => {
     const marks = (trip?.stops ?? []).map((s) => {

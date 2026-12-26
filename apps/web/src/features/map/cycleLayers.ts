@@ -339,7 +339,7 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
 }
 
 /** Brings the map in line with the settings; called after every style load and every change. */
-export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | undefined, dark: boolean, v: CycleVisibility, opacity: number) {
+export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | undefined, dark: boolean, v: CycleVisibility, opacity: number, labels = 1) {
   if (!map.getSource(CYCLE_SOURCE)) {
     if (!cfg?.available || !cfg.ready || !(v.routes || v.surface || v.poi || v.spots || v.trails)) return;
     addCycleLayers(map, cfg, dark);
@@ -364,6 +364,9 @@ export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | un
     show(id, v.trails);
     map.setPaintProperty(id, 'line-opacity', 0.95 * opacity);
   }
+  // numbers, names and stops lie above the route's veil: they step back on their own
+  for (const id of [CYCLE_REFS_LAYER, CYCLE_MTB_NAMES_LAYER, CYCLE_TRAIL_NAMES_LAYER, CYCLE_POI_LAYER])
+    if (map.getLayer(id)) for (const p of ['icon-opacity', 'text-opacity'] as const) map.setPaintProperty(id, p, labels);
   map.setFilter(CYCLE_POI_LAYER, poiFilter(v.poiTypes));
 }
 

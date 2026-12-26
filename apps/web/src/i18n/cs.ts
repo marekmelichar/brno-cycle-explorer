@@ -142,6 +142,7 @@ export const cs = {
     end: "Cíl",
     top: "Nejvyšší bod",
     climb: "Klíčové místo",
+    steep: "Do kopce nad {{pct}} %, celkem {{length}}",
     climbDetail: "průměrně {{pct}} % na {{m}} m",
     climbStart: "začátek: {{surface}}",
     noHours: "otevírací doba není v OSM",

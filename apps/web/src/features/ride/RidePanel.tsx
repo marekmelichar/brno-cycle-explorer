@@ -18,9 +18,9 @@ import { PLATE, PLATE_INK } from '../trip/TripProfile';
 const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
 const H = 72;
 
-/** The whole ride at a glance: the part behind is faded, the hardest climb is yellow. */
+/** The whole ride at a glance: the part behind is faded, steep climbs are yellow. */
 function RideProfile({ trip, d }: { trip: Trip; d: number | null }) {
-  const { points, climb } = trip;
+  const { points, steep } = trip;
   const chart = useMemo(() => {
     const e = points.map((x) => x.e).filter((v): v is number => v !== null);
     if (e.length < 2) return null;
@@ -30,8 +30,8 @@ function RideProfile({ trip, d }: { trip: Trip; d: number | null }) {
     const total = points[points.length - 1].d;
     const y = (v: number) => H - 6 - ((v - lo) / range) * (H - 14);
     const path = (list: typeof points) => list.filter((q) => q.e !== null).map((q, i) => `${i ? 'L' : 'M'}${((q.d / total) * 100).toFixed(2)} ${y(q.e!).toFixed(1)}`).join('');
-    return { total, y, line: path(points), climb: climb && path(points.filter((q) => q.d >= climb.from && q.d <= climb.to)) };
-  }, [points, climb]);
+    return { total, y, line: path(points), steep: steep.map((r) => path(points.filter((q) => q.d >= r.from && q.d <= r.to))).join('') };
+  }, [points, steep]);
   if (!chart) return null;
   const x = d === null ? null : (d / chart.total) * 100;
   const e = d === null ? null : points.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a)).e;
@@ -41,8 +41,8 @@ function RideProfile({ trip, d }: { trip: Trip; d: number | null }) {
       <svg width="100%" height={H} viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" style={{ display: 'block' }}>
         <path d={`${chart.line}L100 ${H}L0 ${H}Z`} fill="var(--bce-tint)" />
         <path d={chart.line} {...stroke} stroke="var(--bce-red)" strokeWidth={3} />
-        {chart.climb && <path d={chart.climb} {...stroke} stroke={PLATE_INK} strokeWidth={8} />}
-        {chart.climb && <path d={chart.climb} {...stroke} stroke={PLATE} strokeWidth={4.5} />}
+        {chart.steep && <path d={chart.steep} {...stroke} stroke={PLATE_INK} strokeWidth={8} />}
+        {chart.steep && <path d={chart.steep} {...stroke} stroke={PLATE} strokeWidth={4.5} />}
         {x !== null && <rect x={0} y={0} width={x} height={H} fill="var(--bce-paper)" fillOpacity={0.65} />}
       </svg>
       {x !== null && (

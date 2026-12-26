@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { elevationStats, gradeAt, indexAt, keyClimb, lineLength, pickStops, samplePoints, smoothElevations, withRouteElevations, type KeyClimb, type RidePoint, type RideStop } from '@bce/geo';
+import { elevationStats, gradeAt, indexAt, keyClimb, lineLength, pickStops, samplePoints, smoothElevations, steepRuns, withRouteElevations, type KeyClimb, type RidePoint, type RideStop, type SteepRun } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 import { createElevationSampler } from '../services/dem';
 import { rideTime } from '../services/places';
@@ -21,6 +21,8 @@ export interface Trip {
   gain: number | null;
   hasHeights: boolean;
   climb: KeyClimb | null;
+  /** All climbs of 6 % and more. */
+  steep: SteepRun[];
   top: RidePoint | null;
   stops: Array<RideStop<TripPlaceType>>;
   refs: string[];
@@ -83,6 +85,7 @@ export function useTrip(): Trip | null {
       gain,
       hasHeights: !!raw,
       climb: keyClimb(points),
+      steep: steepRuns(points),
       // worth a line only on a hilly ride and away from its ends
       top: top && top.e! - low >= 40 && top.d > 300 && total - top.d > 300 ? top : null,
       stops: tiles.data ? pickStops(points, tiles.data.places) : [],

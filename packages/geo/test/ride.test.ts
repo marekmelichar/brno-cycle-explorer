@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LngLat } from '@bce/shared';
-import { bearingOnRoute, destination, gradeAt, indexAt, keyClimb, nearestOnRoute, pickStops, positionOnRoute, rideLeft, routePasses, samplePoints, smoothElevations, withRouteElevations, type StopPlace } from '../src';
+import { bearingOnRoute, destination, gradeAt, indexAt, keyClimb, nearestOnRoute, pickStops, positionOnRoute, rideLeft, routePasses, samplePoints, smoothElevations, steepRuns, withRouteElevations, type StopPlace } from '../src';
 
 const START: LngLat = [16.6, 49.2];
 /** Position d metres east of the start, off metres north of the route. */
@@ -126,5 +126,29 @@ describe('position during a ride', () => {
     expect(bearingOnRoute(back, 500)).toBeCloseTo(90, 0);
     expect(bearingOnRoute(back, 3000)).toBeCloseTo(270, 0);
     expect(bearingOnRoute(back, 4000)).toBeCloseTo(270, 0);
+  });
+});
+
+describe('steep climbs', () => {
+  // flat 1 km, 8 % for 300 m, flat, 8 % down, flat, a 50 m bump
+  const height = (d: number) => {
+    if (d < 1000) return 200;
+    if (d < 1300) return 200 + (d - 1000) * 0.08;
+    if (d < 2000) return 224;
+    if (d < 2300) return 224 - (d - 2000) * 0.08;
+    return d >= 3000 && d <= 3050 ? 200 + (d - 3000) * 0.08 : 200;
+  };
+  const pts = Array.from({ length: 161 }, (_, i) => ({ p: [16.6 + i * 0.0003, 49.2] as [number, number], d: i * 25, e: height(i * 25) }));
+
+  it('finds what goes up, not down, and leaves out bumps', () => {
+    const runs = steepRuns(pts);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].from).toBeGreaterThanOrEqual(975);
+    expect(runs[0].to).toBeLessThanOrEqual(1325);
+    expect(runs[0].to - runs[0].from).toBeGreaterThan(200);
+  });
+  it('is empty without heights', () => {
+    expect(steepRuns(pts.map((x) => ({ ...x, e: null })))).toEqual([]);
+    expect(steepRuns([])).toEqual([]);
   });
 });
