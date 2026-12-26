@@ -5,6 +5,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { DEFAULT_MATCH_OPTIONS, type MatchOptions } from '@bce/geo';
 import { DEFAULT_PLACES } from '../services/places';
 import { useAppStore } from '../store/useAppStore';
+import { BackupSection } from './BackupSection';
 import { useNotify } from './Notifier';
 import { setLang, useI18n } from '../i18n';
 
@@ -41,6 +42,7 @@ export function SettingsDialog() {
           <MenuItem value="cs">Čeština</MenuItem>
           <MenuItem value="en">English</MenuItem>
         </TextField>
+        <BackupSection />
         <Button fullWidth onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} aria-controls="settings-advanced" endIcon={advanced ? <ExpandLessIcon /> : <ExpandMoreIcon />} data-testid="settings-advanced-toggle" sx={{ minHeight: 48, px: 0, justifyContent: 'space-between' }}>
           {t('settings.advanced')}
         </Button>
