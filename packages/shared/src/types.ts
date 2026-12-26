@@ -85,7 +85,9 @@ export interface BasemapStyle {
    * shop/amenity icons so the cycling layers stand out (designed for OpenMapTiles styles).
    * "topo" turns it into a hiking-map sheet with contours (day or night by `dark`).
    */
-  variant?: 'cycling' | 'topo';
+  variant?: 'cycling' | 'topo' | 'aerial';
+  /** Aerial photos for the variant "aerial", which keeps only the labels of the style. */
+  imagery?: { url: string; minzoom: number; maxzoom: number; attribution: string };
   /** Id of the day basemap this one replaces in night mode; not offered as a separate choice. */
   nightOf?: string;
 }
@@ -235,11 +237,26 @@ export interface WeatherStep {
   symbol: string | null;
 }
 
+/** One day for a rider: only the hours from 6 to 21 in Brno count. */
+export interface WeatherDay {
+  /** YYYY-MM-DD in Brno. */
+  date: string;
+  low: number | null;
+  high: number | null;
+  /** Strongest wind, m/s */
+  wind: number | null;
+  /** mm in total */
+  precipitation: number | null;
+  symbol: string | null;
+}
+
 export interface WeatherResponse {
   location: LngLat;
   updatedAt: string | null;
   /** Hourly steps starting with the current hour (up to 24). */
   hours: WeatherStep[];
+  /** Today and the following days as far as the forecast goes (about 9). */
+  days?: WeatherDay[];
   attribution: string;
 }
 

@@ -46,6 +46,11 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     (marked routes and stops) and *Šotolina* (surface), with a legend of just what the mode shows;
     every layer one by one, transparency and the data status folded under "Další vrstvy"; the tools
     (GPX analysis, stairs, statistics, settings); day or night, basemap and place search.
+  - **More room for the map**: on a computer the handle on the left edge of the map hides the side panel;
+    opening something in it brings it back. The *Legenda* button shows the legend right on the map. Both
+    are remembered in the browser.
+  - **Aerial basemap** (*Letecká*): orthophotos by ČÚZK (Czech Republic only) under the names of the map; routes
+    and layers stay on top. The photos load straight from ČÚZK and are not kept for offline use.
 - **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
   marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
   the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. With a route on the map
@@ -110,6 +115,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   feeds, as a switchable layer refreshed every 2 minutes. Implausible reports (short delays on
   quiet streets, parking lots, repeated reports of the same spot) are filtered out on the server;
   no requests are made while the layer is off or the tab is hidden.
+- **Weather for the days ahead**: the panel of the weather chip switches between the next 12 hours and
+  about 9 days: temperatures, strongest wind and rain between 6:00 and 21:00.
 - **Weather and wind**: a chip on the map with the temperature, wind and rain from MET Norway,
   the next 12 hours on click, and how many km of the active route go into, across or with the wind.
 - **GPX analysis**: drag-and-drop or a file picker. Handles tracks and routes with several
@@ -444,6 +451,8 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 - Search: Nominatim, data © OpenStreetMap contributors.
 - Traffic noise: strategic noise map 2022, © Statutární město Brno, open data (CC BY).
 - Weather: MET Norway locationforecast (CC BY 4.0).
+- Aerial photos: Ortofoto ČR, ČÚZK, 2024–2025 ([terms](https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-prostorovych-dat-CUZK.aspx), CC BY 4.0). The terms ask for the
+  year of the data: update it in `apps/api/src/config.ts` when ČÚZK publishes new photos (every spring).
 - Live traffic: © Statutární město Brno, Waze data (CC BY 4.0, data.brno.cz).
 - Elevation: AWS Open Data Terrain Tiles (Mapzen; SRTM and other public sources).
 

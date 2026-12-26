@@ -185,6 +185,10 @@ interface State {
   sheet: 'peek' | 'half' | 'full';
   /** Desktop side panel width (px), set by dragging its edge. */
   sidebarWidth: number;
+  /** Desktop only; on phones the sheet has its own positions. */
+  sidebarOpen: boolean;
+  /** Legend on the map (the menu has one, too). */
+  legendOpen: boolean;
   sourcesOpen: boolean;
 
   set: (p: Partial<State>) => void;
@@ -279,6 +283,8 @@ export const storedPart = (s: State) => ({
   places: s.places,
   stairFilters: s.stairFilters,
   sidebarWidth: s.sidebarWidth,
+  sidebarOpen: s.sidebarOpen,
+  legendOpen: s.legendOpen,
   rideVoice: s.rideVoice,
   rideSaver: s.rideSaver,
   fullscreen: s.fullscreen,
@@ -346,6 +352,8 @@ export const useAppStore = create<State>()(
       settingsOpen: false,
       sheet: 'half',
       sidebarWidth: 400,
+      sidebarOpen: true,
+      legendOpen: false,
       sourcesOpen: false,
 
       set: (p) => set(p),

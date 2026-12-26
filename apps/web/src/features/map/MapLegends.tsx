@@ -21,7 +21,8 @@ export function LegendStack({ children }: { children: ReactNode }) {
       data-testid="legend-stack"
       sx={{
         position: 'absolute',
-        left: 10,
+        // on desktop next to the handle of the side panel
+        left: mobile ? 10 : 34,
         zIndex: 2,
         display: 'flex',
         gap: 1,

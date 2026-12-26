@@ -39,6 +39,7 @@ import { useRiding } from '../../hooks/useRide';
 import { RideOnMap } from '../ride/RideOnMap';
 import { VariantsOnMap } from './VariantsOnMap';
 import { TripOnMap } from '../trip/TripOnMap';
+import { LegendCard } from './LegendCard';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
 
 const formatGrade = (g: number) => `${g > 0 ? '+' : ''}${g.toLocaleString(currentLang() === 'cs' ? 'cs-CZ' : 'en-GB', { maximumFractionDigits: 1 })} %`;
@@ -858,6 +859,7 @@ export function MapView() {
           <MenuButton />
           {config?.weather.available && <WeatherChip center={weatherAt} />}
           <LegendStack>
+            <LegendCard />
             {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
             {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
             {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}

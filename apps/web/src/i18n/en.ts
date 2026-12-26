@@ -9,6 +9,7 @@ export const en: Messages = {
     stairs: "Stairs",
   },
   menu: {
+    legendHide: "Hide the legend",
     wayPaved: "Field or forest way, paved",
     wayUnpaved: "Field or forest way, unpaved or not known",
     contour: "Contour line, the number is the height in metres",
@@ -163,6 +164,8 @@ export const en: Messages = {
     edit: "Edit",
   },
   app: {
+    hideSidebar: "Hide the side panel",
+    showSidebar: "Show the side panel",
     partFailed: "This part could not be loaded. Try reloading the app.",
     offline: "Offline. The map shows only places seen before; new routes need a signal.",
     back: "Back",
@@ -433,6 +436,7 @@ export const en: Messages = {
     attribution: "Map sources",
   },
   basemap: {
+    "cuzk-aerial": "Aerial (photos by ČÚZK)",
     "bce-topo": "Topo (contours and woods)",
     "bce-topo-night": "Topo at night",
     "bce-cycling": "Cycling (OpenFreeMap, lanes highlighted)",
@@ -946,6 +950,10 @@ export const en: Messages = {
     },
   },
   weather: {
+    hours: "12 hours",
+    days: "Days ({{n}})",
+    today: "Today",
+    daysNote: "Temperatures, strongest wind and rain between 6:00 and 21:00. Days further ahead are only a rough guide.",
     button: "Weather",
     title: "Weather for the next 12 hours",
     routeTitle: "Wind on the route now ({{speed}} m/s)",

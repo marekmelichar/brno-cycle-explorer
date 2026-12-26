@@ -1,18 +1,30 @@
-import { ButtonBase } from '@mui/material';
+import { ButtonBase, useMediaQuery } from '@mui/material';
 import LayersIcon from '@mui/icons-material/LayersOutlined';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, fromTop } from '../../theme';
 
 /** Opens the panel with everything that is not the ride itself: map modes, layers, tools, settings. */
+/** The desktop side panel is put away; a phone has a sheet instead, which always shows something. */
+export function usePanelHidden() {
+  const desktop = useMediaQuery('(min-width:900px)');
+  return !useAppStore((s) => s.sidebarOpen) && desktop;
+}
+
 export function MenuButton() {
   const { t } = useI18n();
-  const open = useAppStore((s) => s.tab === 'menu');
+  const hidden = usePanelHidden();
+  const set = useAppStore((s) => s.set);
+  const open = useAppStore((s) => s.tab === 'menu') && !hidden;
   const openMenu = useAppStore((s) => s.openMenu);
   const back = useAppStore((s) => s.back);
   return (
     <ButtonBase
-      onClick={open ? back : openMenu}
+      onClick={() => {
+        if (open) return back();
+        set({ sidebarOpen: true });
+        openMenu();
+      }}
       aria-expanded={open}
       title={t('menu.title')}
       data-testid="menu-button"
