@@ -75,7 +75,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and
   fetched again. The data is cached to disk, refreshed every 24 h and can be refreshed by hand.
-  You can also import GeoJSON by hand as a fallback. The app never makes up substitute data.
+  With `DATA_IMPORT=true` a GeoJSON file can be imported by hand as a fallback. It replaces the data for
+  everybody without any sign-in, so leave it off on a public server. The app never makes up substitute data.
 - **Classification**: a written normalization table maps every `typ_opatreni` value seen in the
   live service ([docs/NORMALIZATION.md](docs/NORMALIZATION.md)). Pictograms and lanes are **never**
   counted as separated paths.
@@ -248,6 +249,9 @@ Production runs at **https://cyklo.nettio.eu** on the nettio.eu VPS:
 - Pull requests run the typecheck, unit tests and build (`tests.yml`). The Playwright browser tests
   run locally on demand (`npm run test:e2e`); in CI only when started by hand
   (Actions → Tests → Run workflow).
+- `live-check.yml` asks the live site every hour: the page, the age of the data and one real route. A
+  failed run is the alarm; GitHub mails it according to your notification settings (Settings →
+  Notifications → Actions). GitHub turns schedules off after 60 days without a commit in the repository.
 
 ## Configuration
 
@@ -261,6 +265,8 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `ARCGIS_LAYER_URL` | Brno FeatureServer layer 0 | Official data source |
 | `CACHE_DIR` | `./data-cache` | Dataset cache |
 | `DATA_REFRESH_INTERVAL_HOURS` | 24 | Automatic refresh |
+| `DATA_IMPORT` | `false` | `true` lets anyone who reaches the API replace the city data with a GeoJSON file |
+| `ROUTE_LIMIT_PER_MINUTE` / `GEOCODE_LIMIT_PER_MINUTE` | 30 / 60 | Requests from one address; 0 = no limit. Refreshing data by hand: 5 per 10 minutes |
 | `ROUTING_ENGINES` | `brouter,valhalla` | Enabled engines, first = default (`ROUTING_PROVIDER=none` turns routing off) |
 | `BROUTER_URL` | `https://brouter.de` | BRouter server; any other address is taken as your own one (requests run side by side) |
 | `BROUTER_FALLBACK_URL` | – | Backup for your own BRouter when it is down or has no data for the place |
@@ -269,7 +275,7 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `BASEMAP_STYLES` | Cyklo + OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
 | `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
 | `NOISE_LAYER_URL` / `NOISE_REFRESH_DAYS` | Brno noise map 2022 / 30 | ArcGIS FeatureServer layer of the noise map; `none` = off |
-| `CYCLE_TILES_URL` / `CYCLE_TILES_REFRESH_HOURS` | `cycle.json` of the release `cycle-tiles` / 24 | OSM cycling layer; `none` = off |
+| `CYCLE_TILES_URL` / `CYCLE_TILES_REFRESH_HOURS` | `cycle.json` of the release `cycle-tiles` / 1 | OSM cycling layer; `none` = off |
 | `TRAFFIC_JAMS_URL` / `TRAFFIC_ALERTS_URL` / `TRAFFIC_REFRESH_SECONDS` | City of Brno Waze feeds / 120 | Live traffic layer; `none` = off |
 | `WEATHER_URL` / `WEATHER_USER_AGENT` | MET Norway locationforecast / `GEOCODER_USER_AGENT` | Hourly weather; `none` = off. MET requires an identifying User-Agent |
 

@@ -21,8 +21,8 @@ import { TrafficService } from '../src/services/traffic-service';
 import { fakeNoiseFetch } from './mock-noise';
 
 
-async function app(opts: { routing?: 'none' | 'valhalla' | RoutingProvider; valhallaFetch?: typeof fetch; noiseFetch?: typeof fetch; weatherFetch?: typeof fetch } = {}) {
-  const config = loadConfig({ CACHE_DIR: await mkdtemp(path.join(os.tmpdir(), 'bce-')) } as NodeJS.ProcessEnv);
+async function app(opts: { routing?: 'none' | 'valhalla' | RoutingProvider; valhallaFetch?: typeof fetch; noiseFetch?: typeof fetch; weatherFetch?: typeof fetch; env?: Record<string, string> } = {}) {
+  const config = loadConfig({ CACHE_DIR: await mkdtemp(path.join(os.tmpdir(), 'bce-')), ...opts.env } as NodeJS.ProcessEnv);
   const infrastructure = new InfrastructureService(
     new ArcGisClient({ layerUrl: config.arcgisLayerUrl, timeoutMs: 1000, batchSize: 500, retries: 0, fetch: mockArcGis({ count: 25 }).fetchFn }),
     new FileCache(config.cacheDir, 'infrastructure'),
@@ -172,8 +172,47 @@ describe('REST API', () => {
   });
 
   it('import endpoint rejects invalid payloads', async () => {
-    const { server } = await app();
+    const { server } = await app({ env: { DATA_IMPORT: 'true' } });
     const r = await server.inject({ method: 'POST', url: '/api/infrastructure/import', payload: { hello: 'world' } });
     expect(r.statusCode).toBe(400);
+  });
+});
+
+describe('protection of the public API', () => {
+  const geojson = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { typ_opatreni: 'x' }, geometry: { type: 'LineString', coordinates: [[16.6, 49.2], [16.61, 49.21]] } }] };
+  const imports = { method: 'POST', url: '/api/infrastructure/import', payload: geojson } as const;
+  /** As seen behind cyklo-web and edge-nginx: each proxy adds the address it was called from. */
+  const from = (chain: string) => ({ url: '/api/geocode?q=Karlova', headers: { 'x-forwarded-for': `${chain}, 172.20.0.5` } });
+
+  it('nobody can replace the city data unless DATA_IMPORT is on', async () => {
+    const off = await app();
+    expect((await off.server.inject(imports)).statusCode).toBe(404);
+    expect(off.infrastructure.getMeta().featureCount).toBe(0);
+    expect((await off.server.inject('/api/config')).json().dataImport).toBe(false);
+    const on = await app({ env: { DATA_IMPORT: 'true' } });
+    expect((await on.server.inject(imports)).json().meta).toMatchObject({ source: 'imported', featureCount: 1 });
+    expect((await on.server.inject('/api/config')).json().dataImport).toBe(true);
+  });
+
+  it('limits each visitor separately, and a made-up X-Forwarded-For does not help', async () => {
+    const { server } = await app({ env: { GEOCODE_LIMIT_PER_MINUTE: '2' } });
+    for (const fake of ['1.1.1.1', '2.2.2.2']) expect((await server.inject(from(`${fake}, 203.0.113.7`))).statusCode).toBe(200);
+    const over = await server.inject(from('3.3.3.3, 203.0.113.7'));
+    expect(over.statusCode).toBe(429);
+    expect(over.json().code).toBe('too_many');
+    expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
+    expect((await server.inject(from('203.0.113.8'))).statusCode).toBe(200);
+  });
+
+  it('limits routes and refreshes by hand; 0 turns a limit off', async () => {
+    const route = { method: 'POST', url: '/api/route', payload: { waypoints: [[16.6, 49.2], [16.61, 49.21]], rideType: 'ebike', preference: 'max_paths' } } as const;
+    const { server } = await app({ env: { ROUTE_LIMIT_PER_MINUTE: '1' } });
+    expect((await server.inject(route)).statusCode).toBe(503); // routing is off in this app
+    expect((await server.inject(route)).statusCode).toBe(429);
+    const codes: number[] = [];
+    for (let i = 0; i < 6; i++) codes.push((await server.inject({ method: 'POST', url: '/api/infrastructure/refresh' })).statusCode);
+    expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
+    const free = await app({ env: { ROUTE_LIMIT_PER_MINUTE: '0' } });
+    for (let i = 0; i < 40; i++) expect((await free.server.inject(route)).statusCode).toBe(503);
   });
 });

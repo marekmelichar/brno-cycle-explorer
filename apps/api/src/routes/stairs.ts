@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../app';
+import { REFRESH_LIMIT } from './limits';
 
 export function registerStairsRoutes(app: FastifyInstance, { stairs }: AppDeps) {
   // Bounded wait: if Overpass is slow or blocked, the client falls back to map-tile data instead of hanging.
@@ -9,7 +10,7 @@ export function registerStairsRoutes(app: FastifyInstance, { stairs }: AppDeps) 
     return stairs.get();
   });
 
-  app.post('/api/stairs/refresh', async (_req, reply) => {
+  app.post('/api/stairs/refresh', { config: REFRESH_LIMIT }, async (_req, reply) => {
     if (!stairs.available) {
       reply.status(404);
       return { error: 'Hledání schodů není nakonfigurováno (OVERPASS_URLS).', code: 'not_configured' };

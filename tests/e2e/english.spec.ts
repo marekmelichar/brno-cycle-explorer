@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { collectConsoleErrors, openMenu, openTool, waitForMapReady } from './helpers';
+import { collectConsoleErrors, openLayers, openTool, waitForMapReady } from './helpers';
 
 test('English UI: browser language picks English, texts and explanations are translated, switch works', async ({ page }) => {
   const errors = collectConsoleErrors(page);
@@ -9,7 +9,7 @@ test('English UI: browser language picks English, texts and explanations are tra
 
   // menu and layer list in English, incl. category names from the shared definitions
   await expect(page.getByTestId('plan-trip')).toContainText('Plan a trip');
-  await openMenu(page);
+  await openLayers(page);
   await expect(page.getByTestId('category-toggles')).toContainText('Separated cycle path');
   await expect(page.getByTestId('category-toggles')).toContainText('Pictogram corridor');
   await expect(page.getByTestId('feature-count')).toContainText(/\d{3}/);
