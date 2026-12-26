@@ -11,6 +11,9 @@
     <!-- night is the default: no white flash before the app starts -->
     <style>html { background: #141716; }</style>
     <meta name="description" content="Brno Cycle Explorer – mapa cyklistické infrastruktury Brna, analýza GPX a plánování tras." />
+    <!-- the map waits for these two: ask while the app is still loading -->
+    <link rel="preload" href="/api/config" as="fetch" crossorigin="anonymous" />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin="anonymous" />
     <title>Brno Cycle Explorer</title>
   </head>
   <body>

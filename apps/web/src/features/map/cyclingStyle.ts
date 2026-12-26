@@ -36,6 +36,8 @@ export const CYCLING: Record<'day' | 'night', CyclingPalette> = {
 export const BUILT_UP_LAYER = 'bce-built-up';
 /** Around the houses where OpenStreetMap has no land use (the old town): covers the contours there too. */
 export const HOUSES_LAYER = 'bce-built-up-houses';
+/** Solid only where the surface is known to be paved. */
+export const WAY_DASH: [number, number] = [3, 1.6];
 export const WAY_LAYERS = { unknown: 'bce-way-unknown', unpaved: 'bce-way-unpaved', paved: 'bce-way-paved' } as const;
 /** A symbol of the basemap among its labels, not one of our overlays: no "bce-". */
 const STOP_LAYER = 'poi_transit_dot';
@@ -120,8 +122,8 @@ export function applyCyclingVariant(style: StyleSpecification, night: boolean): 
     }) as LayerSpecification;
   insert(
     (l) => sourceLayer(l) === 'transportation' && !/^tunnel/.test(l.id),
-    way('unknown', ['!', ['has', 'surface']], 0.9, { 'line-opacity': 0.65 }),
-    way('unpaved', ['==', ['get', 'surface'], 'unpaved'], 1, { 'line-opacity': 0.9, 'line-dasharray': [3, 1.6] }),
+    way('unknown', ['!', ['has', 'surface']], 0.9, { 'line-opacity': 0.65, 'line-dasharray': WAY_DASH }),
+    way('unpaved', ['==', ['get', 'surface'], 'unpaved'], 1, { 'line-opacity': 0.9, 'line-dasharray': WAY_DASH }),
     way('paved', ['==', ['get', 'surface'], 'paved'], 1.1, {}),
   );
   const transit = style.layers.find((l) => l.id === 'poi_transit');

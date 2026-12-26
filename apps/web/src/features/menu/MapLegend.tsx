@@ -9,6 +9,7 @@ import { fmtDate } from '../../services/format';
 import { legendParts } from '../../services/mapModes';
 import { useAppStore } from '../../store/useAppStore';
 import { resolveBasemap } from '../map/basemaps';
+import { CYCLING, WAY_DASH } from '../map/cyclingStyle';
 import { INFRA_MIN_ZOOM } from '../map/mapLayers';
 import { CYCLE_COLORS, CYCLE_POI_TYPES, MTB_DASH, MTB_WIDTH, POI_ICONS, SPOT_TYPES, SURFACE_DASH, SURFACE_WIDTH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, TRAIL_WIDTH, softRoute } from '../map/cycleLayers';
 
@@ -61,6 +62,8 @@ export function MapLegend() {
   const dark = !!basemap?.dark;
   const colors = CYCLE_COLORS[dark ? 'dark' : 'light'];
   const { city, routes, surface, stops, spots, trails } = legendParts(state, !!config?.cycle.available && config.cycle.ready);
+  // only our cycling sheet draws the ways and contours in these colours
+  const sheet = basemap?.variant === 'cycling' ? CYCLING[dark ? 'night' : 'day'] : null;
   const osm = routes || surface || stops || spots || trails;
   if (!city.length && !osm) return <Typography color="text.secondary">{t('menu.nothingShown')}</Typography>;
   return (
@@ -69,6 +72,8 @@ export function MapLegend() {
         {city.map((c) => <Item key={c} sample={<LineSwatch category={c} width={34} />}>{categoryLabel(c, lang)}</Item>)}
         {routes && <Item sample={<Sample color={softRoute(dark)} width={7} opacity={1} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
         {routes && <Item sample={<Sample color={colors.route} width={MTB_WIDTH * 1.2} dash={MTB_DASH} opacity={1} dark={dark} />}>{t('cycle.legendMtb')}</Item>}
+        {sheet && !surface && <Item sample={<Sample color={sheet.path} width={2} opacity={1} dark={dark} />}>{t('menu.wayPaved')}</Item>}
+        {sheet && !surface && <Item sample={<Sample color={sheet.path} width={2} dash={WAY_DASH} opacity={1} dark={dark} />}>{t('menu.wayUnpaved')}</Item>}
         {surface && SURFACE_CLASSES.map((c) => (
           <Item key={c} sample={<Sample color={colors[c]} width={SURFACE_WIDTH[c] * 1.4} dash={SURFACE_DASH[c]} dark={dark} />}>{t(`cycle.surfaceClass.${c}`)}</Item>
         ))}
@@ -78,6 +83,7 @@ export function MapLegend() {
         {spots && SPOT_TYPES.map((s) => (
           <Item key={s} sample={<SvgIcon sx={{ width: 34, fontSize: 22 }}><path d={POI_ICONS[s]} /></SvgIcon>}>{t(`cycle.poi.${s}`)}</Item>
         ))}
+        {sheet && <Item sample={<Sample color={sheet.contourMajor} width={1.3} dark={dark} />}>{t('menu.contour')}</Item>}
       </Box>
       {city.some((c) => INFRA_MIN_ZOOM[c]) && <Typography variant="caption" color="text.secondary" component="p" data-testid="legend-zoom-note" sx={{ mt: 0.5 }}>{t('menu.zoomNote')}</Typography>}
       {stops && <Stops />}

@@ -1,15 +1,15 @@
 import { Alert, Box, Chip, Stack, Tooltip, Typography } from '@mui/material';
-import { useChartStyle } from './chartStyle';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from 'recharts';
-import { ROUTE_GROUPS, UNMATCHED_COLOR, categoryLabel, groupLabel, unmatchedLabel, type InfraCategory } from '@bce/shared';
-import { ChartFills, chartFill, stripes } from './ChartFills';
+import { ROUTE_GROUPS, groupLabel } from '@bce/shared';
+import { stripes } from './ChartFills';
+import { Later, later } from './Later';
 import { useI18n } from '../i18n';
 import { elevationReasonText, noteText, qualityText } from '../i18n/format';
 import type { ElevationStats, RouteAnalysis } from '@bce/geo';
 import { fmtDistance, fmtKm, fmtPct } from '../services/format';
 
+const CategoryChart = later(() => import('./CategoryChart'), 'CategoryChart');
 const GAP = 2;
 const STRIPE = 'rgba(255,255,255,0.45)';
 
@@ -72,14 +72,6 @@ interface Props {
 
 export function RouteStats({ analysis, elevation, compact, extra }: Props) {
   const { t, lang } = useI18n();
-  const chart = useChartStyle();
-  const chartData = analysis.byCategory.map((c) => ({
-    key: c.key,
-    name: c.key === 'unmatched' ? unmatchedLabel(lang) : categoryLabel(c.key as InfraCategory, lang),
-    km: c.length / 1000,
-    share: c.share,
-    color: c.key === 'unmatched' ? UNMATCHED_COLOR : chartFill(c.key as InfraCategory, chart.dark),
-  }));
   const rec = analysis.reconciliation;
   return (
     <Box data-testid="route-stats">
@@ -120,29 +112,11 @@ export function RouteStats({ analysis, elevation, compact, extra }: Props) {
 
       {!compact && (
         <>
-          <ChartFills />
           <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
             {t('stats.route.byType')}
           </Typography>
-          <Box sx={{ height: Math.max(80, chartData.length * 24 + 10) }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 12, top: 0, bottom: 0 }} barCategoryGap={GAP}>
-                <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" width={150} tick={{ fill: chart.axis, fontSize: 13 }} axisLine={false} tickLine={false} />
-                <RTooltip
-                  {...chart.tooltip}
-                  formatter={(_v: number, _n: string, item: { payload?: { km: number; share: number } }) => [
-                    `${fmtKm((item.payload?.km ?? 0) * 1000)} (${fmtPct(item.payload?.share ?? 0)})`,
-                    t('stats.route.length'),
-                  ]}
-                />
-                <Bar dataKey="km" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                  {chartData.map((d) => (
-                    <Cell key={d.key} fill={d.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <Box sx={{ height: Math.max(80, analysis.byCategory.length * 24 + 10) }}>
+            <Later><CategoryChart analysis={analysis} /></Later>
           </Box>
         </>
       )}

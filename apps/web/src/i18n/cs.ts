@@ -7,6 +7,9 @@ export const cs = {
     stairs: "Schody",
   },
   menu: {
+    wayPaved: "Polní a lesní cesta, zpevněná",
+    wayUnpaved: "Polní a lesní cesta, nezpevněná nebo bez údaje",
+    contour: "Vrstevnice, číslo je výška v metrech",
     install: "Přidat na plochu",
     installShare: "V Safari klepni na Sdílet a vyber Přidat na plochu.",
     fullscreen: "Celá obrazovka",
@@ -158,6 +161,7 @@ export const cs = {
     edit: "Upravit",
   },
   app: {
+    partFailed: "Tuhle část se nepodařilo načíst. Zkuste aplikaci načíst znovu.",
     offline: "Bez internetu. Mapa ukáže jen dřív prohlédnutá místa, nové trasy až se signálem.",
     back: "Zpět",
     dropGpx: "Pusťte soubor GPX pro import a analýzu",
