@@ -451,7 +451,8 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 - Search: Nominatim, data © OpenStreetMap contributors.
 - Traffic noise: strategic noise map 2022, © Statutární město Brno, open data (CC BY).
 - Weather: MET Norway locationforecast (CC BY 4.0).
-- Aerial photos: Ortofoto ČR © ČÚZK.
+- Aerial photos: Ortofoto ČR, ČÚZK, 2024–2025 ([terms](https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-prostorovych-dat-CUZK.aspx), CC BY 4.0). The terms ask for the
+  year of the data: update it in `apps/api/src/config.ts` when ČÚZK publishes new photos (every spring).
 - Live traffic: © Statutární město Brno, Waze data (CC BY 4.0, data.brno.cz).
 - Elevation: AWS Open Data Terrain Tiles (Mapzen; SRTM and other public sources).
 
