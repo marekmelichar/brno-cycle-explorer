@@ -14,12 +14,12 @@ import { FONT, FONT_HEAD } from '../../theme';
 const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
 
 /** "Ano, do 17:00. Pak déšť." */
-export function adviceText(a: RideAdvice, hour: (ms: number) => string, t: TFunction): string {
+export function adviceText(a: RideAdvice, hour: (ms: number) => string, t: TFunction, dark = false): string {
   const trouble = a.trouble && t(`rideDay.trouble.${a.trouble}`);
   if (a.verdict === 'no') return t('rideDay.no', { trouble });
   const until = a.until ? t('rideDay.then', { hour: hour(a.until), trouble }) : null;
   if (a.verdict === 'later') return [t('rideDay.later', { from: hour(a.from!), trouble }), until].filter(Boolean).join(' ');
-  return a.until ? t('rideDay.until', { hour: hour(a.until), trouble }) : t('rideDay.yes');
+  return a.until ? t('rideDay.until', { hour: hour(a.until), trouble }) : t(dark ? 'rideDay.yesDark' : 'rideDay.yes');
 }
 
 /** Whether to ride today, and a loop from here for the time there is. */
@@ -44,7 +44,7 @@ export function RideToday() {
       {advice && (
         <Box sx={{ px: 2, pt: 1.5 }}>
           <Typography component="h2" color="text.secondary" sx={{ fontSize: 16 }}>{t(`rideDay.${advice.day}`)}</Typography>
-          <Box data-testid="ride-advice" sx={{ ...HEAD, fontSize: 28, lineHeight: 1.05, mt: 0.25 }}>{adviceText(advice, hour, t)}</Box>
+          <Box data-testid="ride-advice" sx={{ ...HEAD, fontSize: 28, lineHeight: 1.05, mt: 0.25 }}>{adviceText(advice, hour, t, !!dark && dark <= now)}</Box>
           <Typography data-testid="ride-advice-details" sx={{ mt: 0.5, fontSize: 16, fontVariantNumeric: 'tabular-nums' }}>{details}</Typography>
         </Box>
       )}

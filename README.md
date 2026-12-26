@@ -13,7 +13,10 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   (retry) button. It also warns when tiles fail to load. The basemap list can be changed via
   `BASEMAP_STYLES` (MapTiler, self-hosted tiles and so on).
 - **Cyklo and Topo basemaps, day and night**: both are OpenFreeMap restyled in the browser. *Cyklo*
-  (default) is a quiet neutral map on which only the cycling layers carry strong colours. *Topo* is
+  (default) is a quiet map drawn for bikes: only the cycling layers carry strong colours, field and
+  forest ways are visible (solid when paved, dashed when not), busy roads differ from quiet streets
+  and green areas have faint contours. From afar only paths, lanes and car-free roads are drawn; one-way
+  exceptions and minor measures appear closer. *Topo* is
   a hiking map with green woods, relief and contour lines, computed in the browser from the same
   elevation tiles as the relief shading (off by default). The app starts in the night sheet; "Den / Noc" in the
   menu switches the whole interface and the map, and the choice is remembered.
@@ -91,7 +94,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
   share; a clearly quieter variant is called "Nejtišší".
 - **Cycling layer from OpenStreetMap**: five separate switches under "Další vrstvy" (More layers), all
-  off by default: **Cyklotrasy** (marked cycle and MTB routes with all their numbers), **Povrch**
+  off by default: **Cyklotrasy** (marked cycle routes with all their numbers; MTB circuits thin and dashed, with names), **Povrch**
   (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
   water, restaurants, cafés, pubs, bike shops, self-service repair, bike parking, train stations;
   with a filter, from zoom 13), **Bike spoty** (pump tracks, dirt and BMX parks, skateparks) and **Traily**

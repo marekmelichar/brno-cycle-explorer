@@ -78,6 +78,21 @@ test.describe('cycling overlay (OSM)', () => {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 
+  test('MTB circuits are told apart from signed routes; the cycling map draws ways and quiet contours', async ({ page }) => {
+    await page.goto('/');
+    await waitForMapReady(page);
+    await toggle(page, 'routes');
+    await openMenu(page);
+    await expect(page.getByTestId('map-legend')).toContainText('MTB okruh');
+    await expect(page.getByTestId('legend-zoom-note')).toContainText('po přiblížení');
+    await page.getByTestId('menu-button').click();
+    await jump(page, [16.712, 49.212], 14.3); // Mariánské údolí
+    for (const id of ['bce-cycle-mtb', 'bce-way-unpaved', 'bce-contour-lines']) await expect.poll(() => layer(page, id), { timeout: 30_000 }).toBeGreaterThan(0);
+    await clickFeature(page, 'bce-cycle-mtb');
+    await expect(page.getByTestId('cycle-detail-routes')).toContainText('Okruh');
+    await page.screenshot({ path: 'tests/screenshots/desktop-cycle-mtb.png' });
+  });
+
   test('surface: four classes, detail', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);

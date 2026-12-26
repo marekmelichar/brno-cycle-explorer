@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, CATEGORY_ORDER } from '@bce/shared';
 import { SURFACE_CLASSES } from '@bce/geo';
-import { CYCLE_COLORS, CYCLE_POI_TYPES, SURFACE_DASH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, activePoiTypes, googleMapsUrl, isSpot, osmUrl, parseRoutes, poiFilter, spotName } from '../src/features/map/cycleLayers';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, SURFACE_DASH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, activePoiTypes, googleMapsUrl, isSpot, osmUrl, parseRoutes, poiFilter, softRoute, spotName } from '../src/features/map/cycleLayers';
 
 // OKLab distance (×100) under normal vision and simulated dichromacy (Machado et al. 2009, severity 1)
 const VISION = [
@@ -37,6 +37,12 @@ describe.each([['light', '#f4f2ed'], ['dark', '#0e0e0e']] as const)('cycling lay
 
   it('stand out from the map', () => {
     for (const [k, c] of Object.entries(colors)) expect(contrast(c, background), k).toBeGreaterThan(4);
+  });
+
+  it('the opaque soft route line is still told apart from the city network and can be seen', () => {
+    const soft = softRoute(theme === 'dark');
+    expect(contrast(soft, background)).toBeGreaterThan(2.5);
+    for (const cat of CATEGORY_ORDER) expect(distance(soft, CATEGORIES[cat].color), cat).toBeGreaterThan(6);
   });
 
   it('stay apart from the infrastructure categories, also with colour blindness', () => {

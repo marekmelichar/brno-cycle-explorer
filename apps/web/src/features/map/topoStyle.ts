@@ -1,4 +1,4 @@
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
 /**
  * "Topo" restyling of an OpenMapTiles style (OpenFreeMap Liberty): a hiking-map sheet with white
@@ -26,17 +26,7 @@ export const TOPO: Record<'day' | 'night', TopoPalette> = {
   },
 };
 
-/**
- * Night sheet of the "cycling" basemap: flat neutral charcoal, quieter than the topo sheet. Only the
- * cycling layers carry a strong colour; woods and water are just tinted. It draws no contours.
- */
-export const CYCLING_NIGHT: TopoPalette = {
-  land: '#1a1c1f', wood: '#1e2722', grass: '#1e2422', built: '#212327', building: '#2a2d31',
-  water: '#1a303e', stream: '#2b5268', contour: '#1a1c1f', contourMajor: '#1a1c1f',
-  road: '#4a4e54', roadCasing: '#121315', minor: '#373a3f', minorCasing: '#1f2124', path: '#5c6067', rail: '#54585e',
-  ink: '#e6e8ea', soft: '#a3a8ae', waterInk: '#7fb0ca', halo: '#141517',
-};
-
+const LOCAL_NAME: ExpressionSpecification = ['coalesce', ['get', 'name:cs'], ['get', 'name']];
 type Props = Record<string, unknown>;
 
 function restyle(layer: LayerSpecification, c: TopoPalette, night: boolean): LayerSpecification {
@@ -83,20 +73,22 @@ function restyle(layer: LayerSpecification, c: TopoPalette, night: boolean): Lay
       if (/shield/.test(id)) return layer; // text belongs to its sign
       const water = sl === 'waterway' || sl === 'water_name';
       const quiet = sl === 'poi' || sl === 'transportation_name';
-      return paint({
+      const inked = paint({
         'text-color': water ? c.waterInk : quiet ? c.soft : c.ink,
         'text-halo-color': c.halo,
         'text-halo-width': 1.6,
         'text-halo-blur': 0,
         ...(sl === 'poi' ? { 'icon-opacity': 0.75 } : {}),
       });
+      // Liberty prefers English names ("Freedom Square"); street signs are Czech
+      return inked.type === 'symbol' && inked.layout?.['text-field'] ? { ...inked, layout: { ...inked.layout, 'text-field': LOCAL_NAME } } : inked;
     }
     default:
       return layer;
   }
 }
 
-const sourceLayer = (l: LayerSpecification) => ('source-layer' in l ? l['source-layer'] : undefined);
+export const sourceLayer = (l: LayerSpecification) => ('source-layer' in l ? l['source-layer'] : undefined);
 
 /**
  * Restyles and reorders the layers. Liberty draws one-way arrows (its first symbol layer, where our

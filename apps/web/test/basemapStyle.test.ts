@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { pickableBasemaps, resolveBasemap } from '../src/features/map/basemaps';
-import { CYCLING_NIGHT, TOPO } from '../src/features/map/topoStyle';
+import { BUILT_UP_LAYER, CYCLING, WAY_LAYERS } from '../src/features/map/cyclingStyle';
+import { INFRA_MIN_ZOOM, infraCasingOpacity } from '../src/features/map/mapLayers';
+import { TOPO } from '../src/features/map/topoStyle';
 import { DEFAULT_BASEMAPS } from '../../api/src/config';
-import { applyCyclingVariant, lineHalo, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
+import { lineHalo, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
 
 const base: StyleSpecification = {
   version: 8,
@@ -25,38 +27,54 @@ const base: StyleSpecification = {
 const byId = (s: StyleSpecification, id: string) => s.layers.find((l) => l.id === id)! as any;
 
 describe('cycling basemap variant', () => {
-  const out = applyCyclingVariant(base);
+  const sheet = (dark: boolean) => styleForBasemap(base, { id: 'x', label: 'x', url: 'u', dark, variant: 'cycling' });
 
-  it('keeps every layer, in order, and does not mutate the input', () => {
-    expect(out.layers.map((l) => l.id)).toEqual(base.layers.map((l) => l.id));
+  it('is applied only to basemaps with the cycling variant and does not mutate the input', () => {
+    expect(styleForBasemap(base, { id: 'x', label: 'x', url: 'u', dark: false })).toBe(base);
+    expect(sheet(false)).not.toBe(base);
     expect(byId(base, 'road_motorway').paint['line-color']).toBe('#fc8');
   });
 
-  it('neutralises roads but keeps other paint properties', () => {
-    expect(byId(out, 'road_motorway').paint['line-color']).toBe('#ffffff');
-    expect(byId(out, 'road_motorway_casing').paint['line-width']).toBe(3);
-    expect(byId(out, 'road_motorway_casing').paint['line-color']).not.toBe('#e9ac77');
+  it('has a day and a night sheet: busy roads told apart, other paint kept', () => {
+    for (const [dark, c] of [[false, CYCLING.day], [true, CYCLING.night]] as const) {
+      const out = sheet(dark);
+      expect(byId(out, 'background').paint['background-color']).toBe(c.land);
+      expect(byId(out, 'road_motorway').paint['line-color']).toBe(c.busy);
+      expect(byId(out, 'road_motorway_casing').paint).toEqual({ 'line-color': c.roadCasing, 'line-width': 3 });
+      expect(byId(out, 'label_city').paint['text-color']).toBe(c.ink);
+      expect(lineHalo({ id: 'x', label: 'x', url: 'u', dark, variant: 'cycling' })).toBe(c.halo);
+    }
+    expect(lineHalo({ id: 'x', label: 'x', url: 'u', dark: true })).toBeNull();
   });
 
-  it('hides clutter: 3D buildings, one-way arrows, minor POIs', () => {
-    for (const id of ['building-3d', 'road_one_way_arrow', 'poi_r20']) expect(byId(out, id).layout.visibility).toBe('none');
-    for (const id of ['poi_r1', 'poi_transit', 'label_city']) expect(byId(out, id).layout?.visibility).not.toBe('none');
+  it('hides clutter: 3D buildings, one-way arrows, icons of places', () => {
+    const out = sheet(false);
+    expect(byId(out, 'road_one_way_arrow')).toBeUndefined();
+    for (const id of ['building-3d', 'poi_r20', 'poi_r1']) expect(byId(out, id).layout.visibility).toBe('none');
+    for (const id of ['poi_transit', 'label_city']) expect(byId(out, id).layout?.visibility).not.toBe('none');
   });
 
-  it('is applied only to basemaps with the cycling variant', () => {
-    const plain = { id: 'x', label: 'x', url: 'u', dark: false };
-    expect(styleForBasemap(base, plain)).toBe(base);
-    expect(styleForBasemap(base, { ...plain, variant: 'cycling' })).not.toBe(base);
+  it('names places in Czech, not in English', () => {
+    expect(byId(sheet(false), 'label_city').layout['text-field']).toEqual(['coalesce', ['get', 'name:cs'], ['get', 'name']]);
   });
 
-  it('has a night sheet of its own, without the light colours', () => {
-    const night = { id: 'x', label: 'x', url: 'u', dark: true, variant: 'cycling' as const };
-    const dark = styleForBasemap(base, night);
-    expect(byId(dark, 'background').paint['background-color']).toBe(CYCLING_NIGHT.land);
-    expect(byId(dark, 'road_motorway').paint['line-color']).toBe(CYCLING_NIGHT.road);
-    expect(byId(dark, 'label_city').paint['text-color']).toBe(CYCLING_NIGHT.ink);
-    expect(lineHalo(night)).toBe(CYCLING_NIGHT.halo);
-    expect(lineHalo({ ...night, dark: false })).toBeNull();
+  it('draws the ways for bikes once, above tunnels and under the roads, and the built-up area under them', () => {
+    const l = (id: string, type: string, sl: string) => ({ id, type, source: 'o', 'source-layer': sl, filter: ['==', ['get', 'class'], 'track'] }) as unknown as LayerSpecification;
+    const liberty = { ...base, layers: [l('wood', 'fill', 'landcover'), l('water', 'fill', 'water'), l('tunnel_minor', 'line', 'transportation'), l('road_service_track', 'line', 'transportation'), l('label', 'symbol', 'place')] };
+    const out = styleForBasemap(liberty, { id: 'x', label: 'x', url: 'u', dark: false, variant: 'cycling' });
+    expect(out.layers.map((x) => x.id)).toEqual(['wood', BUILT_UP_LAYER, 'water', 'tunnel_minor', ...Object.values(WAY_LAYERS), 'road_service_track', 'label']);
+    expect(JSON.stringify(byId(out, 'road_service_track').filter)).toContain('["!",["any"');
+    expect(overlayAnchor(out.layers)).toBe('label');
+  });
+});
+
+describe('city network by zoom', () => {
+  it('draws no casing under the types that are not drawn yet', () => {
+    const [, , far, hint, near] = infraCasingOpacity(0.8) as unknown as [string, unknown, unknown[], number, unknown[]];
+    expect(far[2]).toEqual(expect.arrayContaining(['contraflow', 'pictogram', 'other', 'unknown']));
+    expect(far[2]).not.toContain('separated_path');
+    expect(hint).toBe(INFRA_MIN_ZOOM.contraflow);
+    expect(near[2]).not.toContain('contraflow');
   });
 });
 
