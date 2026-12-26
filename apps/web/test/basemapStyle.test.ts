@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { pickableBasemaps, resolveBasemap } from '../src/features/map/basemaps';
-import { BUILT_UP_LAYER, CYCLING, WAY_LAYERS } from '../src/features/map/cyclingStyle';
+import { BUILT_UP_LAYER, CYCLING, HOUSES_LAYER, WAY_LAYERS } from '../src/features/map/cyclingStyle';
 import { INFRA_MIN_ZOOM, infraCasingOpacity, routeEnd } from '../src/features/map/mapLayers';
 import { TOPO } from '../src/features/map/topoStyle';
 import { DEFAULT_BASEMAPS } from '../../api/src/config';
@@ -62,7 +62,7 @@ describe('cycling basemap variant', () => {
     const l = (id: string, type: string, sl: string) => ({ id, type, source: 'o', 'source-layer': sl, filter: ['==', ['get', 'class'], 'track'] }) as unknown as LayerSpecification;
     const liberty = { ...base, layers: [l('wood', 'fill', 'landcover'), l('water', 'fill', 'water'), l('tunnel_minor', 'line', 'transportation'), l('road_service_track', 'line', 'transportation'), l('label', 'symbol', 'place')] };
     const out = styleForBasemap(liberty, { id: 'x', label: 'x', url: 'u', dark: false, variant: 'cycling' });
-    expect(out.layers.map((x) => x.id)).toEqual(['wood', BUILT_UP_LAYER, 'water', 'tunnel_minor', ...Object.values(WAY_LAYERS), 'road_service_track', 'label']);
+    expect(out.layers.map((x) => x.id)).toEqual(['wood', BUILT_UP_LAYER, HOUSES_LAYER, 'water', 'tunnel_minor', ...Object.values(WAY_LAYERS), 'road_service_track', 'label']);
     expect(JSON.stringify(byId(out, 'road_service_track').filter)).toContain('["!",["any"');
     expect(overlayAnchor(out.layers)).toBe('label');
   });

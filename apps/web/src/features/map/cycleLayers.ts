@@ -2,6 +2,7 @@ import maplibregl, { type ExpressionSpecification, type FilterSpecification, typ
 import { Protocol } from 'pmtiles';
 import { SURFACE_CLASSES, type SurfaceClass } from '@bce/geo';
 import type { AppConfig } from '@bce/shared';
+import { CYCLING } from './cyclingStyle';
 
 /**
  * Cycling overlay from OpenStreetMap: marked routes, surface of ways, stops, bike spots and trails. All of
@@ -15,6 +16,12 @@ export const CYCLE_ROUTES_CASING = 'bce-cycle-routes-casing';
 /** MTB circuits: not signed routes to follow by numbers, so a thin dashed line with the name. */
 export const CYCLE_MTB_LAYER = 'bce-cycle-mtb';
 export const CYCLE_MTB_NAMES_LAYER = 'bce-cycle-mtb-names';
+/**
+ * Tracks and paths between zoom 12.3 and 14, where the tiles of the basemap have next to none yet. Drawn
+ * only with another layer of this overlay on: alone they are not worth loading its tiles.
+ */
+export const FAR_WAY_LAYERS = { paved: 'bce-cycle-far-paved', other: 'bce-cycle-far-other' } as const;
+const FAR_WAYS_MAX_ZOOM = 14;
 export const CYCLE_REFS_LAYER = 'bce-cycle-refs';
 export const CYCLE_POI_LAYER = 'bce-cycle-poi';
 export const CYCLE_SPOTS_LAYER = 'bce-cycle-spots';
@@ -149,7 +156,7 @@ const routeCasingWidth: ExpressionSpecification = ['interpolate', ['linear'], ['
 /** A way with at least one cycle route; the rest of the layer belongs to MTB routes only. */
 const SIGNED: ExpressionSpecification = ['in', '"route":"bicycle"', ['coalesce', ['get', 'routes'], '']];
 export const MTB_DASH: [number, number] = [2.4, 1.2];
-export const MTB_WIDTH = 2;
+export const MTB_WIDTH = 2.4;
 
 /**
  * The route colour as it looks laid softly over the paper, but opaque: a translucent line gets dark
@@ -198,6 +205,21 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
   const underAll = map.getLayer('bce-infra-casing') ? 'bce-infra-casing' : undefined;
   const underRoute = map.getLayer('bce-route-casing') ? 'bce-route-casing' : undefined;
 
+  for (const [kind, id] of Object.entries(FAR_WAY_LAYERS))
+    map.addLayer(
+      {
+        id,
+        type: 'line',
+        source: CYCLE_SOURCE,
+        'source-layer': 'cycle_ways',
+        minzoom: 12.3,
+        maxzoom: FAR_WAYS_MAX_ZOOM,
+        filter: ['all', ['in', ['get', 'highway'], ['literal', ['track', 'path', 'bridleway']]], [kind === 'paved' ? '==' : '!=', ['get', 'class'], 'paved']],
+        layout: { visibility: 'none', 'line-join': 'round' },
+        paint: { 'line-color': CYCLING[dark ? 'night' : 'day'].path, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 14, 1.6], ...(kind === 'other' ? { 'line-dasharray': [3, 1.6] } : {}) },
+      },
+      underAll,
+    );
   const routeLine = (id: string, signed: boolean, paint: LineLayerSpecification['paint']): LineLayerSpecification => ({
     id,
     type: 'line',
@@ -279,8 +301,8 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
         'source-layer': 'cycle_routes',
         minzoom: 12.5,
         filter: ['all', ['!', SIGNED], ['has', 'name']],
-        // at a point: the circuits wind too much for a name along the line; the padding keeps repeats apart
-        layout: { visibility: 'none', 'symbol-placement': 'point', 'text-padding': 40, 'text-field': ['concat', 'MTB ', ['get', 'name']], 'text-font': font, 'text-size': 12, 'text-max-width': 9 },
+        // upright, whatever the bends: the circuits wind too much for a name along the line
+        layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-rotation-alignment': 'viewport', 'text-max-angle': 3600, 'text-padding': 30, 'text-field': ['concat', 'MTB ', ['get', 'name']], 'text-font': font, 'text-size': 12, 'text-max-width': 9 },
         paint: { 'text-color': dark ? '#eef1ea' : '#1b2420', 'text-halo-color': dark ? '#14171a' : '#fbfbf8', 'text-halo-width': 1.6 },
       },
       underRoute,
@@ -350,6 +372,10 @@ export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | un
   for (const id of [CYCLE_MTB_LAYER, CYCLE_ROUTES_CASING, CYCLE_ROUTES_LAYER]) {
     show(id, v.routes);
     map.setPaintProperty(id, 'line-opacity', opacity);
+  }
+  for (const id of Object.values(FAR_WAY_LAYERS)) {
+    show(id, !v.surface && (v.routes || v.poi || v.spots || v.trails)); // the surface layer draws the same ways
+    map.setPaintProperty(id, 'line-opacity', ['interpolate', ['linear'], ['zoom'], 12.3, 0.15 * opacity, 13.2, 0.85 * opacity]);
   }
   show(CYCLE_REFS_LAYER, v.routes);
   show(CYCLE_MTB_NAMES_LAYER, v.routes);

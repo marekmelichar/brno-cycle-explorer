@@ -16,7 +16,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   (default) is a quiet map drawn for bikes: only the cycling layers carry strong colours, field and
   forest ways are visible (solid when paved, dashed when not), busy roads differ from quiet streets
   and green areas have faint contours. From afar only paths, lanes and car-free roads are drawn; one-way
-  exceptions and minor measures appear closer. *Topo* is
+  exceptions and minor measures appear closer. With any OpenStreetMap cycling layer on, field
+  and forest ways are drawn from zoom 12.3, otherwise from 14, where the basemap has them. *Topo* is
   a hiking map with green woods, relief and contour lines, computed in the browser from the same
   elevation tiles as the relief shading (off by default). The app starts in the night sheet; "Den / Noc" in the
   menu switches the whole interface and the map, and the choice is remembered.

@@ -86,7 +86,9 @@ test.describe('cycling overlay (OSM)', () => {
     await expect(page.getByTestId('map-legend')).toContainText('MTB okruh');
     await expect(page.getByTestId('legend-zoom-note')).toContainText('po přiblížení');
     await page.getByTestId('menu-button').click();
-    await jump(page, [16.712, 49.212], 14.3); // Mariánské údolí
+    await jump(page, [16.712, 49.212], 13.2); // Mariánské údolí
+    await expect.poll(() => layer(page, 'bce-cycle-far-other'), { timeout: 30_000 }).toBeGreaterThan(0);
+    await jump(page, [16.712, 49.212], 14.3);
     for (const id of ['bce-cycle-mtb', 'bce-way-unpaved', 'bce-contour-lines']) await expect.poll(() => layer(page, id), { timeout: 30_000 }).toBeGreaterThan(0);
     await clickFeature(page, 'bce-cycle-mtb');
     await expect(page.getByTestId('cycle-detail-routes')).toContainText('Okruh');

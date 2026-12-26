@@ -34,6 +34,8 @@ export const CYCLING: Record<'day' | 'night', CyclingPalette> = {
 
 /** Fill of the built-up area; the contours go right under it, so they stay out of the streets. */
 export const BUILT_UP_LAYER = 'bce-built-up';
+/** Around the houses where OpenStreetMap has no land use (the old town): covers the contours there too. */
+export const HOUSES_LAYER = 'bce-built-up-houses';
 export const WAY_LAYERS = { unknown: 'bce-way-unknown', unpaved: 'bce-way-unpaved', paved: 'bce-way-paved' } as const;
 /** A symbol of the basemap among its labels, not one of our overlays: no "bce-". */
 const STOP_LAYER = 'poi_transit_dot';
@@ -69,7 +71,7 @@ function quiet(layer: LayerSpecification, c: CyclingPalette): LayerSpecification
     const italic = JSON.stringify(layer.layout?.['text-font'] ?? '').includes('Italic');
     const font = italic && !water ? { 'text-font': ['Noto Sans Regular'] } : {};
     if (id === 'poi_r1') return change({}, { visibility: 'none' });
-    if (id === 'poi_transit') return change({}, { ...font, 'icon-image': '', 'text-offset': [0.6, 0], 'text-size': 11 }, { minzoom: 15 });
+    if (id === 'poi_transit') return change({}, { ...font, 'icon-image': '', 'text-offset': [0.6, 0], 'text-size': 11, 'text-padding': 14 }, { minzoom: 14 });
     if (id === 'label_other') return change({ 'text-color': c.soft }, { ...font, 'text-size': byZoom(8, 9, 12, 11, 15, 13) });
     return change({}, font);
   }
@@ -95,6 +97,15 @@ export function applyCyclingVariant(style: StyleSpecification, night: boolean): 
     'source-layer': 'landuse',
     filter: ['in', ['get', 'class'], ['literal', BUILT_UP]],
     paint: { 'fill-color': c.built },
+  }, {
+    id: HOUSES_LAYER,
+    type: 'line',
+    source,
+    'source-layer': 'building',
+    minzoom: 13,
+    layout: { 'line-join': 'round' },
+    // some 30 m to each side of the walls
+    paint: { 'line-color': c.built, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 13, 10, 19, 640] },
   });
   const way = (kind: keyof typeof WAY_LAYERS, surface: ExpressionSpecification, width: number, paint: Props): LayerSpecification =>
     ({
@@ -105,13 +116,13 @@ export function applyCyclingVariant(style: StyleSpecification, night: boolean): 
       minzoom: 12.5,
       filter: ['all', WAY, ['!', IN_TUNNEL], surface],
       layout: { 'line-join': 'round' },
-      paint: { 'line-color': c.path, 'line-width': byZoom(13, 0.8 * width, 14, 1.3 * width, 17, 3.4 * width), ...paint },
+      paint: { 'line-color': c.path, 'line-width': byZoom(13, 0.8 * width, 14, 1.6 * width, 17, 3.6 * width), ...paint },
     }) as LayerSpecification;
   insert(
     (l) => sourceLayer(l) === 'transportation' && !/^tunnel/.test(l.id),
-    way('unknown', ['!', ['has', 'surface']], 0.9, { 'line-opacity': 0.5 }),
-    way('unpaved', ['==', ['get', 'surface'], 'unpaved'], 1, { 'line-opacity': 0.8, 'line-dasharray': [3, 1.6] }),
-    way('paved', ['==', ['get', 'surface'], 'paved'], 1.1, { 'line-opacity': 0.9 }),
+    way('unknown', ['!', ['has', 'surface']], 0.9, { 'line-opacity': 0.65 }),
+    way('unpaved', ['==', ['get', 'surface'], 'unpaved'], 1, { 'line-opacity': 0.9, 'line-dasharray': [3, 1.6] }),
+    way('paved', ['==', ['get', 'surface'], 'paved'], 1.1, {}),
   );
   const transit = style.layers.find((l) => l.id === 'poi_transit');
   if (transit?.type === 'symbol')
@@ -120,7 +131,7 @@ export function applyCyclingVariant(style: StyleSpecification, night: boolean): 
       type: 'circle',
       source,
       'source-layer': 'poi',
-      minzoom: 14.5,
+      minzoom: 14,
       ...(transit.filter ? { filter: transit.filter } : {}),
       paint: { 'circle-radius': 3, 'circle-color': c.halo, 'circle-stroke-color': c.stop, 'circle-stroke-width': 1.5 },
     });
