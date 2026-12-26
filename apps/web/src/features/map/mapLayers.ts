@@ -13,6 +13,18 @@ export const BLANK_STYLE: StyleSpecification = {
 
 export const infraLayerId = (c: InfraCategory) => `bce-infra-${c}`;
 export const INFRA_LAYER_IDS = CATEGORY_ORDER.map(infraLayerId);
+/**
+ * From afar only paths, lanes and car-free roads are drawn, so the network can be read; the hints
+ * (one-way exceptions, painted symbols) and the rest come when the streets are close enough to use them.
+ */
+const HINT_ZOOM = 12.8;
+export const MINOR_ZOOM = 13.5;
+export const INFRA_MIN_ZOOM: Partial<Record<InfraCategory, number>> = { contraflow: HINT_ZOOM, pictogram: HINT_ZOOM, other: MINOR_ZOOM, unknown: MINOR_ZOOM };
+/** The casing is one layer for all types: none under those not drawn yet, nor under the grey rest. */
+export function infraCasingOpacity(opacity: number): ExpressionSpecification {
+  const without = (zoom: number) => ['match', ['get', 'category'], CATEGORY_ORDER.filter((c) => (INFRA_MIN_ZOOM[c] ?? 0) >= zoom), 0, opacity];
+  return ['step', ['zoom'], without(HINT_ZOOM), HINT_ZOOM, without(MINOR_ZOOM)] as unknown as ExpressionSpecification;
+}
 export const ROUTE_LAYER_IDS = ['bce-route-matched', 'bce-route-unmatched'];
 export const ROUTE_CLASS_LAYER = 'bce-route-class';
 
@@ -114,6 +126,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
       id: infraLayerId(c),
       type: 'line',
       source: 'bce-infra',
+      ...(INFRA_MIN_ZOOM[c] ? { minzoom: INFRA_MIN_ZOOM[c] } : {}),
       filter: ['==', ['get', 'category'], c],
       layout: { 'line-cap': info.dash ? 'butt' : 'round', 'line-join': 'round' },
       paint: {

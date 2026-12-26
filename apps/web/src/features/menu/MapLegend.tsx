@@ -9,7 +9,8 @@ import { fmtDate } from '../../services/format';
 import { legendParts } from '../../services/mapModes';
 import { useAppStore } from '../../store/useAppStore';
 import { resolveBasemap } from '../map/basemaps';
-import { CYCLE_COLORS, CYCLE_POI_TYPES, POI_ICONS, SPOT_TYPES, SURFACE_DASH, SURFACE_WIDTH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, TRAIL_WIDTH } from '../map/cycleLayers';
+import { INFRA_MIN_ZOOM } from '../map/mapLayers';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, MTB_DASH, MTB_WIDTH, POI_ICONS, SPOT_TYPES, SURFACE_DASH, SURFACE_WIDTH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, TRAIL_WIDTH, softRoute } from '../map/cycleLayers';
 
 /** Sample of a map line on the colour of the map, so light lines of the dark map stay visible. */
 function Sample({ color, width, dash, opacity = 0.9, dark }: { color: string; width: number; dash?: [number, number] | null; opacity?: number; dark: boolean }) {
@@ -66,7 +67,8 @@ export function MapLegend() {
     <Box data-testid="map-legend">
       <Box component="ul" aria-label={t('menu.legend')} sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {city.map((c) => <Item key={c} sample={<LineSwatch category={c} width={34} />}>{categoryLabel(c, lang)}</Item>)}
-        {routes && <Item sample={<Sample color={colors.route} width={8} opacity={0.55} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
+        {routes && <Item sample={<Sample color={softRoute(dark)} width={7} opacity={1} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
+        {routes && <Item sample={<Sample color={colors.route} width={MTB_WIDTH * 1.2} dash={MTB_DASH} opacity={1} dark={dark} />}>{t('cycle.legendMtb')}</Item>}
         {surface && SURFACE_CLASSES.map((c) => (
           <Item key={c} sample={<Sample color={colors[c]} width={SURFACE_WIDTH[c] * 1.4} dash={SURFACE_DASH[c]} dark={dark} />}>{t(`cycle.surfaceClass.${c}`)}</Item>
         ))}
@@ -77,6 +79,7 @@ export function MapLegend() {
           <Item key={s} sample={<SvgIcon sx={{ width: 34, fontSize: 22 }}><path d={POI_ICONS[s]} /></SvgIcon>}>{t(`cycle.poi.${s}`)}</Item>
         ))}
       </Box>
+      {city.some((c) => INFRA_MIN_ZOOM[c]) && <Typography variant="caption" color="text.secondary" component="p" data-testid="legend-zoom-note" sx={{ mt: 0.5 }}>{t('menu.zoomNote')}</Typography>}
       {stops && <Stops />}
       {config && osm && <Typography variant="caption" color="text.secondary" component="p" data-testid="cycle-data-date" sx={{ mt: 0.75 }}>{t('cycle.dataDate', { date: fmtDate(config.cycle.dataDate) })}</Typography>}
     </Box>

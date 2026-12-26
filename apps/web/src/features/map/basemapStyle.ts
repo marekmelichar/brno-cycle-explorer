@@ -2,81 +2,8 @@ import type { ExpressionSpecification, Map as MlMap, LayerSpecification, StyleSp
 import { NOISE_BANDS } from '@bce/geo';
 import type { BasemapStyle, TerrainConfig } from '@bce/shared';
 import { addContourLayers } from './contours';
-import { CYCLING_NIGHT, TOPO, applyTopoVariant } from './topoStyle';
-
-/**
- * "Cycling" restyling of an OpenMapTiles style (OpenFreeMap Liberty and friends).
- *
- * Goal: the base map steps back so the cycling layers carry the colour. Roads become neutral
- * white/grey (no orange motorways competing with the orange lane category), greens and water stay
- * but are softened, buildings and land use go quiet, and shop/amenity icons are thinned out.
- * Matching is by source-layer and layer id, so unknown layers are left untouched.
- */
-const PAPER = '#f4f2ed';
-const CASING = '#d3cdc3';
-const MINOR_CASING = '#e0dbd2';
-const RAIL = '#c4bfb7';
-
-type Paint = Record<string, unknown>;
-
-function restyle(layer: LayerSpecification): LayerSpecification | null {
-  const id = layer.id;
-  const sl = 'source-layer' in layer ? layer['source-layer'] : undefined;
-  const paint = (p: Paint) => ({ ...layer, paint: { ...(layer.paint as Paint), ...p } }) as LayerSpecification;
-  const hide = () => ({ ...layer, layout: { ...(layer.layout as Paint), visibility: 'none' } }) as LayerSpecification;
-
-  if (layer.type === 'background') return paint({ 'background-color': PAPER });
-
-  if (layer.type === 'fill') {
-    if (sl === 'park') return paint({ 'fill-color': '#dbe8d1', 'fill-opacity': 0.75 });
-    if (sl === 'landcover') {
-      if (/wood|forest/.test(id)) return paint({ 'fill-color': '#d3e2c7', 'fill-opacity': 0.7 });
-      if (/grass/.test(id)) return paint({ 'fill-color': '#e1ebd7', 'fill-opacity': 0.7 });
-      return layer;
-    }
-    if (sl === 'landuse') {
-      if (/residential/.test(id)) return paint({ 'fill-color': '#ebe8e2', 'fill-opacity': 0.55 });
-      return paint({ 'fill-color': '#e9e5dd', 'fill-opacity': 0.55 });
-    }
-    if (sl === 'water') return paint({ 'fill-color': '#bad5e6' });
-    if (sl === 'building') return paint({ 'fill-color': '#e5e0d8', 'fill-outline-color': '#d6d0c6', 'fill-opacity': 0.9 });
-    return layer;
-  }
-
-  if (layer.type === 'fill-extrusion') return hide();
-
-  if (layer.type === 'line') {
-    if (sl === 'park') return hide();
-    if (sl === 'waterway') return paint({ 'line-color': '#a7c8de' });
-    if (sl === 'transportation') {
-      if (/rail/.test(id)) return paint({ 'line-color': RAIL });
-      if (/path_pedestrian/.test(id)) return paint({ 'line-color': '#cbc4b8', 'line-opacity': 0.75 });
-      const minor = /minor|service_track|street|link/.test(id);
-      if (/casing/.test(id)) return paint({ 'line-color': minor ? MINOR_CASING : CASING });
-      if (/motorway|trunk|primary|secondary|tertiary/.test(id)) return paint({ 'line-color': '#ffffff' });
-      if (minor) return paint({ 'line-color': '#fdfcfa' });
-      return layer;
-    }
-    return layer;
-  }
-
-  if (layer.type === 'symbol') {
-    if (sl === 'transportation' && /one_way|oneway/.test(id)) return hide();
-    if (sl === 'poi') {
-      // keep transit stops and the most important places (rank 1); hide the shop/amenity clutter
-      if (/transit|r1$/.test(id)) return paint({ 'icon-opacity': 0.75, 'text-color': '#6b655d' });
-      return hide();
-    }
-    if (sl === 'transportation_name') return paint({ 'text-color': '#5f5952', 'text-halo-color': '#ffffff' });
-    return layer;
-  }
-
-  return layer;
-}
-
-export function applyCyclingVariant(style: StyleSpecification): StyleSpecification {
-  return { ...style, layers: style.layers.map((l) => restyle(l) ?? l) };
-}
+import { BUILT_UP_LAYER, CYCLING, applyCyclingVariant } from './cyclingStyle';
+import { TOPO, applyTopoVariant } from './topoStyle';
 
 /**
  * The basemap layer our overlays go under: its first label layer, so street names stay on top.
@@ -93,8 +20,7 @@ export function overlayAnchor(layers: LayerSpecification[]): string | undefined 
 
 export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
   if (basemap.variant === 'topo') return applyTopoVariant(style, basemap.dark);
-  if (basemap.variant !== 'cycling') return style;
-  return basemap.dark ? applyTopoVariant(style, true, CYCLING_NIGHT) : applyCyclingVariant(style);
+  return basemap.variant === 'cycling' ? applyCyclingVariant(style, basemap.dark) : style;
 }
 
 /**
@@ -102,8 +28,7 @@ export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle
  * the default dark casing, which would muddy the dashed colours there.
  */
 export function lineHalo(basemap: BasemapStyle | null | undefined): string | null {
-  if (basemap?.variant === 'topo') return TOPO[basemap.dark ? 'night' : 'day'].halo;
-  return basemap?.variant === 'cycling' && basemap.dark ? CYCLING_NIGHT.halo : null;
+  return basemap?.variant ? (basemap.variant === 'topo' ? TOPO : CYCLING)[basemap.dark ? 'night' : 'day'].halo : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -127,9 +52,10 @@ function demSource(t: TerrainConfig, tileSize: 256 | 512) {
 /**
  * Adds the DEM sources and the hillshade layer to the current style. The layer goes below roads and
  * buildings, so relief shades the land but never greys out streets or the cycling overlays.
- * Topo sheets also get contour lines, above the shading.
+ * Our own sheets also get contour lines, above the shading; on the cycling one they are quiet and
+ * hidden in the built-up area.
  */
-export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean, contours = false) {
+export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean, sheet?: BasemapStyle['variant']) {
   if (!map.getSource(DEM_HILLSHADE_SOURCE)) map.addSource(DEM_HILLSHADE_SOURCE, demSource(t, 256));
   if (!map.getSource(DEM_TERRAIN_SOURCE)) map.addSource(DEM_TERRAIN_SOURCE, demSource(t, 512));
   if (map.getLayer(HILLSHADE_LAYER)) return;
@@ -155,7 +81,9 @@ export function addTerrainLayers(map: MlMap, t: TerrainConfig, dark: boolean, co
     },
     before,
   );
-  if (contours) addContourLayers(map, t, dark, before, overlayAnchor(map.getStyle().layers));
+  const labels = overlayAnchor(map.getStyle().layers);
+  if (sheet === 'topo') addContourLayers(map, t, TOPO[dark ? 'night' : 'day'], 1, before, labels);
+  if (sheet === 'cycling') addContourLayers(map, t, CYCLING[dark ? 'night' : 'day'], 0.6, map.getLayer(BUILT_UP_LAYER) ? BUILT_UP_LAYER : before, labels);
 }
 
 /** First layer of the base map that draws roads, buildings or labels: overlays of the ground go below it. */

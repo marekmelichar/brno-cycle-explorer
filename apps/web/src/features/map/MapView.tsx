@@ -18,7 +18,7 @@ import { WeatherChip } from './WeatherChip';
 import { PLACE_PATHS } from '../home/PlaceIcon';
 import { useRoutePlanner } from '../../hooks/routePlanner';
 import { routeDestination } from '../../services/places';
-import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, setSourceData, type OverlayData } from './mapLayers';
+import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_DIM, ROUTE_LAYER_IDS, STAIRS_LAYER_IDS, addOverlays, infraLayerId, infraCasingOpacity, INFRA_MIN_ZOOM, MINOR_ZOOM, setSourceData, type OverlayData } from './mapLayers';
 import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, lineHalo, styleForBasemap, terrainSpec } from './basemapStyle';
 import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
 import { CycleInspector } from './CycleInspector';
@@ -244,7 +244,7 @@ export function MapView() {
     for (const c of CATEGORY_ORDER) {
       const id = infraLayerId(c);
       map.setLayoutProperty(id, 'visibility', s.showInfra && s.visibleCategories[c] ? 'visible' : 'none');
-      map.setPaintProperty(id, 'line-opacity', infraOpacity * dim);
+      map.setPaintProperty(id, 'line-opacity', infraOpacity * dim * (INFRA_MIN_ZOOM[c] === MINOR_ZOOM ? 0.65 : 1));
     }
     map.setLayoutProperty('bce-infra-focus', 'visibility', s.showInfra ? 'visible' : 'none');
     map.setPaintProperty('bce-infra-focus', 'line-opacity', ['case', ['boolean', ['feature-state', 'focus'], false], infraOpacity, 0]);
@@ -283,7 +283,7 @@ export function MapView() {
     const visibleCats = CATEGORY_ORDER.filter((c) => s.showInfra && s.visibleCategories[c] && c !== 'not_infrastructure');
     map.setPaintProperty('bce-infra-casing', 'line-color', dark ? '#0b1220' : '#fbfbf8');
     map.setFilter('bce-infra-casing', ['in', ['get', 'category'], ['literal', visibleCats]]);
-    map.setPaintProperty('bce-infra-casing', 'line-opacity', (lineHalo(basemapRef.current) ? 0.85 : 0.45) * infraOpacity * k * dim * (background < 1 ? 0 : 1));
+    map.setPaintProperty('bce-infra-casing', 'line-opacity', infraCasingOpacity((lineHalo(basemapRef.current) ? 0.85 : 0.45) * infraOpacity * k * dim * (background < 1 ? 0 : 1)));
     map.setFilter('bce-infra-selected', ['==', ['get', 'id'], s.selectedFeatureId ?? -1]);
   }, []);
 
@@ -380,7 +380,7 @@ export function MapView() {
 
     map.on('style.load', () => {
       const terrain = terrainRef.current;
-      if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark, basemapRef.current?.variant === 'topo');
+      if (terrain) addTerrainLayers(map, terrain, !!basemapRef.current?.dark, basemapRef.current?.variant);
       const noiseCfg = noiseCfgRef.current;
       if (noiseCfg?.available) addNoiseLayer(map, noiseCfg.attribution, !!basemapRef.current?.dark);
       const trafficCfg = trafficCfgRef.current;

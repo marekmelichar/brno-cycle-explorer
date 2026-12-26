@@ -1,7 +1,7 @@
 import maplibregl, { type Map as MlMap } from 'maplibre-gl';
 import mlcontour from 'maplibre-contour';
 import type { TerrainConfig } from '@bce/shared';
-import { TOPO } from './topoStyle';
+import type { TopoPalette } from './topoStyle';
 
 /** Contour lines computed in the browser (in a worker) from the same elevation tiles as the relief shading. */
 export const CONTOUR_SOURCE = 'bce-contours';
@@ -24,9 +24,9 @@ function demFor(t: TerrainConfig) {
   return dem.source;
 }
 
-export function addContourLayers(map: MlMap, t: TerrainConfig, night: boolean, before: string | undefined, labelBefore: string | undefined) {
+/** `strength` 1 = the lines of a hiking map; less for a map where they are only a hint. */
+export function addContourLayers(map: MlMap, t: TerrainConfig, c: TopoPalette, strength: number, before: string | undefined, labelBefore: string | undefined) {
   if (map.getSource(CONTOUR_SOURCE)) return;
-  const c = TOPO[night ? 'night' : 'day'];
   map.addSource(CONTOUR_SOURCE, {
     type: 'vector',
     tiles: [demFor(t).contourProtocolUrl({ thresholds: CONTOUR_STEPS, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours', overzoom: 1 })],
@@ -42,8 +42,8 @@ export function addContourLayers(map: MlMap, t: TerrainConfig, night: boolean, b
       layout: { 'line-join': 'round' },
       paint: {
         'line-color': ['match', ['get', 'level'], 1, c.contourMajor, c.contour],
-        'line-width': ['match', ['get', 'level'], 1, 1.3, 0.7],
-        'line-opacity': ['match', ['get', 'level'], 1, 0.85, 0.6],
+        'line-width': ['match', ['get', 'level'], 1, strength < 1 ? 1 : 1.3, 0.7],
+        'line-opacity': ['match', ['get', 'level'], 1, 0.85 * strength, 0.6 * strength],
       },
     },
     before,

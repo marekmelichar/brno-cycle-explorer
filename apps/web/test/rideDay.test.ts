@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WeatherStep } from '@bce/shared';
+import type { TFunction } from 'i18next';
+import { adviceText } from '../src/features/home/RideToday';
 import { rideAdvice, troubleOf } from '../src/services/rideDay';
 
 const at = (h: number, day = 10) => new Date(2026, 5, day, h).getTime();
@@ -33,5 +35,14 @@ describe('a ride today?', () => {
     expect(rideAdvice(hours, at(21))).toMatchObject({ day: 'tomorrow', verdict: 'later', from: at(9, 11) });
     expect(rideAdvice(day(21), at(21))).toBeNull();
     expect(rideAdvice([], at(10))).toBeNull();
+  });
+});
+
+describe('the advice in words', () => {
+  const t = ((key: string) => key) as unknown as TFunction;
+  it('does not promise the evening when it is already dark', () => {
+    const a = rideAdvice(day(16), at(16))!;
+    expect(adviceText(a, String, t)).toBe('rideDay.yes');
+    expect(adviceText(a, String, t, true)).toBe('rideDay.yesDark');
   });
 });
