@@ -2,7 +2,9 @@ import maplibregl, { type ExpressionSpecification, type FilterSpecification, typ
 import { Protocol } from 'pmtiles';
 import { SURFACE_CLASSES, type SurfaceClass } from '@bce/geo';
 import type { AppConfig } from '@bce/shared';
+import { CONTOUR_LABEL_LAYER } from './contours';
 import { CYCLING } from './cyclingStyle';
+import { FONT_SCALE, labelFonts } from './mapFont';
 
 /**
  * Cycling overlay from OpenStreetMap: marked routes, surface of ways, stops, bike spots and trails. All of
@@ -264,9 +266,10 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
     );
   }
 
-  // glyphs come from the basemap: use a font it has
-  const font = map.getStyle().layers.map((l) => (l.type === 'symbol' ? l.layout?.['text-font'] : undefined)).find((f): f is string[] => Array.isArray(f) && f.every((x) => typeof x === 'string') && f[0] !== 'literal');
-  if (font && map.getStyle().glyphs) {
+  const fonts = labelFonts(map);
+  if (fonts) {
+    const font = fonts.text;
+    const k = fonts.own ? FONT_SCALE : 1;
     if (!map.hasImage(PLATE_IMAGE)) map.addImage(PLATE_IMAGE, plateImage(), { pixelRatio: 2, stretchX: [[10, 30]], stretchY: [[10, 22]], content: [8, 4, 32, 28] });
     map.addLayer(
       {
@@ -285,8 +288,8 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
           'icon-text-fit': 'both',
           'icon-rotation-alignment': 'viewport',
           'text-field': ['join', ['split', ['get', 'ref'], ';'], ' · '] as unknown as ExpressionSpecification,
-          'text-font': font,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 16, 13],
+          'text-font': fonts.plate,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 10, fonts.own ? 14 : 11, 16, fonts.own ? 17 : 13],
           'text-rotation-alignment': 'viewport',
         },
         paint: { 'text-color': '#14140f' },
@@ -302,7 +305,7 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
         minzoom: 12.5,
         filter: ['all', ['!', SIGNED], ['has', 'name']],
         // upright, whatever the bends: the circuits wind too much for a name along the line
-        layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-rotation-alignment': 'viewport', 'text-max-angle': 3600, 'text-padding': 30, 'text-field': ['concat', 'MTB ', ['get', 'name']], 'text-font': font, 'text-size': 12, 'text-max-width': 9 },
+        layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-rotation-alignment': 'viewport', 'text-max-angle': 3600, 'text-padding': 30, 'text-field': ['concat', 'MTB ', ['get', 'name']], 'text-font': font, 'text-size': 12 * k, 'text-max-width': 9 },
         paint: { 'text-color': dark ? '#eef1ea' : '#1b2420', 'text-halo-color': dark ? '#14171a' : '#fbfbf8', 'text-halo-width': 1.6 },
       },
       underRoute,
@@ -315,11 +318,13 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
         'source-layer': 'cycle_trails',
         minzoom: 13,
         filter: ['has', 'name'],
-        layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13, 'text-offset': [0, 0.9] },
+        layout: { visibility: 'none', 'symbol-placement': 'line', 'symbol-spacing': 260, 'text-field': ['get', 'name'], 'text-font': font, 'text-size': 13 * k, 'text-offset': [0, 0.9] },
         paint: { 'text-color': dark ? '#eef1ea' : '#1b2420', 'text-halo-color': dark ? '#14171a' : '#fbfbf8', 'text-halo-width': 1.6 },
       },
       underRoute,
     );
+    // a name is worth more than a height: labels higher up get their place first
+    if (map.getLayer(CONTOUR_LABEL_LAYER)) map.moveLayer(CONTOUR_LABEL_LAYER, CYCLE_REFS_LAYER);
   }
 
   for (const t of [...CYCLE_POI_TYPES, ...SPOT_TYPES]) {

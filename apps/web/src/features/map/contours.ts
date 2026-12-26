@@ -1,6 +1,7 @@
 import maplibregl, { type Map as MlMap } from 'maplibre-gl';
 import mlcontour from 'maplibre-contour';
 import type { TerrainConfig } from '@bce/shared';
+import { labelFonts } from './mapFont';
 import type { TopoPalette } from './topoStyle';
 
 /** Contour lines computed in the browser (in a worker) from the same elevation tiles as the relief shading. */
@@ -48,7 +49,8 @@ export function addContourLayers(map: MlMap, t: TerrainConfig, c: TopoPalette, s
     },
     before,
   );
-  if (!map.getStyle().glyphs) return;
+  const fonts = labelFonts(map);
+  if (!fonts) return;
   map.addLayer(
     {
       id: CONTOUR_LABEL_LAYER,
@@ -61,8 +63,8 @@ export function addContourLayers(map: MlMap, t: TerrainConfig, c: TopoPalette, s
         'symbol-placement': 'line',
         'symbol-spacing': 420,
         'text-field': ['to-string', ['get', 'ele']],
-        'text-font': ['Noto Sans Regular'],
-        'text-size': 10.5,
+        'text-font': fonts.text,
+        'text-size': 11.5,
       },
       paint: { 'text-color': c.contourMajor, 'text-halo-color': c.halo, 'text-halo-width': 1.5 },
     },

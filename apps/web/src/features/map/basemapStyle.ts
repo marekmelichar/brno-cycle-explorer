@@ -3,6 +3,7 @@ import { NOISE_BANDS } from '@bce/geo';
 import type { BasemapStyle, TerrainConfig } from '@bce/shared';
 import { addContourLayers } from './contours';
 import { BUILT_UP_LAYER, CYCLING, applyCyclingVariant } from './cyclingStyle';
+import { applyMapFont } from './mapFont';
 import { TOPO, applyTopoVariant } from './topoStyle';
 
 /**
@@ -19,8 +20,8 @@ export function overlayAnchor(layers: LayerSpecification[]): string | undefined 
 }
 
 export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
-  if (basemap.variant === 'topo') return applyTopoVariant(style, basemap.dark);
-  return basemap.variant === 'cycling' ? applyCyclingVariant(style, basemap.dark) : style;
+  if (!basemap.variant) return style;
+  return applyMapFont((basemap.variant === 'topo' ? applyTopoVariant : applyCyclingVariant)(style, basemap.dark));
 }
 
 /**

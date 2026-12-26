@@ -9,6 +9,7 @@ import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/
 import { isAddingPoints, routeColorModeOf, useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER, linesBounds } from '../../services/geometry';
 import { ROUTE_CLASS_LAYER } from './mapLayers';
+import { glyphRequest } from './mapFont';
 import { useRouteExposure } from '../../hooks/useRouteExposure';
 import { useRouteSlope } from '../../hooks/useRouteSlope';
 import { useRouteNoise } from '../../hooks/useRouteNoise';
@@ -346,6 +347,7 @@ export function MapView() {
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: BLANK_STYLE,
+      transformRequest: (url) => glyphRequest(url),
       center: BRNO_CENTER,
       zoom: 12.3,
       maxZoom: 19,
