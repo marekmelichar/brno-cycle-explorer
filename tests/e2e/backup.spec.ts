@@ -52,5 +52,16 @@ test('Backup: places, routes and settings go to a file and come back in another 
   expect(state.night).toBe(false);
   expect(state.places.map((p: { id: string }) => p.id)).toEqual(expect.arrayContaining(['home', 'work', 'wall', 'p1']));
   expect(state.savedRoutes).toHaveLength(1);
+
+  // deleting asks first
+  const saved = () => phone.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state.savedRoutes.length, KEY);
+  await openTool(phone, 'settings');
+  await phone.getByTestId('clear-data').click();
+  await phone.getByTestId('clear-dialog').getByRole('button', { name: 'Zrušit' }).click();
+  await expect(phone.getByTestId('clear-dialog')).toHaveCount(0);
+  expect(await saved()).toBe(1);
+  await phone.getByTestId('clear-data').click();
+  await phone.getByTestId('clear-confirm').click();
+  await expect.poll(saved).toBe(0);
   await other.close();
 });

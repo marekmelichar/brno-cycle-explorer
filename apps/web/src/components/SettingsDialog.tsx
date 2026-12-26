@@ -23,8 +23,16 @@ export function SettingsDialog() {
   const set = useAppStore((s) => s.set);
   const reset = useAppStore((s) => s.resetSettings);
   const [advanced, setAdvanced] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const notify = useNotify();
   const { t, lang } = useI18n();
+  const clear = () => {
+    localStorage.removeItem('bce-settings-v1');
+    set({ savedRoutes: [], places: DEFAULT_PLACES });
+    reset();
+    setClearing(false);
+    notify(t('settings.cleared'), 'success');
+  };
   return (
     <Dialog open={open} onClose={() => set({ settingsOpen: false })} maxWidth="xs" fullWidth>
       <DialogTitle>{t('settings.title')}</DialogTitle>
@@ -72,12 +80,8 @@ export function SettingsDialog() {
       <DialogActions sx={{ '& .MuiButton-root': { minHeight: 48 } }}>
         <Button
           color="error"
-          onClick={() => {
-            localStorage.removeItem('bce-settings-v1');
-            set({ savedRoutes: [], places: DEFAULT_PLACES });
-            reset();
-            notify(t('settings.cleared'), 'success');
-          }}
+          onClick={() => setClearing(true)}
+          data-testid="clear-data"
         >
           {t('settings.clearLocal')}
         </Button>
@@ -86,6 +90,16 @@ export function SettingsDialog() {
           {t('settings.done')}
         </Button>
       </DialogActions>
+      <Dialog open={clearing} onClose={() => setClearing(false)} maxWidth="xs" fullWidth data-testid="clear-dialog">
+        <DialogTitle>{t('settings.clearTitle')}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">{t('settings.clearText')}</Typography>
+        </DialogContent>
+        <DialogActions sx={{ '& .MuiButton-root': { minHeight: 48 } }}>
+          <Button onClick={() => setClearing(false)} autoFocus>{t('settings.clearCancel')}</Button>
+          <Button variant="contained" onClick={clear} data-testid="clear-confirm">{t('settings.clearConfirm')}</Button>
+        </DialogActions>
+      </Dialog>
     </Dialog>
   );
 }
