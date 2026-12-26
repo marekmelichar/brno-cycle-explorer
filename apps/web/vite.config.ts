@@ -17,7 +17,7 @@ function offlineFiles(): Plugin {
       if (sw?.type !== 'chunk') this.error('sw.js is missing in the build');
       if (sw.imports.length || !sw.code.includes('__BUILD__')) this.error('sw.js must be one file with a place for the list');
       // .woff is only for browsers without service workers
-      const built = Object.keys(bundle).filter((f) => f.startsWith('assets/') && /\.(js|css|woff2|svg|png)$/.test(f));
+      const built = Object.keys(bundle).filter((f) => f.startsWith('assets/') && /\.(js|css|woff2|pbf|svg|png)$/.test(f));
       const files = ['/', ...readdirSync(r('./public')).map((f) => `/${f}`), ...built.map((f) => `/${f}`)].sort();
       const hash = createHash('sha256').update(files.join() + sw.code);
       for (const f of readdirSync(r('./public'))) hash.update(readFileSync(r(`./public/${f}`)));

@@ -19,7 +19,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   exceptions and minor measures appear closer. With any OpenStreetMap cycling layer on, field
   and forest ways are drawn from zoom 12.3, otherwise from 14, where the basemap has them. *Topo* is
   a hiking map with green woods, relief and contour lines, computed in the browser from the same
-  elevation tiles as the relief shading (off by default). The app starts in the night sheet; "Den / Noc" in the
+  elevation tiles as the relief shading (off by default). Both have their labels in Sofia Sans, the font of
+  the interface: the letters are built with `apps/web/scripts/map-fonts.mjs`, committed and served by the
+  app; those it does not have (such as Cyrillic) come from OpenFreeMap. The app starts in the night sheet; "Den / Noc" in the
   menu switches the whole interface and the map, and the choice is remembered.
 - **Two main screens, no tabs**: *Kam* (where to) and *Trasa* (route). Everything else is behind one
   "Mapa" (Map) button on the map.

@@ -31,6 +31,10 @@ test.describe('Brno Cycle Explorer – desktop', () => {
         return (c['omt:place'] ?? 0) + (c['omt:transportation_name'] ?? 0);
       }, { message: 'labels rendered', timeout: 15_000 })
       .toBeGreaterThan(5);
+    // in our own font, served by the app
+    const letters = requests.filter((r) => /\/0-255[^/]*\.pbf/.test(r.url));
+    expect(letters.length).toBeGreaterThan(0);
+    expect(letters.every((r) => r.url.startsWith(new URL(page.url()).origin)), 'letters come from the app').toBe(true);
     const tileResponses = requests.filter((r) => r.url.includes('tiles.openfreemap.org') && /\/\d+\/\d+\/\d+\.pbf/.test(r.url));
     expect(tileResponses.length).toBeGreaterThan(3);
     expect(tileResponses.every((r) => r.status === 200 || r.status === 304)).toBe(true);
