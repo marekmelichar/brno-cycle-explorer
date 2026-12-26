@@ -57,6 +57,8 @@ export interface ActiveRoute {
   variantCode?: string;
 }
 
+/** All of them live in localStorage (about 5 MB). */
+export const MAX_SAVED_ROUTES = 10;
 export interface SavedRoute {
   id: string;
   name: string;
@@ -81,7 +83,8 @@ export interface GpxInfo {
 }
 
 /** cars = by how much it has to do with cars, smart = by matched infrastructure, simple = one colour, slope = gradient in the direction of travel, noise = traffic noise band. */
-export type RouteColorMode = 'cars' | 'smart' | 'simple' | 'slope' | 'noise';
+export const ROUTE_COLOR_MODES = ['cars', 'smart', 'simple', 'slope', 'noise'] as const;
+export type RouteColorMode = (typeof ROUTE_COLOR_MODES)[number];
 
 interface State {
   tab: SidebarTab;
@@ -226,6 +229,62 @@ export const isEditingPlan = (s: PlanState) => s.planEdit || s.plannerMode === '
 /** A tap on the map adds a point. Never while only looking at a finished route: a stray tap would change it. */
 export const isAddingPoints = (s: PlanState & Pick<State, 'tab' | 'tripOpen'>) => s.tab === 'planner' && !s.tripOpen && isEditingPlan(s);
 
+/** Raise it with a new step in `migrateSettings`; a backup file remembers it too. */
+export const SETTINGS_VERSION = 9;
+// v2 changed the default matching tolerance – drop old matching options, keep the rest.
+// v4 turned relief shading off by default (saved values were mostly the old default) and
+// removed the direction animation (its saved flag is dropped).
+// v5 added the OSM cycling overlay, off by default.
+// v6: the topo sheet became the default basemap; relief shading is part of it, so it is on again.
+// v7 added my places (home, work, climbing wall), empty until the user sets them, and made
+// night the default (a saved false was mostly just the old default).
+// v8: a planned route is coloured by its exposure to cars; a saved 'smart' was the old default.
+// v9: relief shading is off by default again; a saved true was mostly just the old default.
+export const migrateSettings = (persisted: unknown, version: number) =>
+  ({
+    ...(persisted as object),
+    ...(version < 2 ? { matchOptions: undefined } : {}),
+    ...(version < 5 ? CYCLE_DEFAULTS : {}),
+    ...(version < 9 ? { hillshade: false } : {}),
+    ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
+    ...(version < 8 && (persisted as Partial<State>)?.routeColorMode === 'smart' ? { routeColorMode: 'cars' as const } : {}),
+    routeFlow: undefined,
+    seeThrough: undefined,
+  }) as unknown as State;
+
+/** What is kept in this browser; the backup file is made of it. */
+export const storedPart = (s: State) => ({
+  basemapId: s.basemapId,
+  night: s.night,
+  visibleCategories: s.visibleCategories,
+  infraOpacity: s.infraOpacity,
+  overlayOpacity: s.overlayOpacity,
+  routeColorMode: s.routeColorMode,
+  hillshade: s.hillshade,
+  terrain3d: s.terrain3d,
+  showNoise: s.showNoise,
+  showTraffic: s.showTraffic,
+  showCycleRoutes: s.showCycleRoutes,
+  showCycleSurface: s.showCycleSurface,
+  showCyclePoi: s.showCyclePoi,
+  cyclePoiTypes: s.cyclePoiTypes,
+  showCycleSpots: s.showCycleSpots,
+  showCycleTrails: s.showCycleTrails,
+  matchOptions: s.matchOptions,
+  rideType: s.rideType,
+  preference: s.preference,
+  engine: s.engine,
+  targetKm: s.targetKm,
+  savedRoutes: s.savedRoutes,
+  places: s.places,
+  stairFilters: s.stairFilters,
+  sidebarWidth: s.sidebarWidth,
+  rideVoice: s.rideVoice,
+  rideSaver: s.rideSaver,
+  fullscreen: s.fullscreen,
+});
+export type Settings = ReturnType<typeof storedPart>;
+
 export const useAppStore = create<State>()(
   persist(
     (set) => ({
@@ -345,7 +404,7 @@ export const useAppStore = create<State>()(
           selectedSectionId: null,
         })),
       fitTo: (bounds) => set({ fitRequest: { bounds, at: Date.now() } }),
-      saveRoute: (r) => set((s) => ({ savedRoutes: [r, ...s.savedRoutes.filter((x) => x.id !== r.id)].slice(0, 10) })),
+      saveRoute: (r) => set((s) => ({ savedRoutes: [r, ...s.savedRoutes.filter((x) => x.id !== r.id)].slice(0, MAX_SAVED_ROUTES) })),
       deleteSavedRoute: (id) => set((s) => ({ savedRoutes: s.savedRoutes.filter((x) => x.id !== id) })),
       savePlace: (p) =>
         set((s) => ({ places: s.places.some((x) => x.id === p.id) ? s.places.map((x) => (x.id === p.id ? p : x)) : [...s.places, p].slice(0, MAX_PLACES) })),
@@ -354,57 +413,9 @@ export const useAppStore = create<State>()(
     }),
     {
       name: 'bce-settings-v1',
-      version: 9,
-      // v2 changed the default matching tolerance – drop old matching options, keep the rest.
-      // v4 turned relief shading off by default (saved values were mostly the old default) and
-      // removed the direction animation (its saved flag is dropped).
-      // v5 added the OSM cycling overlay, off by default.
-      // v6: the topo sheet became the default basemap; relief shading is part of it, so it is on again.
-      // v7 added my places (home, work, climbing wall), empty until the user sets them, and made
-      // night the default (a saved false was mostly just the old default).
-      // v8: a planned route is coloured by its exposure to cars; a saved 'smart' was the old default.
-      // v9: relief shading is off by default again; a saved true was mostly just the old default.
-      migrate: (persisted, version) =>
-        ({
-          ...(persisted as object),
-          ...(version < 2 ? { matchOptions: undefined } : {}),
-          ...(version < 5 ? CYCLE_DEFAULTS : {}),
-          ...(version < 9 ? { hillshade: false } : {}),
-          ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
-          ...(version < 8 && (persisted as Partial<State>)?.routeColorMode === 'smart' ? { routeColorMode: 'cars' as const } : {}),
-          routeFlow: undefined,
-          seeThrough: undefined,
-        }) as unknown as State,
-      partialize: (s) => ({
-        basemapId: s.basemapId,
-        night: s.night,
-        visibleCategories: s.visibleCategories,
-        infraOpacity: s.infraOpacity,
-        overlayOpacity: s.overlayOpacity,
-        routeColorMode: s.routeColorMode,
-        hillshade: s.hillshade,
-        terrain3d: s.terrain3d,
-        showNoise: s.showNoise,
-        showTraffic: s.showTraffic,
-        showCycleRoutes: s.showCycleRoutes,
-        showCycleSurface: s.showCycleSurface,
-        showCyclePoi: s.showCyclePoi,
-        cyclePoiTypes: s.cyclePoiTypes,
-        showCycleSpots: s.showCycleSpots,
-        showCycleTrails: s.showCycleTrails,
-        matchOptions: s.matchOptions,
-        rideType: s.rideType,
-        preference: s.preference,
-        engine: s.engine,
-        targetKm: s.targetKm,
-        savedRoutes: s.savedRoutes,
-        places: s.places,
-        stairFilters: s.stairFilters,
-        sidebarWidth: s.sidebarWidth,
-        rideVoice: s.rideVoice,
-        rideSaver: s.rideSaver,
-        fullscreen: s.fullscreen,
-      }),
+      version: SETTINGS_VERSION,
+      migrate: migrateSettings,
+      partialize: storedPart,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
         return {

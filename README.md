@@ -388,7 +388,9 @@ tests/
 ```
 
 GPX files are processed **in the browser only**; they are never uploaded. Settings and saved
-routes are kept in `localStorage`.
+routes are kept in `localStorage`. **Settings → Backup** saves my places, saved routes and settings to a
+JSON file and loads it in another browser (`apps/web/src/services/backup.ts`). The file is made and read
+in the browser; it contains the home address.
 
 ## Tests
 
