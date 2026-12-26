@@ -15,6 +15,13 @@ test('route screen: stops, profile linked to the map, save and reopen', async ({
   await expect(page.getByTestId('trip-row-start')).toBeVisible();
   await expect(page.getByTestId('trip-row-end')).toBeVisible();
 
+  // the route stands out: the map under it steps back and the variants not chosen are gone
+  const map = () => page.evaluate(() => {
+    const m = (window as any).__bceMap;
+    return { veil: m.getPaintProperty('bce-route-veil', 'background-opacity'), variants: m.getLayoutProperty('bce-candidates', 'visibility') };
+  });
+  expect(await map()).toEqual({ veil: 0.5, variants: 'none' });
+
   // the profile moves the point on the map
   await expect(page.getByTestId('trip-marker')).toHaveCount(0);
   await page.getByTestId('trip-slider').focus();

@@ -45,7 +45,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     (GPX analysis, stairs, statistics, settings); day or night, basemap and place search.
 - **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
   marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
-  the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. Works for planned,
+  the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. With a route on the map
+  everything under it steps back; on this screen climbs of 6 % and more are yellow on the line and in the
+  profile, and the hardest place carries its gradient. Works for planned,
   saved and GPX routes. The time is one estimate at 16 km/h everywhere in the app, because each
   router counts it differently. Stops and marked routes come from the cycling overlay tiles.
 - **Ride** (*Vyrazit*, phones and tablets): the map turns with the direction of travel and the panel

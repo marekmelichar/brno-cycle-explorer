@@ -35,7 +35,8 @@ export const CYCLING: Record<'day' | 'night', CyclingPalette> = {
 /** Fill of the built-up area; the contours go right under it, so they stay out of the streets. */
 export const BUILT_UP_LAYER = 'bce-built-up';
 export const WAY_LAYERS = { unknown: 'bce-way-unknown', unpaved: 'bce-way-unpaved', paved: 'bce-way-paved' } as const;
-const STOP_LAYER = 'bce-stop-dots';
+/** A symbol of the basemap among its labels, not one of our overlays: no "bce-". */
+const STOP_LAYER = 'poi_transit_dot';
 
 /** Ways worth riding outside the streets: tracks, and paths that are not pavements or stairs. */
 const WAY: ExpressionSpecification = ['any', ['==', ['get', 'class'], 'track'], ['all', ['==', ['get', 'class'], 'path'], ['in', ['get', 'subclass'], ['literal', ['path', 'cycleway', 'bridleway']]]]];

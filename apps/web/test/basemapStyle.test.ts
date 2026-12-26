@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { pickableBasemaps, resolveBasemap } from '../src/features/map/basemaps';
 import { BUILT_UP_LAYER, CYCLING, WAY_LAYERS } from '../src/features/map/cyclingStyle';
-import { INFRA_MIN_ZOOM, infraCasingOpacity } from '../src/features/map/mapLayers';
+import { INFRA_MIN_ZOOM, infraCasingOpacity, routeEnd } from '../src/features/map/mapLayers';
 import { TOPO } from '../src/features/map/topoStyle';
 import { DEFAULT_BASEMAPS } from '../../api/src/config';
 import { lineHalo, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
@@ -65,6 +65,14 @@ describe('cycling basemap variant', () => {
     expect(out.layers.map((x) => x.id)).toEqual(['wood', BUILT_UP_LAYER, 'water', 'tunnel_minor', ...Object.values(WAY_LAYERS), 'road_service_track', 'label']);
     expect(JSON.stringify(byId(out, 'road_service_track').filter)).toContain('["!",["any"');
     expect(overlayAnchor(out.layers)).toBe('label');
+  });
+});
+
+describe('end of a route', () => {
+  it('is its last point; a loop has none', () => {
+    expect(routeEnd([[[16.6, 49.2], [16.61, 49.2]], [[16.61, 49.2], [16.62, 49.2]]]).features[0].geometry).toEqual({ type: 'Point', coordinates: [16.62, 49.2] });
+    expect(routeEnd([[[16.6, 49.2], [16.62, 49.2], [16.6001, 49.2]]]).features).toEqual([]);
+    expect(routeEnd([]).features).toEqual([]);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { Map as MlMap, StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
-import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, type InfraCategory } from '@bce/shared';
+import { haversine } from '@bce/geo';
+import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, type InfraCategory, type LngLat } from '@bce/shared';
 import { overlayAnchor } from './basemapStyle';
 
 export const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -26,6 +27,7 @@ export function infraCasingOpacity(opacity: number): ExpressionSpecification {
   return ['step', ['zoom'], without(HINT_ZOOM), HINT_ZOOM, without(MINOR_ZOOM)] as unknown as ExpressionSpecification;
 }
 export const ROUTE_LAYER_IDS = ['bce-route-matched', 'bce-route-unmatched'];
+export const ROUTE_VEIL_LAYER = 'bce-route-veil';
 export const ROUTE_CLASS_LAYER = 'bce-route-class';
 
 export const STAIRS_LAYER_IDS = ['bce-stairs', 'bce-stairs-casing'];
@@ -45,6 +47,8 @@ export interface OverlayData {
   routeClasses: GeoJSON.FeatureCollection;
   /** Start point of the active route (first coordinate). */
   routeStart: GeoJSON.FeatureCollection;
+  /** Its end; empty for a loop. */
+  routeEnd: GeoJSON.FeatureCollection;
   /** Stairs shown in the Stairs tab (empty elsewhere). */
   stairs: GeoJSON.FeatureCollection;
   /** Selected staircase: its lines plus a Point at the upper end (when known). */
@@ -94,6 +98,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   src('bce-manual', data.manual);
   src('bce-selected-section', data.selectedSection);
   src('bce-route-start', data.routeStart);
+  src('bce-route-end', data.routeEnd);
   src('bce-route-climb', EMPTY_FC); // filled by TripOnMap
   src('bce-stairs', data.stairs);
   src('bce-stairs-selected', data.selectedStair);
@@ -214,6 +219,9 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     paint: { 'circle-radius': 7, 'circle-color': '#16a34a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 },
   });
 
+  // with a route on the map: a sheet of the paper colour over everything below, so the route stands out
+  add({ id: ROUTE_VEIL_LAYER, type: 'background', paint: { 'background-color': '#f8f7f3', 'background-opacity': 0 } });
+
   // the other variants: above the infrastructure (they must not get lost in it), under the chosen route
   add({
     id: 'bce-candidates-casing',
@@ -235,7 +243,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     type: 'line',
     source: 'bce-route',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 15, 11], 'line-opacity': 0.85 },
+    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 7.5, 15, 12.5], 'line-opacity': 0.85 },
   });
   add({
     id: 'bce-route-matched',
@@ -243,7 +251,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     source: 'bce-route',
     filter: ['!=', ['get', 'category'], 'unmatched'],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 15, 7] },
+    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4.5, 15, 8] },
   });
   add({
     id: 'bce-route-unmatched',
@@ -262,7 +270,7 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     type: 'line',
     source: 'bce-route-class',
     layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
-    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7.5] },
+    paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4.8, 15, 8.5] },
   });
   add({
     id: 'bce-route-selected',
@@ -276,16 +284,16 @@ export function addOverlays(map: MlMap, data: OverlayData) {
   // waypoint order, GPX tracks their recording order), so loops show which way round they go.
   const arrowLayout = {
     'symbol-placement': 'line' as const,
-    'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 11, 120, 16, 190] as ExpressionSpecification,
+    'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 11, 80, 16, 170] as ExpressionSpecification,
     'icon-image': ARROW_IMAGE,
-    'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.55, 15, 0.8, 18, 1.1] as ExpressionSpecification,
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.65, 15, 0.95, 18, 1.2] as ExpressionSpecification,
     'icon-rotation-alignment': 'map' as const,
     'icon-allow-overlap': true,
     'icon-ignore-placement': true,
     'icon-padding': 0,
   };
   add({ id: 'bce-route-arrows', type: 'symbol', source: 'bce-route', layout: arrowLayout });
-  // the hardest climb, on the route screen only
+  // steep climbs, on the route screen only
   for (const [id, color, width] of [['bce-route-climb-casing', '#14140f', 1.5], ['bce-route-climb', '#ffd21f', 1]] as const)
     add({
       id,
@@ -306,6 +314,13 @@ export function addOverlays(map: MlMap, data: OverlayData) {
       'circle-stroke-width': 2.5,
     },
   });
+  // planned routes have the letters S and C on top; this is for files and saved lines
+  add({
+    id: 'bce-route-end',
+    type: 'circle',
+    source: 'bce-route-end',
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 16, 8], 'circle-color': '#ffffff', 'circle-stroke-color': '#14140f', 'circle-stroke-width': 3 },
+  });
 
   add({
     id: 'bce-manual-line',
@@ -322,6 +337,14 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     filter: ['==', ['geometry-type'], 'Point'],
     paint: { 'circle-radius': 5, 'circle-color': '#f97316', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 },
   });
+}
+
+/** The last point of a route, unless it comes back to its start (100 m). */
+export function routeEnd(lines: LngLat[][]): GeoJSON.FeatureCollection {
+  const from = lines[0]?.[0];
+  const to = lines.at(-1)?.at(-1);
+  if (!from || !to || haversine(from, to) < 100) return EMPTY_FC;
+  return { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: to } }] };
 }
 
 export function setSourceData(map: MlMap, id: string, data: GeoJSON.FeatureCollection) {

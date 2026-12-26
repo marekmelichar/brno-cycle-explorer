@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import { surfaceLabel } from '@bce/geo';
+import { STEEP_GRADE, surfaceLabel } from '@bce/geo';
 import type { Trip } from '../../hooks/useTrip';
 import { tripPlaceAt } from '../../hooks/useTrip';
 import { useI18n } from '../../i18n';
-import { fmtInt, fmtKm } from '../../services/format';
+import { fmtDistance, fmtInt, fmtKm } from '../../services/format';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT_HEAD } from '../../theme';
 
@@ -61,12 +61,13 @@ export function TripProfile({ trip, height }: { trip: Trip; height: number }) {
       y,
       line,
       area: `${line}L${w} ${height}L0 ${height}Z`,
-      climb: trip.climb && path(points.filter((q) => q.d >= trip.climb!.from && q.d <= trip.climb!.to)),
+      steep: trip.steep.map((r) => path(points.filter((q) => q.d >= r.from && q.d <= r.to))).join(''),
       heights: ticks(lo + range * 0.06, lo + range * 0.94, niceStep(range, height / 45)),
       kms: ticks(1, total / 1000, niceStep(total / 1000, w / 80)).filter((k) => x(k * 1000) > 40 && x(k * 1000) < w - 52),
     };
-  }, [points, total, w, height, trip.climb]);
+  }, [points, total, w, height, trip.steep]);
 
+  const steepLength = trip.steep.reduce((sum, r) => sum + r.to - r.from, 0);
   const surface = place?.surface && (place.surface.surface ? place.surface.surface.split(';').map((v) => surfaceLabel(v.trim(), lang)).join(', ') : null);
   const readout = place && [fmtKm(place.point.d), place.point.e !== null && t('trip.asl', { m: fmtInt(place.point.e) }), place.grade !== null && signed(place.grade)].filter((v): v is string => !!v);
 
@@ -98,10 +99,10 @@ export function TripProfile({ trip, height }: { trip: Trip; height: number }) {
                   </g>
                 ))}
                 <path d={chart.line} fill="none" stroke="var(--bce-red)" strokeWidth={3} strokeLinejoin="round" />
-                {chart.climb && (
+                {chart.steep && (
                   <>
-                    <path d={chart.climb} fill="none" stroke={PLATE_INK} strokeWidth={8} strokeLinecap="round" />
-                    <path d={chart.climb} fill="none" stroke={PLATE} strokeWidth={4.5} strokeLinecap="round" />
+                    <path d={chart.steep} fill="none" stroke={PLATE_INK} strokeWidth={8} strokeLinecap="round" />
+                    <path d={chart.steep} fill="none" stroke={PLATE} strokeWidth={4.5} strokeLinecap="round" />
                   </>
                 )}
                 {chart.kms.map((k) => <text key={k} x={chart.x(k * 1000)} y={height + 16} textAnchor="middle">{k.toLocaleString(lang)}</text>)}
@@ -131,6 +132,12 @@ export function TripProfile({ trip, height }: { trip: Trip; height: number }) {
           style={{ position: 'absolute', left: -8, top: 0, width: 'calc(100% + 16px)', height, margin: 0, opacity: 0, cursor: 'ew-resize', touchAction: 'pan-y' }}
         />
       </Box>
+      {steepLength > 0 && (
+        <Typography data-testid="trip-steep" sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.75, fontSize: 15 }}>
+          <Box component="span" aria-hidden="true" sx={{ width: 22, height: 7, flexShrink: 0, bgcolor: PLATE, border: `1.5px solid ${PLATE_INK}` }} />
+          {t('trip.steep', { pct: STEEP_GRADE, length: fmtDistance(steepLength) })}
+        </Typography>
+      )}
     </Box>
   );
 }

@@ -122,6 +122,27 @@ export function keyClimb(points: RidePoint[], length = 500, minGrade = 4): KeyCl
   return best;
 }
 
+export interface SteepRun {
+  from: number;
+  to: number;
+}
+
+/** From this gradient (%) a climb is worth a warning: an everyday rider changes down. */
+export const STEEP_GRADE = 6;
+
+/** Steep climbs in the direction of the ride; short breaks are bridged, single bumps left out. */
+export function steepRuns(points: RidePoint[], minGrade = STEEP_GRADE, minLength = 100, maxGap = 120): SteepRun[] {
+  const out: SteepRun[] = [];
+  points.forEach((x, i) => {
+    const grade = gradeAt(points, i, 50);
+    if (grade === null || grade < minGrade) return;
+    const last = out.at(-1);
+    if (last && x.d - last.to <= maxGap) last.to = x.d;
+    else out.push({ from: x.d, to: x.d });
+  });
+  return out.filter((r) => r.to - r.from >= minLength);
+}
+
 export interface RoutePass {
   /** Where along the route, and how far from it (m). */
   d: number;
