@@ -84,6 +84,7 @@ test.describe('cycling overlay (OSM)', () => {
     await toggle(page, 'routes');
     await openMenu(page);
     await expect(page.getByTestId('map-legend')).toContainText('MTB okruh');
+    await expect(page.getByTestId('map-legend')).toContainText('Polní a lesní cesta, nezpevněná');
     await expect(page.getByTestId('legend-zoom-note')).toContainText('po přiblížení');
     await page.getByTestId('menu-button').click();
     await jump(page, [16.712, 49.212], 13.2); // Mariánské údolí

@@ -19,7 +19,18 @@ export function overlayAnchor(layers: LayerSpecification[]): string | undefined 
   return layers.find((l, i) => i > lastRoad && l.type === 'symbol')?.id;
 }
 
-export function styleForBasemap(style: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
+/** Liberty compares the length of road numbers also on roads without one: a warning in the console for each sign layer. */
+export function guardShields(style: StyleSpecification): StyleSpecification {
+  if (!JSON.stringify(style.layers).includes('["get","ref_length"]')) return style;
+  const layers = style.layers.map((l) => {
+    const f = 'filter' in l ? (l.filter as unknown[] | undefined) : undefined;
+    return f?.[0] === 'all' && JSON.stringify(f).includes('["get","ref_length"]') ? ({ ...l, filter: ['all', ['has', 'ref_length'], ...f.slice(1)] } as LayerSpecification) : l;
+  });
+  return { ...style, layers };
+}
+
+export function styleForBasemap(raw: StyleSpecification, basemap: BasemapStyle): StyleSpecification {
+  const style = guardShields(raw);
   if (!basemap.variant) return style;
   return applyMapFont((basemap.variant === 'topo' ? applyTopoVariant : applyCyclingVariant)(style, basemap.dark));
 }

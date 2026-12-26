@@ -5,7 +5,7 @@ import { BUILT_UP_LAYER, CYCLING, HOUSES_LAYER, WAY_LAYERS } from '../src/featur
 import { INFRA_MIN_ZOOM, infraCasingOpacity, routeEnd } from '../src/features/map/mapLayers';
 import { TOPO } from '../src/features/map/topoStyle';
 import { DEFAULT_BASEMAPS } from '../../api/src/config';
-import { lineHalo, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
+import { guardShields, lineHalo, overlayAnchor, styleForBasemap } from '../src/features/map/basemapStyle';
 
 const base: StyleSpecification = {
   version: 8,
@@ -65,6 +65,16 @@ describe('cycling basemap variant', () => {
     expect(out.layers.map((x) => x.id)).toEqual(['wood', BUILT_UP_LAYER, HOUSES_LAYER, 'water', 'tunnel_minor', ...Object.values(WAY_LAYERS), 'road_service_track', 'label']);
     expect(JSON.stringify(byId(out, 'road_service_track').filter)).toContain('["!",["any"');
     expect(overlayAnchor(out.layers)).toBe('label');
+  });
+});
+
+describe('signs with road numbers', () => {
+  it('compares the length of a number only where there is one', () => {
+    const filter = ['all', ['<=', ['get', 'ref_length'], 6], ['==', ['get', 'a'], 1]];
+    const layer = (f: unknown) => ({ id: 'x', type: 'symbol', source: 's', filter: f });
+    const out = guardShields({ version: 8, sources: {}, layers: [layer(filter), layer(['all', ['==', ['get', 'a'], 1]])] } as never).layers as { filter: unknown }[];
+    expect(out[0].filter).toEqual(['all', ['has', 'ref_length'], ...filter.slice(1)]);
+    expect(out[1].filter).toEqual(['all', ['==', ['get', 'a'], 1]]);
   });
 });
 

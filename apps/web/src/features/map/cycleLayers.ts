@@ -3,7 +3,7 @@ import { Protocol } from 'pmtiles';
 import { SURFACE_CLASSES, type SurfaceClass } from '@bce/geo';
 import type { AppConfig } from '@bce/shared';
 import { CONTOUR_LABEL_LAYER } from './contours';
-import { CYCLING } from './cyclingStyle';
+import { CYCLING, WAY_DASH } from './cyclingStyle';
 import { FONT_SCALE, labelFonts } from './mapFont';
 
 /**
@@ -218,7 +218,7 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
         maxzoom: FAR_WAYS_MAX_ZOOM,
         filter: ['all', ['in', ['get', 'highway'], ['literal', ['track', 'path', 'bridleway']]], [kind === 'paved' ? '==' : '!=', ['get', 'class'], 'paved']],
         layout: { visibility: 'none', 'line-join': 'round' },
-        paint: { 'line-color': CYCLING[dark ? 'night' : 'day'].path, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 14, 1.6], ...(kind === 'other' ? { 'line-dasharray': [3, 1.6] } : {}) },
+        paint: { 'line-color': CYCLING[dark ? 'night' : 'day'].path, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 14, 1.6], ...(kind === 'other' ? { 'line-dasharray': WAY_DASH } : {}) },
       },
       underAll,
     );

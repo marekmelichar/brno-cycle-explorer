@@ -9,6 +9,9 @@ export const en: Messages = {
     stairs: "Stairs",
   },
   menu: {
+    wayPaved: "Field or forest way, paved",
+    wayUnpaved: "Field or forest way, unpaved or not known",
+    contour: "Contour line, the number is the height in metres",
     install: "Add to home screen",
     installShare: "In Safari tap Share and choose Add to Home Screen.",
     fullscreen: "Full screen",
@@ -160,6 +163,7 @@ export const en: Messages = {
     edit: "Edit",
   },
   app: {
+    partFailed: "This part could not be loaded. Try reloading the app.",
     offline: "Offline. The map shows only places seen before; new routes need a signal.",
     back: "Back",
     dropGpx: "Drop a GPX file to import and analyse it",
