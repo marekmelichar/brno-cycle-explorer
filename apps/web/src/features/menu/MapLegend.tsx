@@ -53,8 +53,8 @@ function Stops() {
   );
 }
 
-/** What the lines on the map mean, only for what is switched on. */
-export function MapLegend() {
+/** What the lines on the map mean, only for what is switched on. `compact` = on the map: only to look at. */
+export function MapLegend({ compact }: { compact?: boolean }) {
   const { t, lang } = useI18n();
   const { data: config } = useAppConfig();
   const state = useAppStore();
@@ -67,7 +67,7 @@ export function MapLegend() {
   const osm = routes || surface || stops || spots || trails;
   if (!city.length && !osm) return <Typography color="text.secondary">{t('menu.nothingShown')}</Typography>;
   return (
-    <Box data-testid="map-legend">
+    <Box data-testid={compact ? 'map-legend-compact' : 'map-legend'}>
       <Box component="ul" aria-label={t('menu.legend')} sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {city.map((c) => <Item key={c} sample={<LineSwatch category={c} width={34} />}>{categoryLabel(c, lang)}</Item>)}
         {routes && <Item sample={<Sample color={softRoute(dark)} width={7} opacity={1} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
@@ -83,11 +83,14 @@ export function MapLegend() {
         {spots && SPOT_TYPES.map((s) => (
           <Item key={s} sample={<SvgIcon sx={{ width: 34, fontSize: 22 }}><path d={POI_ICONS[s]} /></SvgIcon>}>{t(`cycle.poi.${s}`)}</Item>
         ))}
+        {compact && stops && CYCLE_POI_TYPES.filter((s) => state.cyclePoiTypes[s] !== false).map((s) => (
+          <Item key={s} sample={<SvgIcon sx={{ width: 34, fontSize: 20 }}><path d={POI_ICONS[s]} /></SvgIcon>}>{t(`cycle.poi.${s}`)}</Item>
+        ))}
         {sheet && <Item sample={<Sample color={sheet.contourMajor} width={1.3} dark={dark} />}>{t('menu.contour')}</Item>}
       </Box>
       {city.some((c) => INFRA_MIN_ZOOM[c]) && <Typography variant="caption" color="text.secondary" component="p" data-testid="legend-zoom-note" sx={{ mt: 0.5 }}>{t('menu.zoomNote')}</Typography>}
-      {stops && <Stops />}
-      {config && osm && <Typography variant="caption" color="text.secondary" component="p" data-testid="cycle-data-date" sx={{ mt: 0.75 }}>{t('cycle.dataDate', { date: fmtDate(config.cycle.dataDate) })}</Typography>}
+      {!compact && stops && <Stops />}
+      {!compact && config && osm && <Typography variant="caption" color="text.secondary" component="p" data-testid="cycle-data-date" sx={{ mt: 0.75 }}>{t('cycle.dataDate', { date: fmtDate(config.cycle.dataDate) })}</Typography>}
     </Box>
   );
 }

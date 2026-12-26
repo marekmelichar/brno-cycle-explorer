@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import Fastify from 'fastify';
 import { FileCache } from '../src/cache/file-cache';
 import { NoiseService, insideRow, prepareBand } from '../src/services/noise-service';
-import { WeatherService, parseCompact } from '../src/services/weather-service';
+import { WeatherService, dailyForecast, parseCompact } from '../src/services/weather-service';
 import { registerNoiseRoutes } from '../src/routes/noise';
 import { registerWeatherRoutes } from '../src/routes/weather';
 import { silentLog } from './mock-arcgis';
@@ -125,6 +125,32 @@ describe('weather service', () => {
     registerWeatherRoutes(app, { weather } as never);
     expect((await app.inject('/api/weather?lat=999&lon=16')).statusCode).toBe(400);
     expect((await app.inject('/api/weather?lat=49.2&lon=16.6')).statusCode).toBe(502);
+  });
+
+  it('sums the days up for a rider: hourly first, six-hour steps later, nights left out', () => {
+    // winter: Brno is one hour ahead of UTC
+    const instant = (t: number, wind: number) => ({ details: { air_temperature: t, wind_speed: wind } });
+    const next = (rain: number, symbol: string) => ({ summary: { symbol_code: symbol }, details: { precipitation_amount: rain } });
+    const hour = (time: string, t: number, wind: number, rain: number, symbol: string) => ({ time, data: { instant: instant(t, wind), next_1_hours: next(rain, symbol) } });
+    const six = (time: string, t: number, wind: number, rain: number, symbol: string) => ({ time, data: { instant: instant(t, wind), next_6_hours: next(rain, symbol) } });
+    const { steps } = parseCompact({ properties: { timeseries: [
+      hour('2026-12-26T02:00:00Z', -9, 20, 5, 'snow'), // 3 in the morning
+      hour('2026-12-26T08:00:00Z', 1, 3, 0, 'cloudy'),
+      hour('2026-12-26T12:00:00Z', 4, 5, 0.2, 'fair_day'),
+      hour('2026-12-26T13:00:00Z', 3, 4, 0.1, 'cloudy'),
+      hour('2026-12-26T20:00:00Z', -8, 15, 9, 'rain'), // 21:00
+      six('2026-12-27T00:00:00Z', -5, 9, 9, 'snow'),
+      six('2026-12-27T06:00:00Z', 0, 2, 0.4, 'cloudy'),
+      six('2026-12-27T12:00:00Z', 6, 7, 1.1, 'lightrain'),
+      six('2026-12-27T18:00:00Z', 2, 3, 8, 'heavyrain'), // 19 to 1: the night
+    ] } }, [16.6, 49.2]);
+    expect(dailyForecast(steps, Date.parse('2026-12-26T01:00:00Z'))).toEqual([
+      { date: '2026-12-26', low: 1, high: 4, wind: 5, precipitation: 0.3, symbol: 'fair_day' },
+      { date: '2026-12-27', low: 0, high: 6, wind: 7, precipitation: 1.5, symbol: 'lightrain' },
+    ]);
+    // hours gone by do not count, and a day that is over is not listed
+    expect(dailyForecast(steps, Date.parse('2026-12-26T13:30:00Z'))[0]).toMatchObject({ low: 3, high: 3 });
+    expect(dailyForecast(steps, Date.parse('2026-12-26T21:00:00Z')).map((d) => d.date)).toEqual(['2026-12-27']);
   });
 
   it('parseCompact tolerates missing fields', () => {

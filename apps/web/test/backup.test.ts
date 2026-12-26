@@ -46,7 +46,7 @@ beforeEach(() => {
 
 describe('backup file', () => {
   it('brings places, routes and settings to a new phone unchanged', () => {
-    store.getState().set({ places: [home, pub], savedRoutes: [route('r1', 1)], night: false, rideType: 'sport', showCycleTrails: true, sidebarWidth: 555, fullscreen: true });
+    store.getState().set({ places: [home, pub], savedRoutes: [route('r1', 1)], night: false, rideType: 'sport', showCycleTrails: true, sidebarWidth: 555, sidebarOpen: false, legendOpen: true, fullscreen: true });
     const text = backupText('en', new Date('2026-12-26T10:00:00Z'));
     reset();
     const b = parseBackup(text);
@@ -57,8 +57,8 @@ describe('backup file', () => {
     expect(s.places.find((p) => p.id === 'p1')).toEqual(pub);
     expect(s.savedRoutes).toEqual([route('r1', 1)]);
     expect(s).toMatchObject({ night: false, rideType: 'sport', showCycleTrails: true });
-    // the size of the window belongs to the device
-    expect(s).toMatchObject({ sidebarWidth: 400, fullscreen: false });
+    // the layout of the window belongs to the device
+    expect(s).toMatchObject({ sidebarWidth: 400, sidebarOpen: true, legendOpen: false, fullscreen: false });
   });
 
   it('every kept setting survives the trip', () => {

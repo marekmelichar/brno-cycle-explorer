@@ -68,6 +68,21 @@ describe('cycling basemap variant', () => {
   });
 });
 
+describe('aerial basemap', () => {
+  it('shows photos under the names, without roads and areas', () => {
+    const style = { version: 8, glyphs: 'g', sources: { o: { type: 'vector', url: 'x' } }, layers: [
+      { id: 'background', type: 'background' },
+      { id: 'road', type: 'line', source: 'o', 'source-layer': 'transportation' },
+      { id: 'label_town', type: 'symbol', source: 'o', 'source-layer': 'place', layout: { 'text-field': 'x' } },
+    ] } as never;
+    const basemap = DEFAULT_BASEMAPS.find((b) => b.variant === 'aerial')!;
+    const out = styleForBasemap(style, basemap);
+    expect(out.layers.map((l) => l.id)).toEqual(['background', 'aerial', 'label_town']);
+    expect(out.sources['bce-aerial']).toMatchObject({ type: 'raster', tiles: [basemap.imagery!.url], maxzoom: 20 });
+    expect(lineHalo(basemap)).toBeNull();
+  });
+});
+
 describe('signs with road numbers', () => {
   it('compares the length of a number only where there is one', () => {
     const filter = ['all', ['<=', ['get', 'ref_length'], 6], ['==', ['get', 'a'], 1]];
@@ -138,7 +153,7 @@ describe('choice of basemap', () => {
   });
 
   it('does not offer the night sheet on its own', () => {
-    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['bce-cycling', 'bce-topo', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
+    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['bce-cycling', 'bce-topo', 'cuzk-aerial', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
   });
 });
 

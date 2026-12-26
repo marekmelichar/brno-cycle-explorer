@@ -7,6 +7,7 @@ export const cs = {
     stairs: "Schody",
   },
   menu: {
+    legendHide: "Schovat legendu",
     wayPaved: "Polní a lesní cesta, zpevněná",
     wayUnpaved: "Polní a lesní cesta, nezpevněná nebo bez údaje",
     contour: "Vrstevnice, číslo je výška v metrech",
@@ -161,6 +162,8 @@ export const cs = {
     edit: "Upravit",
   },
   app: {
+    hideSidebar: "Schovat boční panel",
+    showSidebar: "Zobrazit boční panel",
     partFailed: "Tuhle část se nepodařilo načíst. Zkuste aplikaci načíst znovu.",
     offline: "Bez internetu. Mapa ukáže jen dřív prohlédnutá místa, nové trasy až se signálem.",
     back: "Zpět",
@@ -431,6 +434,7 @@ export const cs = {
     attribution: "Zdroje mapy",
   },
   basemap: {
+    "cuzk-aerial": "Letecká (snímky ČÚZK)",
     "bce-topo": "Topo (vrstevnice a lesy)",
     "bce-topo-night": "Topo v noci",
     "bce-cycling": "Cyklo (OpenFreeMap, zvýrazněné stezky)",
@@ -944,6 +948,10 @@ export const cs = {
     },
   },
   weather: {
+    hours: "12 hodin",
+    days: "Dny ({{n}})",
+    today: "Dnes",
+    daysNote: "Teploty, nejsilnější vítr a déšť mezi 6. a 21. hodinou. Vzdálenější dny jsou jen orientační.",
     button: "Počasí",
     title: "Počasí na příštích 12 hodin",
     routeTitle: "Vítr na trase teď ({{speed}} m/s)",

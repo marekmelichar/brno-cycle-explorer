@@ -32,7 +32,7 @@ export class BackupError extends Error {
 
 export function backupText(lang: Lang, now = new Date()): string {
   // these two belong to the device, not to the person
-  const { sidebarWidth: _w, fullscreen: _f, ...data } = storedPart(useAppStore.getState());
+  const { sidebarWidth: _w, sidebarOpen: _o, legendOpen: _l, fullscreen: _f, ...data } = storedPart(useAppStore.getState());
   return JSON.stringify({ format: FORMAT, version: FORMAT_VERSION, settingsVersion: SETTINGS_VERSION, savedAt: now.toISOString(), lang, data });
 }
 
@@ -87,7 +87,7 @@ const textOrNull: Check = (v) => v === null || isText(v);
 /** An object with some of the keys, each with a good value. */
 const partOf = (keys: readonly string[], ok: Check): Check => (v) => isObj(v) && Object.entries(v).every(([k, x]) => keys.includes(k) && ok(x));
 
-const SETTINGS: Record<Exclude<keyof Restorable, 'sidebarWidth' | 'fullscreen'>, Check> = {
+const SETTINGS: Record<Exclude<keyof Restorable, 'sidebarWidth' | 'sidebarOpen' | 'legendOpen' | 'fullscreen'>, Check> = {
   basemapId: textOrNull,
   night: flag,
   visibleCategories: partOf(CATEGORY_ORDER, flag),

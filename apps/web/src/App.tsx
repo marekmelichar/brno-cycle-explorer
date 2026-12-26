@@ -19,6 +19,7 @@ import { useAppStore, type SidebarTab } from './store/useAppStore';
 import { useGpxImport } from './hooks/useRouteActions';
 import { useActiveAnalysis } from './hooks/data';
 import { RouteSummaryBar } from './components/RouteSummaryBar';
+import { SidebarToggle } from './components/SidebarToggle';
 import { SidebarResizer } from './components/SidebarResizer';
 import { useRideRecovery, useRiding } from './hooks/useRide';
 import { useTripOpen } from './hooks/useTrip';
@@ -114,6 +115,7 @@ export function App() {
   const tab = useAppStore((s) => s.tab);
   const sheet = useAppStore((s) => s.sheet);
   const sidebarWidth = useAppStore((s) => s.sidebarWidth);
+  const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const setSheet = (v: 'peek' | 'half' | 'full') => useAppStore.getState().set({ sheet: v });
   const trip = useTripOpen();
   const riding = useRiding();
@@ -129,10 +131,19 @@ export function App() {
   const sections = useAppStore((s) => s.tab === 'gpx' || (s.tab === 'planner' && s.activeRoute?.kind !== 'gpx' && (s.planDetails || s.selectedSectionId !== null)));
   const panelKey = riding ? 'ride' : trip ? 'trip' : tab;
   const panelRef = usePanelFocus(panelKey);
+  // whatever was opened belongs to the panel: show it
+  const shownPanel = useRef(panelKey);
+  useEffect(() => {
+    if (shownPanel.current === panelKey) return;
+    shownPanel.current = panelKey;
+    useAppStore.getState().set({ sidebarOpen: true });
+  }, [panelKey]);
   useEffect(() => {
     if (riding) return; // the ride panel sets its own height
     // keep the map's bottom controls (scale, attribution) above the sheet; a full one leaves no room
     document.documentElement.style.setProperty('--bce-sheet-peek', sheet === 'half' ? halfHeight : `${peekHeight}px`);
+    // the same for boxes that open over the map: a percentage would be of their own parent
+    document.documentElement.style.setProperty('--bce-sheet-height', sheet === 'half' ? halfHeight.replace('%', 'dvh') : `${peekHeight}px`);
   }, [peekHeight, halfHeight, sheet, riding]);
   const drop = useWindowDrop();
   useSharedPlanImport();
@@ -163,7 +174,7 @@ export function App() {
       {drop.dragging && <DropOverlay />}
       {desktop ? (
         <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
-          <Box component="aside" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
+          <Box component="aside" id="sidebar" data-testid="sidebar" sx={{ width: sidebarWidth, flexShrink: 0, position: 'relative', borderRight: '1px solid', borderColor: 'divider', display: sidebarOpen ? 'flex' : 'none', flexDirection: 'column', bgcolor: 'background.paper' }}>
             {trip && !riding ? <TripHeader /> : !trip && tab !== 'map' && <Header tab={tab} />}
             <Box key={panelKey} ref={panelRef} tabIndex={-1} id="sidebar-panel" sx={{ flex: 1, overflow: 'auto', '&:focus': { outline: 'none' } }}>
               {riding ? <RidePanel /> : trip ? <TripPanel /> : <PanelContent tab={tab} />}
@@ -173,6 +184,7 @@ export function App() {
           <Box component="main" sx={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <Box sx={{ flex: 1, position: 'relative', minHeight: 0 }}>
               <MapView />
+              <SidebarToggle />
             </Box>
             {riding ? null : trip ? <TripProfilePanel /> : sections && <AnalysisPanel />}
           </Box>

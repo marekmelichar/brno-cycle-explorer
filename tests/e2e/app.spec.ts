@@ -344,6 +344,35 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect(page.getByTestId('gpx-name')).toHaveText('Rullerovo nábřeží – Riviéra');
   });
 
+  test('side panel and legend can be put away, aerial basemap', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    const width = async () => (await page.getByTestId('map-container').boundingBox())!.width;
+    const before = await width();
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.getByTestId('sidebar')).toBeHidden();
+    await expect.poll(width).toBeGreaterThan(before + 300);
+    // it is remembered, and opening something brings it back
+    await page.reload();
+    await expect(page.getByTestId('sidebar')).toBeHidden();
+    await page.getByTestId('menu-button').click();
+    await expect(page.getByTestId('map-legend')).toBeVisible();
+    await expect(page.getByTestId('legend-toggle')).toHaveCount(0);
+
+    await page.getByTestId('basemap-select').click();
+    await page.getByRole('option', { name: /ČÚZK/ }).click();
+    await page.waitForFunction(() => (window as any).__bceMap.getLayer('aerial') && (window as any).__bceMap.isSourceLoaded('bce-aerial'), null, { timeout: 60_000 });
+    await page.screenshot({ path: 'tests/screenshots/desktop-aerial.png' });
+
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('legend-toggle').click();
+    await expect(page.getByTestId('legend-card')).toContainText('Oddělená cyklostezka');
+    await page.getByTestId('legend-toggle').click();
+    await expect(page.getByTestId('legend-card')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('noise map layer and weather chip', async ({ page }) => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');
@@ -353,6 +382,8 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.getByTestId('weather-chip').click();
     await expect(page.getByTestId('weather-panel')).toContainText('MET Norway');
     expect(await page.getByTestId('weather-panel').locator('tr').count()).toBeGreaterThanOrEqual(6);
+    await page.getByTestId('weather-days').click();
+    expect(await page.getByTestId('weather-days-table').locator('tr').count()).toBeGreaterThanOrEqual(5);
     await page.getByTestId('weather-chip').click();
 
     // noise map: off by default, switch in the map layers panel; tiles from our API render polygons
