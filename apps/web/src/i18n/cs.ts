@@ -186,6 +186,7 @@ export const cs = {
     geocoder_failed: "Vyhledávání selhalo",
     query_length: "Zadejte 3 až 200 znaků.",
     data_unavailable: "Data o cyklistické infrastruktuře se nepodařilo stáhnout z ArcGIS služby města.",
+    too_many: "Příliš mnoho požadavků najednou. Zkus to za chvíli.",
     import_invalid: "Soubor není platný GeoJSON s liniemi.",
   },
   search: {
@@ -466,7 +467,7 @@ export const cs = {
     imported: "GeoJSON byl importován. Data jsou označena jako importovaná, nikoli oficiální.",
     importFailed: "Import selhal: {{msg}}",
     retry: "Znovu",
-    noData: "Data o cyklistické infrastruktuře nejsou k dispozici{{reason}} Aplikace nenahrazuje chybějící data vymyšlenými údaji – zkuste obnovit data nebo importovat GeoJSON.",
+    noData: "Data o cyklistické infrastruktuře nejsou k dispozici{{reason}} Aplikace nenahrazuje chybějící data vymyšlenými údaji – zkuste obnovit data.",
     lastFailed: "Poslední aktualizace selhala ({{msg}}). Zobrazena jsou data z {{when}}.",
     source: "Zdroj",
     features: "Prvků",

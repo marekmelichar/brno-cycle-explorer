@@ -52,8 +52,8 @@ await stairs.init(config.stairsRefreshDays);
 await noise.init(config.noiseRefreshDays);
 await cycle.init(config.cycleTilesRefreshHours);
 if (cycle.available) {
-  // look every hour; the service asks for a new archive only when the last successful check is old
-  setInterval(() => cycle.refreshIfStale(config.cycleTilesRefreshHours), 3.6e6).unref();
+  // the service asks for a new archive only when the last successful check is old enough
+  setInterval(() => cycle.refreshIfStale(config.cycleTilesRefreshHours), 10 * 60_000).unref();
 }
 if (stairs.available) {
   // check daily; the service refreshes only data older than STAIRS_REFRESH_DAYS

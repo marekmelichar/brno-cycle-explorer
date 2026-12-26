@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../app';
+import { limited } from './limits';
 
-export function registerGeocodeRoutes(app: FastifyInstance, { geocoder }: AppDeps) {
-  app.get<{ Querystring: { lat?: string; lon?: string } }>('/api/geocode/reverse', async (req, reply) => {
+export function registerGeocodeRoutes(app: FastifyInstance, { config, geocoder }: AppDeps) {
+  const limit = { config: limited(config.geocodeLimitPerMinute) };
+  app.get<{ Querystring: { lat?: string; lon?: string } }>('/api/geocode/reverse', limit, async (req, reply) => {
     if (!geocoder) {
       reply.status(503);
       return { error: 'Vyhledávání adres není nakonfigurováno.', code: 'geocoder_disabled' };
@@ -21,7 +23,7 @@ export function registerGeocodeRoutes(app: FastifyInstance, { geocoder }: AppDep
     }
   });
 
-  app.get<{ Querystring: { q?: string; viewbox?: string; lang?: string } }>('/api/geocode', async (req, reply) => {
+  app.get<{ Querystring: { q?: string; viewbox?: string; lang?: string } }>('/api/geocode', limit, async (req, reply) => {
     if (!geocoder) {
       reply.status(503);
       return { error: 'Vyhledávání adres není nakonfigurováno.', code: 'geocoder_disabled' };

@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppDeps } from '../app';
+import { REFRESH_LIMIT } from './limits';
 
-export function registerInfrastructureRoutes(app: FastifyInstance, { infrastructure }: AppDeps) {
+export function registerInfrastructureRoutes(app: FastifyInstance, { config, infrastructure }: AppDeps) {
   app.get('/api/infrastructure', async (_req, reply) => {
     await infrastructure.waitForData(60000);
     reply.header('Cache-Control', 'no-cache');
@@ -10,7 +11,7 @@ export function registerInfrastructureRoutes(app: FastifyInstance, { infrastruct
 
   app.get('/api/infrastructure/meta', async () => infrastructure.getMeta());
 
-  app.post('/api/infrastructure/refresh', async (_req, reply) => {
+  app.post('/api/infrastructure/refresh', { config: REFRESH_LIMIT }, async (_req, reply) => {
     try {
       await infrastructure.refresh();
       return infrastructure.get();
@@ -20,6 +21,8 @@ export function registerInfrastructureRoutes(app: FastifyInstance, { infrastruct
     }
   });
 
+  // It replaces the data for everybody and there is no sign-in, so it is off unless asked for.
+  if (!config.dataImport) return;
   app.post('/api/infrastructure/import', async (req, reply) => {
     try {
       await infrastructure.importGeoJson(req.body);

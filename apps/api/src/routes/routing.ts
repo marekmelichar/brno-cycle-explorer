@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { PassThrough } from 'node:stream';
 import { LOOP_STREAM, type LoopLine, type RouteCandidate, type RouteRequest } from '@bce/shared';
 import type { AppDeps } from '../app';
+import { limited } from './limits';
 import { RoutingError } from '../adapters/routing/types';
 
 const schema = {
@@ -24,8 +25,8 @@ const schema = {
   },
 } as const;
 
-export function registerRoutingRoutes(app: FastifyInstance, { routing, noise }: AppDeps) {
-  app.post<{ Body: RouteRequest }>('/api/route', { schema }, async (req, reply) => {
+export function registerRoutingRoutes(app: FastifyInstance, { config, routing, noise }: AppDeps) {
+  app.post<{ Body: RouteRequest }>('/api/route', { schema, config: limited(config.routeLimitPerMinute) }, async (req, reply) => {
     const loop = !!req.body.roundTrip && !!req.body.targetDistance;
     if (req.body.waypoints.length < 2 && !loop) {
       reply.status(400);

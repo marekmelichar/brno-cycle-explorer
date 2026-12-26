@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
+    "@fastify/rate-limit": "^11.3.0",
     "fastify": "^5.12.8",
     "geojson-vt": "^4.0.3",
     "pino": "^10.4.0",

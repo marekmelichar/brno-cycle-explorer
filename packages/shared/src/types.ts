@@ -138,6 +138,8 @@ export interface AppConfig {
   geocoding: { provider: string; available: boolean; attribution: string };
   /** Stairs finder (OSM via Overpass). */
   stairs: { available: boolean };
+  /** The city data can be replaced by a GeoJSON file (DATA_IMPORT). */
+  dataImport: boolean;
   infrastructureSource: string;
 }
 

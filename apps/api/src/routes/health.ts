@@ -49,6 +49,7 @@ export function registerHealthRoutes(app: FastifyInstance, { config, infrastruct
     },
     geocoding: { provider: geocoder ? 'nominatim' : 'none', available: !!geocoder, attribution: geocoder?.attribution ?? '' },
     stairs: { available: stairs.available },
+    dataImport: config.dataImport,
     infrastructureSource: config.arcgisLayerUrl,
   }));
 }

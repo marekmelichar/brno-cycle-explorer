@@ -188,6 +188,7 @@ export const en: Messages = {
     geocoder_failed: "Search failed",
     query_length: "Enter 3 to 200 characters.",
     data_unavailable: "Could not download the cycling infrastructure data from the city ArcGIS service.",
+    too_many: "Too many requests at once. Try again in a moment.",
     import_invalid: "The file is not valid GeoJSON with lines.",
   },
   search: {
@@ -468,7 +469,7 @@ export const en: Messages = {
     imported: "GeoJSON imported. The data is marked as imported, not official.",
     importFailed: "Import failed: {{msg}}",
     retry: "Retry",
-    noData: "Cycling infrastructure data is not available{{reason}} The app never replaces missing data with invented data; try refreshing the data or importing GeoJSON.",
+    noData: "Cycling infrastructure data is not available{{reason}} The app never replaces missing data with invented data; try refreshing the data.",
     lastFailed: "The last update failed ({{msg}}). Showing data from {{when}}.",
     source: "Source",
     features: "Features",

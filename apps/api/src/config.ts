@@ -22,6 +22,11 @@ export interface ApiConfig {
   geocoderUserAgent: string;
   geocoderEnabled: boolean;
   corsOrigin: string | boolean;
+  /** Lets anyone who reaches the API replace the city data by hand: only for private instances. */
+  dataImport: boolean;
+  /** Requests per minute from one address; 0 = no limit. */
+  routeLimitPerMinute: number;
+  geocodeLimitPerMinute: number;
   /** Overpass endpoints tried in order (first that answers wins); empty = stairs finder off. */
   overpassUrls: string[];
   overpassTimeoutMs: number;
@@ -142,13 +147,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     stairsBbox: parseBbox(env.STAIRS_BBOX) ?? [16.45, 49.12, 16.75, 49.3],
     stairsRefreshDays: num(env.STAIRS_REFRESH_DAYS, 7),
     corsOrigin: cors === undefined || cors === '' ? true : cors === 'false' ? false : cors,
+    dataImport: env.DATA_IMPORT === 'true',
+    routeLimitPerMinute: Math.max(0, num(env.ROUTE_LIMIT_PER_MINUTE, 30)),
+    geocodeLimitPerMinute: Math.max(0, num(env.GEOCODE_LIMIT_PER_MINUTE, 60)),
     basemaps,
     defaultBasemap: env.DEFAULT_BASEMAP && basemaps.some((b) => b.id === env.DEFAULT_BASEMAP) ? env.DEFAULT_BASEMAP : basemaps[0].id,
     terrain: parseTerrain(env),
     noiseLayerUrl: off(env.NOISE_LAYER_URL, DEFAULT_NOISE_URL).replace(/\/$/, ''),
     noiseRefreshDays: num(env.NOISE_REFRESH_DAYS, 30),
     cycleTilesUrl: off(env.CYCLE_TILES_URL, DEFAULT_CYCLE_TILES_URL),
-    cycleTilesRefreshHours: Math.max(1, num(env.CYCLE_TILES_REFRESH_HOURS, 24)),
+    cycleTilesRefreshHours: Math.max(1, num(env.CYCLE_TILES_REFRESH_HOURS, 1)),
     weatherUrl: off(env.WEATHER_URL, DEFAULT_WEATHER_URL),
     weatherUserAgent: env.WEATHER_USER_AGENT ?? env.GEOCODER_USER_AGENT ?? 'BrnoCycleExplorer/1.0 (self-hosted open-source app)',
     trafficJamsUrl: off(env.TRAFFIC_JAMS_URL, DEFAULT_TRAFFIC_JAMS_URL).replace(/\/$/, ''),

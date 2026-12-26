@@ -19,7 +19,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { CATEGORY_ORDER, categoryDescription, categoryLabel, unmatchedLabel, type InfraCategory } from '@bce/shared';
 import { useI18n } from '../../i18n';
 import { apiErrorText } from '../../services/api';
-import { useDatasetStats, useImportInfrastructure, useInfrastructure, useRefreshInfrastructure } from '../../hooks/data';
+import { useAppConfig, useDatasetStats, useImportInfrastructure, useInfrastructure, useRefreshInfrastructure } from '../../hooks/data';
 import { routeColorModeOf, useAppStore } from '../../store/useAppStore';
 import { fmtDate, fmtDateTime, fmtInt, fmtKm } from '../../services/format';
 import { SwitchRow } from '../../components/SwitchRow';
@@ -30,6 +30,7 @@ export function DataStatus() {
   const { data, isLoading, error, refetch } = useInfrastructure();
   const refresh = useRefreshInfrastructure();
   const imp = useImportInfrastructure();
+  const canImport = !!useAppConfig().data?.dataImport;
   const notify = useNotify();
   const { t, lang } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -100,22 +101,26 @@ export function DataStatus() {
         >
           {t('infra.refresh')}
         </Button>
-        <Tooltip title={t('infra.importTip')}>
-          <Button variant="text" startIcon={<UploadFileIcon />} onClick={() => fileRef.current?.click()} disabled={imp.isPending}>
-            {t('infra.import')}
-          </Button>
-        </Tooltip>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".geojson,.json,application/geo+json,application/json"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onImport(f);
-            e.target.value = '';
-          }}
-        />
+        {canImport && (
+          <>
+            <Tooltip title={t('infra.importTip')}>
+              <Button variant="text" startIcon={<UploadFileIcon />} data-testid="infra-import" onClick={() => fileRef.current?.click()} disabled={imp.isPending}>
+                {t('infra.import')}
+              </Button>
+            </Tooltip>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".geojson,.json,application/geo+json,application/json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onImport(f);
+                e.target.value = '';
+              }}
+            />
+          </>
+        )}
       </Stack>
     </Box>
   );

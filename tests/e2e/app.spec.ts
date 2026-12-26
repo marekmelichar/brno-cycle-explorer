@@ -46,8 +46,11 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(px.dominantShare, 'map is not a blank/uniform image').toBeLessThan(0.6);
 
     // 7: official infrastructure overlay is loaded
-    await openMenu(page);
+    await openLayers(page);
     await expect(page.getByTestId('feature-count')).toContainText(/\d{3}/);
+    // replacing the city data by hand is offered only where the server allows it (DATA_IMPORT)
+    const { dataImport } = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
+    await expect(page.getByTestId('infra-import')).toHaveCount(dataImport ? 1 : 0);
     expect(counts['bce-infra'] ?? 0).toBeGreaterThan(100);
 
     // click a real infrastructure feature → original attributes shown
