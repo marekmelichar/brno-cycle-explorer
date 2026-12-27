@@ -3,7 +3,6 @@ import { Box, ButtonBase, CircularProgress, ClickAwayListener, Paper, ToggleButt
 import ClearIcon from '@mui/icons-material/WbSunnyOutlined';
 import NightIcon from '@mui/icons-material/BedtimeOutlined';
 import CloudIcon from '@mui/icons-material/CloudOutlined';
-import RainIcon from '@mui/icons-material/UmbrellaOutlined';
 import SnowIcon from '@mui/icons-material/AcUnit';
 import StormIcon from '@mui/icons-material/BoltOutlined';
 import NavigationIcon from '@mui/icons-material/Navigation';
@@ -13,17 +12,19 @@ import { useWeather } from '../../hooks/useWeather';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
 import { fromTop } from '../../theme';
+import { RainIcon, SleetIcon } from './weatherIcons';
 
 /** Below this the wind hardly matters on a bike (≈ 7 km/h). */
 const CALM_MS = 2;
 
-const SIGNS = { storm: StormIcon, snow: SnowIcon, rain: RainIcon, cloud: CloudIcon, night: NightIcon, sun: ClearIcon };
+const SIGNS = { storm: StormIcon, snow: SnowIcon, sleet: SleetIcon, rain: RainIcon, cloud: CloudIcon, night: NightIcon, sun: ClearIcon };
 
 /** MET Norway symbol code → sign (the code family is enough; day/night matters only for a clear sky). */
 export function weatherSign(symbol: string | null): keyof typeof SIGNS | null {
   if (!symbol) return null;
   if (symbol.includes('thunder')) return 'storm';
-  if (/snow|sleet/.test(symbol)) return 'snow';
+  if (symbol.includes('sleet')) return 'sleet';
+  if (symbol.includes('snow')) return 'snow';
   if (symbol.includes('rain')) return 'rain';
   if (/cloudy|fog/.test(symbol)) return 'cloud';
   if (/^(fair|clearsky)/.test(symbol)) return symbol.endsWith('_night') ? 'night' : 'sun';
