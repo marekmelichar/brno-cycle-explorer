@@ -381,9 +381,16 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect(page.getByTestId('weather-chip')).toContainText('°', { timeout: 30_000 });
     await page.getByTestId('weather-chip').click();
     await expect(page.getByTestId('weather-panel')).toContainText('MET Norway');
-    expect(await page.getByTestId('weather-panel').locator('tr').count()).toBeGreaterThanOrEqual(6);
+    expect(await page.getByTestId('weather-panel').locator('tr').count()).toBeGreaterThanOrEqual(20);
     await page.getByTestId('weather-days').click();
     expect(await page.getByTestId('weather-days-table').locator('tr').count()).toBeGreaterThanOrEqual(5);
+    // the nearest days open to show their hours, one at a time
+    const day = page.getByTestId('weather-day').last();
+    await day.click();
+    await expect(day).toHaveAttribute('aria-expanded', 'true');
+    expect(await page.getByTestId('weather-day-hours').locator('tr').count()).toBeGreaterThanOrEqual(2);
+    await day.click();
+    await expect(page.getByTestId('weather-day-hours')).toHaveCount(0);
     await page.getByTestId('weather-chip').click();
 
     // noise map: off by default, switch in the map layers panel; tiles from our API render polygons

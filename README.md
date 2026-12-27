@@ -43,12 +43,13 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     screen (Android, desktop Chrome; on iPhones it explains the way through the share menu). It still
     needs a connection.
   - **Mapa a nástroje** (map and tools): three map modes, *Do práce* (city infrastructure), *Výlet*
-    (marked routes and stops) and *Šotolina* (surface), with a legend of just what the mode shows;
+    (marked routes and stops) and *Gravel* (surface), with a legend of just what the mode shows;
     every layer one by one, transparency and the data status folded under "Další vrstvy"; the tools
     (GPX analysis, stairs, statistics, settings); day or night, basemap and place search.
   - **More room for the map**: on a computer the handle on the left edge of the map hides the side panel;
     opening something in it brings it back. The *Legenda* button shows the legend right on the map. Both
     are remembered in the browser.
+    The magnifier next to it appears when a layer that is on needs a closer look; it says which and zooms in.
   - **Aerial basemap** (*Letecká*): orthophotos by ČÚZK (Czech Republic only) under the names of the map; routes
     and layers stay on top. The photos load straight from ČÚZK and are not kept for offline use.
 - **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
@@ -115,10 +116,11 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   feeds, as a switchable layer refreshed every 2 minutes. Implausible reports (short delays on
   quiet streets, parking lots, repeated reports of the same spot) are filtered out on the server;
   no requests are made while the layer is off or the tab is hidden.
-- **Weather for the days ahead**: the panel of the weather chip switches between the next 12 hours and
-  about 9 days: temperatures, strongest wind and rain between 6:00 and 21:00.
+- **Weather for the days ahead**: the panel of the weather chip switches between the next 24 hours and
+  about 9 days: temperatures, strongest wind and rain between 6:00 and 21:00. The nearest
+  days (about two and a half, as far as the forecast goes by hours) open to show their hours.
 - **Weather and wind**: a chip on the map with the temperature, wind and rain from MET Norway,
-  the next 12 hours on click, and how many km of the active route go into, across or with the wind.
+  the next 24 hours on click, and how many km of the active route go into, across or with the wind.
 - **GPX analysis**: drag-and-drop or a file picker. Handles tracks and routes with several
   segments and skips corrupted points. Distance is geodesic (haversine). Climb and descent use
   hysteresis, and a reliability flag is shown. Every route section is coloured by its category and

@@ -27,6 +27,7 @@ export function LegendCard() {
         sx={{
           height: { xs: 44, md: 40 },
           minWidth: 44,
+          flexShrink: 0,
           px: 1.25,
           gap: 1,
           fontFamily: FONT,
@@ -48,7 +49,7 @@ export function LegendCard() {
       component="section"
       aria-label={t('menu.legend')}
       data-testid="legend-card"
-      sx={{ width: 300, maxWidth: '100%', borderRadius: '2px', border: '1px solid var(--bce-edge)', boxShadow: 'none', display: 'flex', flexDirection: 'column', maxHeight: { xs: 'max(160px, calc(100dvh - var(--bce-sheet-height, 0px) - 120px))', md: 'min(60vh, 560px)' } }}
+      sx={{ width: 300, minWidth: 0, maxWidth: '100%', borderRadius: '2px', border: '1px solid var(--bce-edge)', boxShadow: 'none', display: 'flex', flexDirection: 'column', maxHeight: { xs: 'max(160px, calc(100dvh - var(--bce-sheet-height, 0px) - 120px))', md: 'min(60vh, 560px)' } }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', pl: 1.5, flexShrink: 0 }}>
         <Typography component="h2" sx={{ flex: 1, fontFamily: FONT_HEAD, fontWeight: 700, fontSize: 21, lineHeight: 1 }}>{t('menu.legend')}</Typography>
