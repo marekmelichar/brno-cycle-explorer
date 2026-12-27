@@ -139,7 +139,7 @@ export const cs = {
     time: "jízdy bez zastávek",
     asl: "{{m}} m n. m.",
     refs: "Značené trasy: {{refs}}",
-    surface: { paved: "zpevněný povrch", gravel: "šotolina", rough: "hrubý nebo měkký povrch", unknown: "neurčeno" },
+    surface: { paved: "zpevněný povrch", gravel: "gravel", rough: "hrubý nebo měkký povrch", unknown: "neurčeno" },
     kind: { water: "voda", restaurant: "restaurace", cafe: "kavárna", pub: "hospoda", bike_shop: "cykloservis nebo prodejna", repair: "stojan s nářadím" },
     stops: "Zastávky na trase",
     start: "Start",
@@ -911,7 +911,7 @@ export const cs = {
     mtb: "trasa pro horská kola",
     network: { icn: "mezinárodní", ncn: "dálková", rcn: "regionální", lcn: "místní" },
     surfaceTitle: "Povrch cesty",
-    surfaceClass: { paved: "Zpevněný", gravel: "Šotolina", rough: "Hrubý nebo měkký", unknown: "Neurčený nebo není v OSM" },
+    surfaceClass: { paved: "Zpevněný", gravel: "Gravel", rough: "Hrubý nebo měkký", unknown: "Neurčený nebo není v OSM" },
     surface: "Povrch",
     smoothness: "Sjízdnost",
     smoothnessValue: {

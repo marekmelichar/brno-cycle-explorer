@@ -185,7 +185,7 @@ test.describe('cycling overlay (OSM)', () => {
     await expect(page.getByTestId('cycle-poi-filter')).toBeVisible();
     await page.getByTestId('mode-gravel').click();
     await expect(legend.getByRole('listitem')).toHaveCount(4);
-    await expect(legend).toContainText('Šotolina');
+    await expect(legend).toContainText('Gravel');
     await expect(page.getByTestId('cycle-poi-filter')).toHaveCount(0);
   });
 
