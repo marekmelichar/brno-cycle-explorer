@@ -248,6 +248,8 @@ export interface WeatherDay {
   /** mm in total */
   precipitation: number | null;
   symbol: string | null;
+  /** The hours the day is summed up from; only for days with a forecast for every hour. */
+  hours?: WeatherStep[];
 }
 
 export interface WeatherResponse {

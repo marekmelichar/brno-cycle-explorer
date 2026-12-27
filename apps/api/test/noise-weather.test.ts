@@ -144,7 +144,11 @@ describe('weather service', () => {
       six('2026-12-27T12:00:00Z', 6, 7, 1.1, 'lightrain'),
       six('2026-12-27T18:00:00Z', 2, 3, 8, 'heavyrain'), // 19 to 1: the night
     ] } }, [16.6, 49.2]);
-    expect(dailyForecast(steps, Date.parse('2026-12-26T01:00:00Z'))).toEqual([
+    const days = dailyForecast(steps, Date.parse('2026-12-26T01:00:00Z'));
+    // hours only where the forecast has them
+    expect(days.map((d) => d.hours?.map((h) => h.time.slice(11, 13)))).toEqual([['08', '12', '13'], undefined]);
+    expect(days[0].hours![0]).toEqual({ time: '2026-12-26T08:00:00Z', temperature: 1, windSpeed: 3, windFrom: null, precipitation: 0, symbol: 'cloudy' });
+    expect(days.map(({ hours: _h, ...d }) => d)).toEqual([
       { date: '2026-12-26', low: 1, high: 4, wind: 5, precipitation: 0.3, symbol: 'fair_day' },
       { date: '2026-12-27', low: 0, high: 6, wind: 7, precipitation: 1.5, symbol: 'lightrain' },
     ]);

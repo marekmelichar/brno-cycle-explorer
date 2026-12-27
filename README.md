@@ -117,7 +117,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   quiet streets, parking lots, repeated reports of the same spot) are filtered out on the server;
   no requests are made while the layer is off or the tab is hidden.
 - **Weather for the days ahead**: the panel of the weather chip switches between the next 24 hours and
-  about 9 days: temperatures, strongest wind and rain between 6:00 and 21:00.
+  about 9 days: temperatures, strongest wind and rain between 6:00 and 21:00. The nearest
+  days (about two and a half, as far as the forecast goes by hours) open to show their hours.
 - **Weather and wind**: a chip on the map with the temperature, wind and rain from MET Norway,
   the next 24 hours on click, and how many km of the active route go into, across or with the wind.
 - **GPX analysis**: drag-and-drop or a file picker. Handles tracks and routes with several

@@ -160,6 +160,7 @@ export function dailyForecast(steps: ForecastStep[], now: number): WeatherDay[] 
       wind: winds.length ? Math.max(...winds) : null,
       precipitation: rain.length ? Math.round(total * 10) / 10 : null,
       symbol: (rainy.find((s) => s.symbol?.includes('thunder')) ?? (total >= 0.5 ? wettest : noon)).symbol,
+      ...(list.length > 1 && list.every((s) => s.span === 1) ? { hours: list.map(({ span: _s, hour: _h, ...step }) => step) } : {}),
     });
   }
   return out;

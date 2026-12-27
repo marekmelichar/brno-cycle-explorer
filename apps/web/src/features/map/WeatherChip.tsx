@@ -5,6 +5,7 @@ import NightIcon from '@mui/icons-material/BedtimeOutlined';
 import CloudIcon from '@mui/icons-material/CloudOutlined';
 import SnowIcon from '@mui/icons-material/AcUnit';
 import StormIcon from '@mui/icons-material/BoltOutlined';
+import ExpandIcon from '@mui/icons-material/ExpandMore';
 import NavigationIcon from '@mui/icons-material/Navigation';
 import { windExposure } from '@bce/geo';
 import type { LngLat, WeatherDay, WeatherStep } from '@bce/shared';
@@ -45,9 +46,29 @@ function WindArrow({ from, size = 14 }: { from: number; size?: number }) {
 
 const fmtTemp = (v: number | null) => (v === null ? '–' : `${Math.round(v)}°`);
 
-/** Outlook by days: what the weather is like at the time one rides. */
+const fmt1 = (v: number | null, locale: string) => (v === null ? '–' : v.toLocaleString(locale, { maximumFractionDigits: 1 }));
+
+function HourRow({ step: h, locale }: { step: WeatherStep; locale: string }) {
+  const rain = (h.precipitation ?? 0) > 0;
+  return (
+    <tr>
+      <td>{new Date(h.time).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</td>
+      <td aria-label={h.symbol ?? undefined}><Sign symbol={h.symbol} size={15} /></td>
+      <td style={{ textAlign: 'right' }}>{fmtTemp(h.temperature)}</td>
+      <td style={{ textAlign: 'right' }}>
+        {h.windFrom !== null && <WindArrow from={h.windFrom} size={12} />} {fmt1(h.windSpeed, locale)}
+      </td>
+      <td style={{ textAlign: 'right', color: rain ? 'var(--bce-rain)' : undefined }}>{rain ? `${fmt1(h.precipitation, locale)} mm` : ''}</td>
+    </tr>
+  );
+}
+
+const HOUR_TABLE = { width: '100%', borderCollapse: 'collapse', fontSize: 12, fontVariantNumeric: 'tabular-nums', '& td': { py: 0.25 } } as const;
+
+/** Outlook by days: what the weather is like at the time one rides. The nearest days open to show their hours. */
 function Days({ days, locale }: { days: WeatherDay[]; locale: string }) {
   const { t } = useI18n();
+  const [opened, setOpened] = useState<string | null>(null);
   const name = (date: string) => {
     const [y, m, d] = date.split('-').map(Number);
     const day = new Date(y, m - 1, d);
@@ -59,13 +80,32 @@ function Days({ days, locale }: { days: WeatherDay[]; locale: string }) {
       <Box component="table" data-testid="weather-days-table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, fontVariantNumeric: 'tabular-nums', '& td, & th': { py: 0.6, px: 0.25, textAlign: 'right', fontWeight: 400 }, '& tr + tr': { borderTop: '1px solid', borderColor: 'divider' }, '& th': { textAlign: 'left', whiteSpace: 'nowrap' } }}>
         <tbody>
           {days.map((d) => (
-            <tr key={d.date}>
-              <th scope="row">{name(d.date)}</th>
+            <Fragment key={d.date}>
+            <Box component="tr" onClick={d.hours && (() => setOpened(opened === d.date ? null : d.date))} sx={d.hours && { cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}>
+              <th scope="row">
+                {/* the click bubbles to the row */}
+                {d.hours ? (
+                  <ButtonBase aria-expanded={opened === d.date} aria-controls={`weather-${d.date}`} data-testid="weather-day" sx={{ font: 'inherit', fontWeight: 600, minHeight: { xs: 44, md: 30 }, justifyContent: 'flex-start', '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'secondary.main' } }}>
+                    {name(d.date)}
+                  </ButtonBase>
+                ) : name(d.date)}
+              </th>
               <td><Sign symbol={d.symbol} size={18} /></td>
               <td style={{ whiteSpace: 'nowrap' }}>{fmtTemp(d.low)} / <b>{fmtTemp(d.high)}</b></td>
               <td style={{ whiteSpace: 'nowrap' }}>{d.wind === null ? '–' : `${Math.round(d.wind)} m/s`}</td>
               <td style={{ whiteSpace: 'nowrap', minWidth: 56, color: 'var(--bce-rain)' }}>{(d.precipitation ?? 0) > 0 ? `${nf(d.precipitation!)} mm` : ''}</td>
-            </tr>
+              <Box component="td" sx={{ width: 22 }}>{d.hours && <ExpandIcon sx={{ fontSize: 20, display: 'block', ml: 'auto', transform: opened === d.date ? 'rotate(180deg)' : undefined }} aria-hidden="true" />}</Box>
+            </Box>
+            {d.hours && opened === d.date && (
+              <tr id={`weather-${d.date}`} data-testid="weather-day-hours">
+                <Box component="td" colSpan={6} sx={{ bgcolor: 'action.hover' }}>
+                  <Box component="table" sx={{ ...HOUR_TABLE, '& tr + tr': { borderTop: 0 }, '& td': { py: '2px !important', px: '6px !important' }, '& td:first-of-type, & td:nth-of-type(2)': { textAlign: 'left' } }}>
+                    <tbody>{d.hours.map((h) => <HourRow key={h.time} step={h} locale={locale} />)}</tbody>
+                  </Box>
+                </Box>
+              </tr>
+            )}
+            </Fragment>
           ))}
         </tbody>
       </Box>
@@ -94,9 +134,8 @@ export function WeatherChip({ center }: { center: LngLat }) {
   if (q.isError && !q.data) return null;
 
   const locale = lang === 'cs' ? 'cs-CZ' : 'en-GB';
-  const hour = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const km = (m: number) => (m / 1000).toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-  const ms = (v: number | null) => (v === null ? '–' : v.toLocaleString(locale, { maximumFractionDigits: 1 }));
+  const ms = (v: number | null) => fmt1(v, locale);
   const days = q.data?.days ?? [];
   const byDays = view === 'days' && days.length > 1;
   const rainSoon = q.data?.hours.slice(0, 3).some((h) => (h.precipitation ?? 0) >= 0.2);
@@ -165,24 +204,14 @@ export function WeatherChip({ center }: { center: LngLat }) {
                 {t('weather.calm')}
               </Typography>
             ) : null}
-            <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontVariantNumeric: 'tabular-nums', '& td': { py: 0.25 } }}>
+            <Box component="table" sx={HOUR_TABLE}>
               <tbody>
                 {q.data.hours.map((h, i) => (
                   <Fragment key={h.time}>
                   {i > 0 && new Date(h.time).getHours() === 0 && (
                     <tr><th colSpan={5} scope="rowgroup" style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0 2px' }}>{new Date(h.time).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'numeric' })}</th></tr>
                   )}
-                  <tr>
-                    <td>{hour(h.time)}</td>
-                    <td aria-label={h.symbol ?? undefined}><Sign symbol={h.symbol} size={15} /></td>
-                    <td style={{ textAlign: 'right' }}>{fmtTemp(h.temperature)}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      {h.windFrom !== null && <WindArrow from={h.windFrom} size={12} />} {ms(h.windSpeed)}
-                    </td>
-                    <td style={{ textAlign: 'right', color: (h.precipitation ?? 0) > 0 ? 'var(--bce-rain)' : undefined }}>
-                      {(h.precipitation ?? 0) > 0 ? `${ms(h.precipitation)} mm` : ''}
-                    </td>
-                  </tr>
+                  <HourRow step={h} locale={locale} />
                   </Fragment>
                 ))}
               </tbody>
