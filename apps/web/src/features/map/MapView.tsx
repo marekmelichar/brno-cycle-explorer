@@ -23,6 +23,7 @@ import { BLANK_STYLE, EMPTY_FC, INFRA_HOVER_DIM, INFRA_LAYER_IDS, INFRA_SELECT_D
 import { HILLSHADE_LAYER, NOISE_LAYER, NOISE_MIN_ZOOM, TERRAIN_PITCH, TRAFFIC_INCIDENTS_LAYER, TRAFFIC_INCIDENTS_SOURCE, TRAFFIC_JAMS_LAYER, TRAFFIC_JAMS_SOURCE, addNoiseLayer, addTerrainLayers, addTrafficIncidentLayer, addTrafficJamLayer, lineHalo, styleForBasemap, terrainSpec } from './basemapStyle';
 import { CYCLE_SOURCE, applyCycleLayers, cycleLinesAt, cyclePoiAt, retryCycleTiles } from './cycleLayers';
 import { CycleInspector } from './CycleInspector';
+import { CycleHint } from './CycleHint';
 import { CycleNotice } from './CycleNotice';
 import { resolveBasemap } from './basemaps';
 import { MenuButton } from './MenuButton';
@@ -859,7 +860,10 @@ export function MapView() {
           <MenuButton />
           {config?.weather.available && <WeatherChip center={weatherAt} />}
           <LegendStack>
-            <LegendCard />
+            <Box style={{ pointerEvents: 'none' }} sx={{ display: 'flex', flexWrap: { md: 'wrap' }, alignItems: { xs: 'flex-start', md: 'flex-end' }, gap: 1, maxWidth: '100%', '& > *': { pointerEvents: 'auto' } }}>
+              <LegendCard />
+              {config?.cycle.available && config.cycle.ready && !cycleFailed && <CycleHint zoom={zoom} onZoom={(z) => mapRef.current?.easeTo({ zoom: z + 0.2 })} />}
+            </Box>
             {routeColorMode === 'slope' && hasRoute && <SlopeLegend query={slope} />}
             {routeColorMode === 'noise' && hasRoute && <RouteNoiseLegend query={noise} />}
             {showNoise && config?.noise.available && <NoiseMapLegend zoomedOut={zoom < NOISE_MIN_ZOOM} />}
@@ -867,7 +871,6 @@ export function MapView() {
             {config?.cycle.available && (
               <CycleNotice
                 cfg={config.cycle}
-                zoom={zoom}
                 failed={cycleFailed}
                 onRetry={() => mapRef.current && retryCycleTiles(mapRef.current)}
               />

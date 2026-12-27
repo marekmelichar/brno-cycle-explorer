@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Box, ButtonBase, CircularProgress, ClickAwayListener, Paper, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import ClearIcon from '@mui/icons-material/WbSunnyOutlined';
 import NightIcon from '@mui/icons-material/BedtimeOutlined';
@@ -75,7 +75,7 @@ function Days({ days, locale }: { days: WeatherDay[]; locale: string }) {
 }
 
 /**
- * Weather chip in the top-left corner of the map: now, and on click the next 12 hours or the days ahead, plus how much
+ * Weather chip in the top-left corner of the map: now, and on click the next 24 hours or the days ahead, plus how much
  * of the active route goes into the wind. Location = the route start, otherwise the map centre
  * (on a ~5 km grid, so panning around town does not refetch).
  */
@@ -140,7 +140,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
           )}
         </ButtonBase>
         {open && q.data && (
-          <Paper elevation={8} data-testid="weather-panel" sx={{ position: 'absolute', top: { xs: 50, md: 46 }, left: { xs: 0, md: 24 }, width: byDays ? 330 : 280, maxHeight: { xs: 'max(200px, calc(100dvh - var(--bce-sheet-height, 0px) - 70px))', md: 'none' }, overflow: 'auto', maxWidth: 'calc(100vw - 20px)', p: 1.5 }}>
+          <Paper elevation={8} data-testid="weather-panel" sx={{ position: 'absolute', top: { xs: 50, md: 46 }, left: { xs: 0, md: 24 }, width: byDays ? 330 : 280, maxHeight: { xs: 'max(200px, calc(100dvh - var(--bce-sheet-height, 0px) - 70px))', md: 'min(480px, calc(100dvh - 70px))' }, overflow: 'auto', maxWidth: 'calc(100vw - 20px)', p: 1.5 }}>
             {days.length > 1 && (
               <ToggleButtonGroup exclusive fullWidth size="small" value={view} onChange={(_, v) => v && setView(v)} aria-label={t('weather.button')} sx={{ mb: 1.25, '& .MuiToggleButton-root': { minHeight: { xs: 44, md: 36 } } }}>
                 <ToggleButton value="hours" data-testid="weather-hours">{t('weather.hours')}</ToggleButton>
@@ -167,8 +167,12 @@ export function WeatherChip({ center }: { center: LngLat }) {
             ) : null}
             <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontVariantNumeric: 'tabular-nums', '& td': { py: 0.25 } }}>
               <tbody>
-                {q.data.hours.slice(0, 12).map((h) => (
-                  <tr key={h.time}>
+                {q.data.hours.map((h, i) => (
+                  <Fragment key={h.time}>
+                  {i > 0 && new Date(h.time).getHours() === 0 && (
+                    <tr><th colSpan={5} scope="rowgroup" style={{ textAlign: 'left', fontWeight: 600, padding: '8px 0 2px' }}>{new Date(h.time).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'numeric' })}</th></tr>
+                  )}
+                  <tr>
                     <td>{hour(h.time)}</td>
                     <td aria-label={h.symbol ?? undefined}><Sign symbol={h.symbol} size={15} /></td>
                     <td style={{ textAlign: 'right' }}>{fmtTemp(h.temperature)}</td>
@@ -179,6 +183,7 @@ export function WeatherChip({ center }: { center: LngLat }) {
                       {(h.precipitation ?? 0) > 0 ? `${ms(h.precipitation)} mm` : ''}
                     </td>
                   </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </Box>

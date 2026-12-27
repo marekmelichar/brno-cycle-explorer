@@ -43,7 +43,7 @@ test.describe('cycling overlay (OSM)', () => {
     await page.waitForTimeout(1000);
     expect(requests).toEqual([]);
     expect(await visibility(page, 'bce-cycle-routes')).toBe('absent');
-    await expect(page.getByTestId('cycle-zoom-hint')).toHaveCount(0);
+    await expect(page.getByTestId('cycle-hint-toggle')).toHaveCount(0);
   });
 
   test('cycle routes: numbers, detail, basemap switch, saved choice', async ({ page }) => {
@@ -115,9 +115,11 @@ test.describe('cycling overlay (OSM)', () => {
     await waitForMapReady(page);
     await jump(page, [16.608, 49.195], 11);
     await toggle(page, 'poi');
+    await page.getByTestId('cycle-hint-toggle').click();
     await expect(page.getByTestId('cycle-zoom-hint')).toContainText('po přiblížení');
+    await page.getByTestId('cycle-hint-zoom').click();
+    await expect(page.getByTestId('cycle-hint-toggle')).toHaveCount(0);
     await jump(page, [16.608, 49.195], 16.5);
-    await expect(page.getByTestId('cycle-zoom-hint')).toHaveCount(0);
     await expect.poll(() => layer(page, 'bce-cycle-poi'), { timeout: 30_000 }).toBeGreaterThan(5);
 
     await page.getByTestId('menu-button').click();
@@ -197,6 +199,7 @@ test.describe('cycling overlay (OSM)', () => {
     await page.getByTestId('cycle-poi-station').scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'tests/screenshots/mobile-cycle-panel.png' });
     await page.getByTestId('menu-button').click();
+    await page.getByTestId('cycle-hint-toggle').click();
     const box = (await page.getByTestId('cycle-zoom-hint').boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   });
