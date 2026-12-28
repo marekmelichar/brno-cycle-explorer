@@ -157,6 +157,8 @@ interface State {
   engine: string | null;
   /** Desired loop length (km) for round trips planned from a single start. */
   targetKm: number;
+  /** Where a loop from the home screen starts: null = my location, 'center' = the map centre, or the id of a place. Not kept: every visit starts from my location. */
+  loopFrom: string | null;
   /** Waypoints or route options changed since the last calculation: the planner recalculates automatically. */
   routeDirty: boolean;
   candidates: RouteCandidate[];
@@ -354,6 +356,7 @@ export const useAppStore = create<State>()(
       preference: 'max_paths',
       engine: null,
       targetKm: 25,
+      loopFrom: null,
       routeDirty: false,
       candidates: [],
       loops: null,

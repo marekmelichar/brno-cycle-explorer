@@ -41,10 +41,10 @@ export const cs = {
     wind: "vítr do {{v}} m/s",
     sunset: "setmí se po {{hour}}",
     dark: "už je tma",
-    time: "Čas:",
-    distance: "Délka:",
+    length: "Jiná délka:",
+    lengthAria: "Délka okruhu",
     go: "Naplánovat okruh",
-    loop: "Okruh odsud na",
+    loop: "Začátek okruhu:",
   },
   home: {
     allSaved: "Všechny uložené trasy ({{n}})",

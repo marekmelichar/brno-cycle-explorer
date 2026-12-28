@@ -43,10 +43,10 @@ export const en: Messages = {
     wind: "wind up to {{v}} m/s",
     sunset: "dark after {{hour}}",
     dark: "already dark",
-    time: "Time:",
-    distance: "Distance:",
+    length: "Another length:",
+    lengthAria: "Length of the loop",
     go: "Plan the loop",
-    loop: "A loop from here for",
+    loop: "Loop from:",
   },
   home: {
     allSaved: "All saved routes ({{n}})",

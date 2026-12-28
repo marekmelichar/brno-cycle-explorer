@@ -5,7 +5,8 @@ import type { LngLat, RouteCandidate, RouteRequest, RouteResponse } from '@bce/s
 import { api, ApiError, apiErrorText } from '../services/api';
 import { loopsArea, routeOfCandidate } from '../services/variant';
 import { linesBounds } from '../services/geometry';
-import { ARRIVED_M } from '../services/places';
+import { mapCenter } from '../services/mapHandle';
+import { ARRIVED_M, loopStart } from '../services/places';
 import { nameWaypoint } from '../services/waypointNames';
 import { newWaypointId, useAppStore, type ActiveRoute, type Waypoint } from '../store/useAppStore';
 import { useNotify } from '../components/Notifier';
@@ -252,21 +253,30 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const goLoop = async (km: number) => {
     const seq = ++goToSeq.current;
     setLocatingTo(null);
-    setLocatingLoop(km);
-    const here = await currentPosition();
+    const now = useAppStore.getState();
+    const from = loopStart(now.loopFrom, now.places);
+    const center = from === 'center' ? mapCenter() : null;
+    const chosen = typeof from === 'object' ? from : null;
+    // the browser is asked for the location only when the loop starts there
+    const locate = !center && !chosen;
+    if (locate) setLocatingLoop(km);
+    const here = locate ? await currentPosition() : null;
     if (seq !== goToSeq.current) return; // something else was chosen meanwhile
     setLocatingLoop(null);
     const st = useAppStore.getState();
     if (st.tab !== 'map') return; // the user went on to another panel
-    const home = here ? null : st.places.find((p) => p.kind === 'home' && p.position);
-    const position = here ?? home?.position;
+    const home = !locate || here ? null : st.places.find((p) => p.kind === 'home' && p.position);
+    const place = chosen ?? home;
+    const position = center ?? here ?? place?.position;
     if (!position) {
       notify(t('home.needStart'), 'warning');
       return;
     }
     const start: Waypoint = here
       ? { id: newWaypointId(), position, name: t('planner.myLocation'), autoName: true, fromLocation: true }
-      : { id: newWaypointId(), position, name: home?.name ?? t('home.kind.home'), autoName: false };
+      : center
+        ? { id: newWaypointId(), position, name: t('home.dialog.mapCenter'), autoName: true }
+        : { id: newWaypointId(), position, name: place?.name ?? t(`home.kind.${place?.kind ?? 'home'}`), autoName: false };
     st.set({
       tab: 'planner',
       planEdit: false,
@@ -286,7 +296,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     st.fitTo([...position, ...position]);
     if (home) notify(t('home.fromHome', { name: start.name }), 'info');
     latest.current.calculate([start], true);
-    if (here) void nameWaypoint(start.id);
+    if (here || center) void nameWaypoint(start.id);
   };
 
   // Stable callbacks over the current closures, so the map does not rebuild its markers on every render.
