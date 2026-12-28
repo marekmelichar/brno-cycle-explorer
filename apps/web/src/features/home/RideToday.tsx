@@ -23,28 +23,21 @@ export function adviceText(a: RideAdvice, hour: (ms: number) => string, t: TFunc
   return a.until ? t('rideDay.until', { hour: hour(a.until), trouble }) : t(dark ? 'rideDay.yesDark' : 'rideDay.yes');
 }
 
-/** A loop of any length: time and kilometres are two views of one number, so one slider moves the other. */
-function LoopSliders() {
+/** A loop of any length. Time follows from the distance, so one slider shows both. */
+function LoopSlider() {
   const { t } = useI18n();
   const { goLoop, locatingLoop } = useRoutePlanner();
   // starts from the last length used, here or in the planner
-  const [loop, setLoop] = useState(() => {
-    const km = Math.min(LOOP_KM.max, Math.max(LOOP_KM.min, useAppStore.getState().targetKm));
-    return { km, min: loopMinutes(km) };
-  });
-  const time = fmtDuration(loop.min * 60);
+  const [km, setKm] = useState(() => Math.min(LOOP_KM.max, Math.max(LOOP_KM.min, useAppStore.getState().targetKm)));
+  const both = (v: number) => `${fmtDuration(loopMinutes(v) * 60)} · ${v} km`;
   return (
-    <Box data-testid="loop-sliders" sx={{ px: 2, pb: 2 }}>
-      <Typography variant="body2" id="loop-time-label">{t('rideDay.time')} <b>{time}</b></Typography>
+    <Box data-testid="loop-slider" sx={{ px: 2, pb: 2 }}>
+      <Typography variant="body2">{t('rideDay.length')} <Box component="b" data-testid="loop-value" sx={{ fontVariantNumeric: 'tabular-nums' }}>{both(km)}</Box></Typography>
       <Box sx={{ px: 1 }}>
-        <Slider min={loopMinutes(LOOP_KM.min)} max={loopMinutes(LOOP_KM.max)} step={1} shiftStep={15} value={loop.min} onChange={(_, v) => setLoop({ min: v as number, km: loopKm(v as number) })} aria-labelledby="loop-time-label" getAriaValueText={(v) => fmtDuration(v * 60)} data-testid="loop-time" />
+        <Slider min={LOOP_KM.min} max={LOOP_KM.max} step={1} value={km} onChange={(_, v) => setKm(v as number)} aria-label={t('rideDay.lengthAria')} getAriaValueText={both} />
       </Box>
-      <Typography variant="body2" id="loop-km-label">{t('rideDay.distance')} <b>{loop.km} km</b></Typography>
-      <Box sx={{ px: 1 }}>
-        <Slider min={LOOP_KM.min} max={LOOP_KM.max} step={1} value={loop.km} onChange={(_, v) => setLoop({ km: v as number, min: loopMinutes(v as number) })} aria-labelledby="loop-km-label" getAriaValueText={(v) => `${v} km`} data-testid="loop-km" />
-      </Box>
-      <Button fullWidth variant="outlined" onClick={() => goLoop(loop.km)} disabled={locatingLoop !== null} data-testid="loop-go" sx={{ minHeight: 48 }}>
-        {locatingLoop === loop.km ? <CircularProgress size={22} color="inherit" /> : t('rideDay.go')}
+      <Button fullWidth variant="outlined" onClick={() => goLoop(km)} disabled={locatingLoop !== null} data-testid="loop-go" sx={{ minHeight: 48 }}>
+        {locatingLoop === km ? <CircularProgress size={22} color="inherit" /> : t('rideDay.go')}
       </Button>
     </Box>
   );
@@ -99,7 +92,7 @@ export function RideToday() {
               );
             })}
           </Box>
-          <LoopSliders />
+          <LoopSlider />
         </>
       )}
     </Box>

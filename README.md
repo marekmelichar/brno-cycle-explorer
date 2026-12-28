@@ -38,7 +38,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   - The first screen also answers **Dnes na kolo?** (a ride today?) from the hourly forecast for Brno: yes,
     from when, or better not, and why (rain from 0.3 mm/h, wind from 9 m/s, frost from −3 °C, snow,
     storms; `apps/web/src/services/rideDay.ts`), with the time of sunset; from 20:00 it speaks about
-    tomorrow. Under it are loops from here for 30, 60 and 90 minutes or any length set by two linked sliders (time, kilometres) and the saved routes.
+    tomorrow. Under it are loops from here for 30, 60 and 90 minutes or any length set by a slider that shows both time and kilometres and the saved routes.
   - **Installation**: the app has a web manifest; "Přidat na plochu" in the settings adds it to the home
     screen (Android, desktop Chrome; on iPhones it explains the way through the share menu). It still
     needs a connection.

@@ -87,13 +87,12 @@ test('home: advice from the forecast, a loop for the time there is, more saved r
   await expect(page.getByTestId('saved-trip')).toContainText('Trasa A');
   await expect(page.getByTestId('saved-other')).toHaveCount(2);
   await page.screenshot({ path: 'tests/screenshots/home-advice.png' });
-  // time and kilometres move together
-  await page.getByTestId('loop-km').getByRole('slider').focus();
+  // one slider, shown as time and distance
+  await page.getByTestId('loop-slider').getByRole('slider').focus();
   await page.keyboard.press('Home');
-  await expect(page.getByTestId('loop-sliders')).toContainText('19 min');
-  await page.getByTestId('loop-time').getByRole('slider').focus();
+  await expect(page.getByTestId('loop-value')).toHaveText('19 min · 5 km');
   await page.keyboard.press('End');
-  await expect(page.getByTestId('loop-sliders')).toContainText('100 km');
+  await expect(page.getByTestId('loop-value')).toHaveText('6 h 15 min · 100 km');
   await page.getByTestId('loop-60').click();
   await expect(page.getByTestId('candidate')).toHaveCount(1, { timeout: 20_000 });
   expect(asked).toMatchObject({ roundTrip: true, targetDistance: 16000 });
