@@ -3,6 +3,11 @@ import type { Messages } from './cs';
 // English UI texts. Same keys as cs.ts (type-checked).
 export const en: Messages = {
   urban: {
+    concrete: "Concrete",
+    unknown: "Unknown difficulty",
+    nearby: "Nearby stairs",
+    from: "Distance from {{name}} · Check access and signs before riding.",
+    access: "The source lists BMX. E-MTB access is unconfirmed.",
     all: "All", asphalt: "Asphalt", wood: "Wooden modules", earth: "Dirt",
     show: "Show on map", photo: "Photo and source", source: "Source",
     rating: "Dry difficulty estimate", area: "Area only, difficulty unknown",

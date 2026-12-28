@@ -26,7 +26,7 @@ export function UrbanFreeride() {
   }
 
   return (
-    <Fold id="urban-freeride" title="Urban Freeride" open={open} onToggle={() => setOpen(!open)}>
+    <Fold testid="urban-toggle" id="urban-freeride" title="Urban Freeride" open={open} onToggle={() => setOpen(!open)}>
       <Box sx={{ px: 2, pb: 1.5 }}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
           {(['all', ...surfaces] as const).map((key) => (
@@ -39,7 +39,7 @@ export function UrbanFreeride() {
           <Box key={spot.name} sx={{ py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
             <Typography variant="subtitle2">{spot.name}</Typography>
             <Typography variant="body2">
-              {t(`cycle.poi.${spot.type}`)} · {t(`urban.${spot.surface}`)} · {spot.difficulty ? spot.difficulty + '/5' : t('urban.area')}
+              {t(`cycle.poi.${spot.type}`)} · {t(`urban.${spot.surface}`)} · {spot.difficulty ? spot.difficulty + '/5' : t(spot.approximate ? 'urban.area' : 'urban.unknown')}
             </Typography>
             <Button onClick={() => show(spot)} sx={{ mr: 1 }}>{t('urban.show')}</Button>
             <Link href={spot.source} target="_blank" rel="noreferrer" variant="body2">

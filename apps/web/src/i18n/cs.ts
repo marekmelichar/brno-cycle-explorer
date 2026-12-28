@@ -1,6 +1,11 @@
 // Czech UI texts (default language). Keys mirror en.ts.
 export const cs = {
   urban: {
+    concrete: "Beton",
+    unknown: "Obtížnost neznámá",
+    nearby: "Schody v okolí",
+    from: "Vzdálenost od spotu {{name}} · Před jízdou ověř přístup a značení.",
+    access: "Zdroj uvádí BMX. Povolení pro e-MTB není potvrzené.",
     all: "Vše", asphalt: "Asfalt", wood: "Dřevěné moduly", earth: "Hlína",
     show: "Na mapě", photo: "Foto a zdroj", source: "Zdroj",
     rating: "Odhad za sucha", area: "Jen okolí, obtížnost neznámá",

@@ -97,6 +97,16 @@ function GoThere({ name, position }: { name: string; position: [number, number] 
 const BUSINESS = new Set(['restaurant', 'cafe', 'pub', 'bike_shop']);
 
 function Poi({ poi }: { poi: CyclePoiInfo }) {
+  const nearbyStairs = () => {
+    const { set, fitTo } = useAppStore.getState();
+    const [lon, lat] = poi.position;
+    set({
+      tab: 'stairs', sheet: 'half', cycleDetail: null, selectedStairId: null,
+      stairOrigin: { position: poi.position, fromLocation: false, spotName: poi.name },
+      stairSort: 'distance',
+    });
+    fitTo([lon, lat, lon, lat]);
+  };
   const tripOpen = useAppStore((s) => s.tripOpen);
   const { t, lang } = useI18n();
   const type = t(`cycle.poi.${poi.type}`);
@@ -111,7 +121,7 @@ function Poi({ poi }: { poi: CyclePoiInfo }) {
         {poi.urban && (
           <>
             <Row label={t('cycle.surface')}>{t(`urban.${poi.urban.surface}`)}</Row>
-            <Row label={t('urban.rating')}>{poi.urban.difficulty ? poi.urban.difficulty + '/5' : t('urban.area')}</Row>
+            <Row label={t('urban.rating')}>{poi.urban.difficulty ? poi.urban.difficulty + '/5' : t(poi.urban.approximate ? 'urban.area' : 'urban.unknown')}</Row>
             <Row label="GPS">{poi.urban.approximate && '≈ '}{poi.position[1]}, {poi.position[0]}</Row>
           </>
         )}
@@ -120,6 +130,12 @@ function Poi({ poi }: { poi: CyclePoiInfo }) {
         {poi.type === 'bike_shop' && <Row label={t('cycle.repair')}>{t(`cycle.repairValue.${poi.repair}`, { defaultValue: poi.repair ?? t('cycle.notInOsm') })}</Row>}
       </Rows>
       {isSpot(poi.type) && !poi.urban?.approximate && !tripOpen && <GoThere name={poi.name ?? type} position={poi.position} />}
+      {poi.urban && !tripOpen && (
+        <>
+          {poi.type === 'skatepark' && <Typography component="p" variant="caption">{t('urban.access')}</Typography>}
+          <Button data-testid="nearby-stairs" onClick={nearbyStairs}>{t('urban.nearby')}</Button>
+        </>
+      )}
       {BUSINESS.has(poi.type) && poi.name && (
         <Link variant="body2" href={googleMapsUrl(poi.name, poi.position)} target="_blank" rel="noreferrer" data-testid="cycle-google-link" sx={{ display: 'inline-block', mt: 0.75 }}>
           {t('cycle.googleMaps')}

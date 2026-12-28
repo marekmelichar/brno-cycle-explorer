@@ -174,7 +174,7 @@ interface State {
   stairFilters: StairFilters;
   stairSort: 'size' | 'distance';
   /** Reference point for "nearest" sorting (device location or map centre). */
-  stairOrigin: { position: LngLat; fromLocation: boolean } | null;
+  stairOrigin: { position: LngLat; fromLocation: boolean; spotName?: string } | null;
   selectedStairId: string | null;
   /** Fallback stairs collected from the map tiles while Overpass data is unavailable. */
   tileStairs: Stair[];

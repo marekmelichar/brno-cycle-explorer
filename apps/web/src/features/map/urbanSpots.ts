@@ -1,10 +1,10 @@
-export const surfaces = ['asphalt', 'earth', 'wood'] as const;
+export const surfaces = ['asphalt', 'earth', 'wood', 'concrete'] as const;
 export type Surface = (typeof surfaces)[number];
 
 export interface UrbanSpot {
   name: string;
   position: [number, number]; // longitude, latitude
-  type: 'pumptrack' | 'dirt';
+  type: 'pumptrack' | 'dirt' | 'skatepark';
   surface: Surface;
   difficulty: string | null;
   approximate: boolean;
@@ -53,6 +53,16 @@ export const urbanSpots: UrbanSpot[] = [
     name: 'Černovice', position: [16.63796, 49.17937], type: 'pumptrack',
     surface: 'earth', difficulty: null, approximate: true,
     source: 'https://www.brno-cernovice.cz/aktuality/slavnostni-otevreni-noveho-pumptracku-v-brne-cernovicich',
+  },
+  {
+    name: 'Bohunice – skatepark', position: [16.569095, 49.167537], type: 'skatepark',
+    surface: 'concrete', difficulty: '2–4', approximate: false,
+    source: 'https://sportera.cz/place/skatepark/ska-skatepark-bohunice',
+  },
+  {
+    name: 'Lužánky – inline park', position: [16.612648, 49.205192], type: 'skatepark',
+    surface: 'concrete', difficulty: null, approximate: false,
+    source: 'https://sportera.cz/place/skatepark/ska-inline-park-luzanky',
   },
 ];
 

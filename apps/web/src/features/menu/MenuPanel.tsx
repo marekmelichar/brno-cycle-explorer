@@ -59,13 +59,13 @@ export function MenuPanel() {
       <Box sx={{ px: 2, pb: 1 }}><MainLayers /></Box>
       <Box sx={{ px: 2, pb: 1.25 }}><MapLegend /></Box>
       <Layers />
-      <UrbanFreeride />
       <Box component="nav" aria-label={t('menu.tools')} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
         <Tool icon={<TimelineIcon />} label={t('tabs.gpx')} testid="tool-gpx" onClick={() => setTab('gpx')} />
         <Tool icon={<StairsIcon />} label={t('tabs.stairs')} testid="tool-stairs" onClick={() => setTab('stairs')} />
         <Tool icon={<SettingsIcon />} label={t('top.settings')} testid="tool-settings" onClick={() => set({ settingsOpen: true })} />
         <Tool icon={<InfoOutlinedIcon />} label={t('infra.sourcesLink')} testid="tool-sources" onClick={() => set({ sourcesOpen: true })} />
       </Box>
+      <UrbanFreeride />
     </Box>
   );
 }

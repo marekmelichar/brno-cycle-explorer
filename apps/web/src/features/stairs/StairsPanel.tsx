@@ -112,7 +112,7 @@ export function StairsPanel() {
         {locating && <CircularProgress size={18} />}
       </Box>
       {sort === 'distance' && origin && (
-        <Typography variant="caption" color="text.secondary">{origin.fromLocation ? t('stairs.originLocation') : t('stairs.originMap')}</Typography>
+        <Typography variant="caption" color="text.secondary">{origin.spotName ? t('urban.from', { name: origin.spotName }) : origin.fromLocation ? t('stairs.originLocation') : t('stairs.originMap')}</Typography>
       )}
 
       <Box sx={{ mx: '-16px !important', borderBottom: '1px solid', borderColor: 'divider' }}>
