@@ -3,6 +3,7 @@ import type { BasemapStyle } from '@bce/shared';
 import { TOPO, applyTopoVariant } from './topoStyle';
 
 export const AERIAL_SOURCE = 'bce-aerial';
+export const AERIAL_LAYER = 'aerial';
 /** White names with a dark edge: readable on forests as well as on roofs. */
 const LABELS = { ...TOPO.night, ink: '#ffffff', soft: '#f0f2ee', waterInk: '#d3e8ec', halo: '#101312' };
 
@@ -11,7 +12,7 @@ export function applyAerialVariant(style: StyleSpecification, imagery: NonNullab
   const labels = applyTopoVariant(style, true, LABELS).layers.filter((l) => l.type === 'symbol');
   const ground: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': '#1b201d' } },
-    { id: 'aerial', type: 'raster', source: AERIAL_SOURCE },
+    { id: AERIAL_LAYER, type: 'raster', source: AERIAL_SOURCE },
   ];
   return {
     ...style,

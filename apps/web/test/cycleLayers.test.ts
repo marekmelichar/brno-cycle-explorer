@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, CATEGORY_ORDER } from '@bce/shared';
 import { SURFACE_CLASSES } from '@bce/geo';
-import { CYCLE_COLORS, CYCLE_POI_TYPES, SURFACE_DASH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, activePoiTypes, googleMapsUrl, isSpot, osmUrl, parseRoutes, poiFilter, softRoute, spotName } from '../src/features/map/cycleLayers';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, SURFACE_DASH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, activePoiTypes, googleMapsUrl, isSpot, osmUrl, parseRoutes, poiFilter, spotName } from '../src/features/map/cycleLayers';
 
 // OKLab distance (×100) under normal vision and simulated dichromacy (Machado et al. 2009, severity 1)
 const VISION = [
@@ -37,12 +37,6 @@ describe.each([['light', '#f4f2ed'], ['dark', '#0e0e0e']] as const)('cycling lay
 
   it('stand out from the map', () => {
     for (const [k, c] of Object.entries(colors)) expect(contrast(c, background), k).toBeGreaterThan(4);
-  });
-
-  it('the opaque soft route line is still told apart from the city network and can be seen', () => {
-    const soft = softRoute(theme === 'dark');
-    expect(contrast(soft, background)).toBeGreaterThan(2.5);
-    for (const cat of CATEGORY_ORDER) expect(distance(soft, CATEGORIES[cat].color), cat).toBeGreaterThan(6);
   });
 
   it('stay apart from the infrastructure categories, also with colour blindness', () => {
@@ -115,19 +109,28 @@ const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k:
   it('relief shading is off by default, v8 → v9 turns a saved one off once and keeps the rest', async () => {
     const { migrate } = store.persist.getOptions();
     expect(store.getInitialState().hillshade).toBe(false);
-    expect(await migrate!({ hillshade: true, basemapId: 'ofm-dark', showCyclePoi: true }, 8)).toMatchObject({ hillshade: false, basemapId: 'ofm-dark', showCyclePoi: true });
+    expect(await migrate!({ hillshade: true, sidebarWidth: 500, night: false }, 8)).toMatchObject({ hillshade: false, sidebarWidth: 500, night: false });
     // turned on again by the user: stays
-    expect(await migrate!({ hillshade: true }, 9)).toMatchObject({ hillshade: true });
+    expect(await migrate!({ hillshade: true }, 10)).toMatchObject({ hillshade: true });
   });
 
-  it('v4 → v5 keeps the settings and adds the cycling layer switched off', async () => {
+  it('v4 → v5 keeps the settings and ends with the default layers', async () => {
     const { migrate, version } = store.persist.getOptions();
-    expect(version).toBe(9);
+    expect(version).toBe(10);
     // the old default colours of the route become the new ones, a chosen mode stays
     expect(await migrate!({ routeColorMode: 'smart' }, 7)).toMatchObject({ routeColorMode: 'cars' });
     expect(await migrate!({ routeColorMode: 'slope' }, 7)).toMatchObject({ routeColorMode: 'slope' });
     const s = await migrate!({ showNoise: true, hillshade: true, sidebarWidth: 500 }, 4);
-    expect(s).toMatchObject({ showNoise: true, hillshade: false, sidebarWidth: 500, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
+    expect(s).toMatchObject({ showNoise: false, hillshade: false, sidebarWidth: 500, showCycleRoutes: true, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} });
+  });
+
+  it('v9 → v10 brings the new default map once; later choices stay', async () => {
+    const { migrate, partialize } = store.persist.getOptions();
+    const old = { basemapId: 'bce-topo', showCycleRoutes: false, showCyclePoi: true, showTraffic: true, terrain3d: true, night: false, cyclePoiTypes: { pub: false } };
+    expect(await migrate!(old, 9)).toMatchObject({ basemapId: null, showInfra: false, showCycleRoutes: true, showCyclePoi: false, showTraffic: false, terrain3d: false, night: false, cyclePoiTypes: { pub: false } });
+    expect(await migrate!({ ...old, showInfra: true }, 10)).toMatchObject({ ...old, showInfra: true });
+    // the city layer is off by default, so switching it on has to be remembered
+    expect(partialize!({ ...store.getState(), showInfra: true })).toMatchObject({ showInfra: true });
   });
 
   it('bike spots and trails are off by default, also with older settings, and are saved', () => {

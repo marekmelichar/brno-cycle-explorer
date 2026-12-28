@@ -18,7 +18,7 @@ import type { Ride } from '../services/ride';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
 /** map = "where to" (home), planner = the route, menu = map and tools; the rest are tools opened from the menu. */
-export type SidebarTab = 'map' | 'planner' | 'menu' | 'gpx' | 'stats' | 'stairs';
+export type SidebarTab = 'map' | 'planner' | 'menu' | 'gpx' | 'stairs';
 
 export interface StairFilters {
   minSteps: number;
@@ -189,6 +189,8 @@ interface State {
   sidebarOpen: boolean;
   /** Legend on the map (the menu has one, too). */
   legendOpen: boolean;
+  /** Legend of the live traffic is unfolded. */
+  trafficLegendOpen: boolean;
   sourcesOpen: boolean;
 
   set: (p: Partial<State>) => void;
@@ -217,7 +219,19 @@ interface State {
   resetSettings: () => void;
 }
 
-const CYCLE_DEFAULTS = { showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false, cyclePoiTypes: {} };
+/** A clean map: marked cycle routes and nothing else. */
+const LAYER_DEFAULTS = {
+  showInfra: false,
+  showCycleRoutes: true,
+  showCycleSurface: false,
+  showCyclePoi: false,
+  showCycleSpots: false,
+  showCycleTrails: false,
+  showNoise: false,
+  showTraffic: false,
+  hillshade: false,
+  terrain3d: false,
+};
 const defaultVisible = Object.fromEntries(CATEGORY_ORDER.map((c) => [c, CATEGORIES[c].defaultVisible])) as Record<InfraCategory, boolean>;
 let wpCounter = 0;
 export const newWaypointId = () => `wp-${Date.now().toString(36)}-${wpCounter++}`;
@@ -234,7 +248,7 @@ export const isEditingPlan = (s: PlanState) => s.planEdit || s.plannerMode === '
 export const isAddingPoints = (s: PlanState & Pick<State, 'tab' | 'tripOpen'>) => s.tab === 'planner' && !s.tripOpen && isEditingPlan(s);
 
 /** Raise it with a new step in `migrateSettings`; a backup file remembers it too. */
-export const SETTINGS_VERSION = 9;
+export const SETTINGS_VERSION = 10;
 // v2 changed the default matching tolerance – drop old matching options, keep the rest.
 // v4 turned relief shading off by default (saved values were mostly the old default) and
 // removed the direction animation (its saved flag is dropped).
@@ -244,12 +258,14 @@ export const SETTINGS_VERSION = 9;
 // night the default (a saved false was mostly just the old default).
 // v8: a planned route is coloured by its exposure to cars; a saved 'smart' was the old default.
 // v9: relief shading is off by default again; a saved true was mostly just the old default.
+// v10: aerial photos with nothing but the marked cycle routes became the default. Everybody gets it once;
+// from then on the layers (now with the city one, not saved before) and the basemap are remembered.
 export const migrateSettings = (persisted: unknown, version: number) =>
   ({
     ...(persisted as object),
     ...(version < 2 ? { matchOptions: undefined } : {}),
-    ...(version < 5 ? CYCLE_DEFAULTS : {}),
-    ...(version < 9 ? { hillshade: false } : {}),
+    ...(version < 5 ? { cyclePoiTypes: {} } : {}),
+    ...(version < 10 ? { ...LAYER_DEFAULTS, basemapId: null } : {}),
     ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
     ...(version < 8 && (persisted as Partial<State>)?.routeColorMode === 'smart' ? { routeColorMode: 'cars' as const } : {}),
     routeFlow: undefined,
@@ -268,6 +284,7 @@ export const storedPart = (s: State) => ({
   terrain3d: s.terrain3d,
   showNoise: s.showNoise,
   showTraffic: s.showTraffic,
+  showInfra: s.showInfra,
   showCycleRoutes: s.showCycleRoutes,
   showCycleSurface: s.showCycleSurface,
   showCyclePoi: s.showCyclePoi,
@@ -285,6 +302,7 @@ export const storedPart = (s: State) => ({
   sidebarWidth: s.sidebarWidth,
   sidebarOpen: s.sidebarOpen,
   legendOpen: s.legendOpen,
+  trafficLegendOpen: s.trafficLegendOpen,
   rideVoice: s.rideVoice,
   rideSaver: s.rideSaver,
   fullscreen: s.fullscreen,
@@ -302,15 +320,9 @@ export const useAppStore = create<State>()(
       infraOpacity: 0.9,
       overlayOpacity: 1,
       routeColorMode: 'cars',
-      hillshade: false,
-      terrain3d: false,
-      showNoise: false,
-      showTraffic: false,
-      ...CYCLE_DEFAULTS,
-      showCycleSpots: false,
-      showCycleTrails: false,
+      ...LAYER_DEFAULTS,
+      cyclePoiTypes: {},
       cycleDetail: null,
-      showInfra: true,
       selectedFeatureId: null,
       hoverFeatureId: null,
       matchOptions: DEFAULT_MATCH_OPTIONS,
@@ -354,6 +366,7 @@ export const useAppStore = create<State>()(
       sidebarWidth: 400,
       sidebarOpen: true,
       legendOpen: false,
+      trafficLegendOpen: true,
       sourcesOpen: false,
 
       set: (p) => set(p),
@@ -417,7 +430,7 @@ export const useAppStore = create<State>()(
       savePlace: (p) =>
         set((s) => ({ places: s.places.some((x) => x.id === p.id) ? s.places.map((x) => (x.id === p.id ? p : x)) : [...s.places, p].slice(0, MAX_PLACES) })),
       deletePlace: (id) => set((s) => ({ places: s.places.filter((x) => x.id !== id) })),
-      resetSettings: () => set({ matchOptions: DEFAULT_MATCH_OPTIONS, visibleCategories: defaultVisible, infraOpacity: 0.9, showInfra: true, overlayOpacity: 1 }),
+      resetSettings: () => set({ matchOptions: DEFAULT_MATCH_OPTIONS, visibleCategories: defaultVisible, infraOpacity: 0.9, overlayOpacity: 1, ...LAYER_DEFAULTS, basemapId: null }),
     }),
     {
       name: 'bce-settings-v1',

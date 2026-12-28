@@ -5,7 +5,9 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { DEFAULT_MATCH_OPTIONS, type MatchOptions } from '@bce/geo';
 import { DEFAULT_PLACES } from '../services/places';
 import { useAppStore } from '../store/useAppStore';
+import { AppSettings } from './AppSettings';
 import { BackupSection } from './BackupSection';
+import { MapLookSettings } from './MapLookSettings';
 import { useNotify } from './Notifier';
 import { setLang, useI18n } from '../i18n';
 
@@ -37,6 +39,7 @@ export function SettingsDialog() {
     <Dialog open={open} onClose={() => set({ settingsOpen: false })} maxWidth="xs" fullWidth>
       <DialogTitle>{t('settings.title')}</DialogTitle>
       <DialogContent>
+        <MapLookSettings />
         <TextField
           select
           fullWidth
@@ -44,12 +47,13 @@ export function SettingsDialog() {
           label={t('top.language')}
           value={lang}
           onChange={(e) => setLang(e.target.value as 'cs' | 'en')}
-          sx={{ mt: 1, mb: 2 }}
+          sx={{ mb: 2 }}
           data-testid="lang-select"
         >
           <MenuItem value="cs">Čeština</MenuItem>
           <MenuItem value="en">English</MenuItem>
         </TextField>
+        <AppSettings />
         <BackupSection />
         <Button fullWidth onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} aria-controls="settings-advanced" endIcon={advanced ? <ExpandLessIcon /> : <ExpandMoreIcon />} data-testid="settings-advanced-toggle" sx={{ minHeight: 48, px: 0, justifyContent: 'space-between' }}>
           {t('settings.advanced')}

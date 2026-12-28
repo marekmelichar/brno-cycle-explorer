@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectConsoleErrors, openLayers, openMenu, waitForMapReady } from './helpers';
+import { CITY_MAP, collectConsoleErrors, openLayers, openMenu, startWith, waitForMapReady } from './helpers';
 
 /**
  * Cycling overlay from OSM. Uses the real archive of the running API, so it needs the release
@@ -34,8 +34,29 @@ async function clickFeature(page: Page, id: string) {
   await page.mouse.click(at!.x, at!.y);
 }
 
+test('a first visit shows aerial photos with the marked cycle routes and nothing else', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await page.goto('/');
+  await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'cuzk-aerial');
+  await waitForMapReady(page);
+  await expect.poll(() => layer(page, 'bce-cycle-routes'), { timeout: 30_000 }).toBeGreaterThan(0);
+  for (const id of ['bce-infra-shared_path', 'bce-cycle-surface-paved', 'bce-cycle-poi', 'bce-cycle-spots', 'bce-cycle-trail-easy', 'bce-noise-fill', 'bce-traffic-jams', 'bce-hillshade'])
+    expect(await visibility(page, id), id).toBe('none');
+  await page.screenshot({ path: 'tests/screenshots/desktop-default.png' });
+
+  // the city layer switched on is still on after a reload
+  await openLayers(page);
+  await page.getByTestId('infra-switch').click();
+  await page.reload();
+  await waitForMapReady(page);
+  await expect.poll(() => visibility(page, 'bce-infra-shared_path')).toBe('visible');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test.describe('cycling overlay (OSM)', () => {
-  test('is off by default and requests nothing until a layer is switched on', async ({ page }) => {
+  test.beforeEach(({ page }) => startWith(page, CITY_MAP));
+
+  test('requests nothing until a layer is switched on', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', (r) => r.url().includes('/api/cycle/') && requests.push(r.url()));
     await page.goto('/');

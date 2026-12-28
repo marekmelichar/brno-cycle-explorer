@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { analysePixels, collectConsoleErrors, goHome, openMenu, openTool, renderedCounts, waitForMapReady } from './helpers';
+import { CITY_MAP, analysePixels, collectConsoleErrors, goHome, openMenu, openTool, renderedCounts, startWith, waitForMapReady } from './helpers';
 
 test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
+  await startWith(page, CITY_MAP);
   const errors = collectConsoleErrors(page);
   await page.goto('/');
   await waitForMapReady(page);
@@ -42,8 +43,8 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await list.getByRole('button').first().click();
   await expect(page.getByTestId('section-detail')).toContainText('Proč:');
 
-  // the section list belongs to a route only, not to the statistics
-  await openTool(page, 'stats');
+  // the section list belongs to a route only, not to the other tools
+  await openTool(page, 'stairs');
   await expect(page.getByTestId('analysis-panel')).toHaveCount(0);
 
   // collapsed sheet shows a one-line route summary; tapping it opens the sheet
@@ -159,7 +160,7 @@ test('mobile: big targets on the home screen and in the menu; picking a staircas
   expect(await height('menu-button')).toBeGreaterThanOrEqual(44);
   // every tool is in view right after opening the menu
   await openMenu(page);
-  for (const id of ['tool-gpx', 'tool-stairs', 'tool-stats', 'tool-settings']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
+  for (const id of ['tool-gpx', 'tool-stairs', 'tool-settings']) await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
   await goHome(page);
   await openTool(page, 'stairs');
   await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.6068, 49.1951], zoom: 15 }));

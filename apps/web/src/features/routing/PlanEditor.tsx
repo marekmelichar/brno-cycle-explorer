@@ -218,7 +218,7 @@ export function PlanEditor() {
   return (
     <Stack spacing={1.5} sx={{ px: 2, pb: 2 }} data-testid="plan-editor">
       {mode === 'auto' ? <AutoEditor /> : <ManualEditor />}
-      <ToggleButtonGroup exclusive fullWidth value={mode} onChange={(_, v) => v && set({ plannerMode: v })} aria-label={t('planner.mode')} sx={{ '& .MuiToggleButton-root': { minHeight: 48, gap: 0.75, color: 'text.primary' } }}>
+      <ToggleButtonGroup exclusive fullWidth value={mode} onChange={(_, v) => v && set({ plannerMode: v })} aria-label={t('planner.mode')} sx={{ '& .MuiToggleButton-root': { minHeight: 48, gap: 0.75 } }}>
         <ToggleButton value="auto"><RouteIcon fontSize="small" /> {t('planner.modeAuto')}</ToggleButton>
         <ToggleButton value="manual"><UndoIcon fontSize="small" sx={{ transform: 'scaleX(-1)' }} /> {t('planner.modeManual')}</ToggleButton>
       </ToggleButtonGroup>

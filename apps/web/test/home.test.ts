@@ -19,8 +19,10 @@ describe('map modes', () => {
     for (const m of Object.keys(MAP_MODES) as Array<keyof typeof MAP_MODES>) expect(currentMode(MAP_MODES[m])).toBe(m);
     expect(currentMode({ ...MAP_MODES.commute, showCyclePoi: true })).toBeNull();
   });
-  it('the app starts in the commute mode', () => {
-    expect(currentMode(store.getState())).toBe('commute');
+  it('the app starts with the marked cycle routes and no other layer', () => {
+    const { showCycleRoutes, ...s } = store.getState();
+    expect(showCycleRoutes).toBe(true);
+    expect(s).toMatchObject({ showInfra: false, showCycleSurface: false, showCyclePoi: false, showCycleSpots: false, showCycleTrails: false, showNoise: false, showTraffic: false, hillshade: false, terrain3d: false, basemapId: null });
   });
   it('the legend explains only what the mode shows', () => {
     const { visibleCategories } = store.getState();
@@ -75,7 +77,7 @@ describe('my places', () => {
 
   it('v6 → v7 adds empty places and keeps the settings; v7 keeps the places', async () => {
     const { migrate } = store.persist.getOptions();
-    expect(await migrate!({ showNoise: true }, 6)).toMatchObject({ showNoise: true, places: DEFAULT_PLACES });
+    expect(await migrate!({ sidebarWidth: 500 }, 6)).toMatchObject({ sidebarWidth: 500, places: DEFAULT_PLACES });
     expect(await migrate!({ places: [work] }, 7)).toMatchObject({ places: [work] });
   });
 });

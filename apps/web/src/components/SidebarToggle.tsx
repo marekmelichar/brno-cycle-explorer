@@ -30,7 +30,8 @@ export function SidebarToggle() {
         bgcolor: 'background.paper',
         color: 'text.primary',
         boxShadow: '0 0 0 1px var(--bce-edge)',
-        '&:hover': { bgcolor: 'action.selected' },
+        // solid: a see-through tint would show the map under it
+        '&:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' },
         '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: 2 },
       }}
     >

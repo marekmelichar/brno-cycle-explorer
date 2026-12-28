@@ -86,9 +86,38 @@ export async function openLayers(page: Page) {
   await expect(page.getByTestId('map-layers')).toBeVisible();
 }
 
-export async function openTool(page: Page, id: 'gpx' | 'stairs' | 'stats' | 'settings') {
+export async function openTool(page: Page, id: 'gpx' | 'stairs' | 'settings') {
   await openMenu(page);
   await page.getByTestId(`tool-${id}`).click();
+}
+
+/** The city infrastructure on the drawn cycling map, for tests of these; by default there are only cycle routes on photos. */
+export const CITY_MAP = { showInfra: true, showCycleRoutes: false, basemapId: 'bce-cycling' };
+
+/** Starts with these settings saved from an earlier visit; what the test changes later survives a reload. */
+export async function startWith(page: Page, state: Record<string, unknown>) {
+  await page.addInitScript((s) => {
+    if (!localStorage.getItem('bce-settings-v1')) localStorage.setItem('bce-settings-v1', JSON.stringify({ state: s, version: 10 }));
+  }, state);
+}
+
+/** Closes the settings. */
+export async function closeSettings(page: Page) {
+  await page.getByRole('dialog').getByRole('button', { name: /^(Hotovo|Done)$/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+export async function pickBasemap(page: Page, name: RegExp) {
+  await openTool(page, 'settings');
+  await page.getByTestId('basemap-select').click();
+  await page.getByRole('option', { name }).click();
+  await closeSettings(page);
+}
+
+export async function pickLook(page: Page, look: 'day' | 'night') {
+  await openTool(page, 'settings');
+  await page.getByTestId(`look-${look}`).click();
+  await closeSettings(page);
 }
 
 /** Back, panel by panel, to the home screen. */

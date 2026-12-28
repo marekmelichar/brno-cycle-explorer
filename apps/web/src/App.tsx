@@ -11,7 +11,6 @@ import { usePlanStatus } from './features/routing/usePlanStatus';
 import { PlannerPanel } from './features/routing/PlannerPanel';
 import { GpxPanel } from './features/gpx/GpxPanel';
 import { AnalysisPanel } from './features/gpx/AnalysisPanel';
-import { Later, later } from './components/Later';
 import { StairsPanel } from './features/stairs/StairsPanel';
 import { SettingsDialog } from './components/SettingsDialog';
 import { SourcesDialog } from './components/SourcesDialog';
@@ -29,8 +28,7 @@ import { useFullscreen } from './services/fullscreen';
 import { useOfflineNotice } from './services/offline';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
-const StatsPanel = later(() => import('./features/analytics/StatsPanel'), 'StatsPanel');
-const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stats: 'tabs.stats', stairs: 'tabs.stairs' } as const;
+const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stairs: 'tabs.stairs' } as const;
 
 function PanelContent({ tab }: { tab: SidebarTab }) {
   return (
@@ -39,7 +37,6 @@ function PanelContent({ tab }: { tab: SidebarTab }) {
       {tab === 'planner' && <PlannerPanel />}
       {tab === 'menu' && <MenuPanel />}
       {tab === 'gpx' && <GpxPanel />}
-      {tab === 'stats' && <Later><StatsPanel /></Later>}
       {tab === 'stairs' && <StairsPanel />}
     </>
   );
