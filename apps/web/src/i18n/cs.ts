@@ -1,5 +1,11 @@
 // Czech UI texts (default language). Keys mirror en.ts.
 export const cs = {
+  urban: {
+    all: "Vše", asphalt: "Asfalt", wood: "Dřevěné moduly", earth: "Hlína",
+    show: "Na mapě", photo: "Foto a zdroj", source: "Zdroj",
+    rating: "Odhad za sucha", area: "Jen okolí, obtížnost neznámá",
+    guide: "Odhad za sucha od 1 (lehké vlny) do 5 (náročné skoky). Ověř stav a pravidla pro e‑bike na místě.",
+  },
   tabs: {
     planner: "Nová trasa",
     gpx: "Rozbor GPX",

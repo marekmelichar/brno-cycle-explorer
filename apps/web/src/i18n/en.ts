@@ -2,6 +2,12 @@ import type { Messages } from './cs';
 
 // English UI texts. Same keys as cs.ts (type-checked).
 export const en: Messages = {
+  urban: {
+    all: "All", asphalt: "Asphalt", wood: "Wooden modules", earth: "Dirt",
+    show: "Show on map", photo: "Photo and source", source: "Source",
+    rating: "Dry difficulty estimate", area: "Area only, difficulty unknown",
+    guide: "Dry estimates from 1 (easy rollers) to 5 (advanced jumps). Check conditions and e-bike rules on site.",
+  },
   tabs: {
     planner: "New route",
     gpx: "GPX analysis",

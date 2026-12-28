@@ -7,6 +7,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 
 ## Features
 
+- **Urban Freeride** in the map menu filters Brno pump tracks and a dirt park by surface. Select a spot for a temporary pin, GPS, a photo/source link and the existing route planner. Approximate locations are labelled and have no routing button. Dry difficulty is an editorial estimate (1–5), not a live condition report. Bystrc positions © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Mapcarta](https://mapcarta.com/cs/W1028934105) and [Dirtpark](https://mapcarta.com/cs/W73493063).
+
 - **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `dark`). It
   does not need an API key and never uses `tile.openstreetmap.org`. If a basemap provider is
   blocked, times out or sends an invalid style, the app shows an error with a **Zkusit znovu**

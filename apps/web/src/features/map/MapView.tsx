@@ -569,6 +569,16 @@ export function MapView() {
     return () => pins.forEach((m) => m.remove());
   }, [places, waypoints, tab, tripOpen, lang, mapReady, goTo]);
 
+  // One temporary pin for the catalogue selection, independent of OSM layer visibility.
+  const urban = useAppStore((s) => s.cycleDetail?.poi?.urban);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !urban) return;
+    const pin = new maplibregl.Marker({ color: urban.approximate ? '#a46518' : '#007c73' })
+      .setLngLat(urban.position).addTo(map);
+    return () => { pin.remove(); };
+  }, [mapReady, urban]);
+
   // ---------- fit bounds ----------
   useEffect(() => {
     const map = mapRef.current;
