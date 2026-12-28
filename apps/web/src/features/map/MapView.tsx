@@ -237,8 +237,9 @@ export function MapView() {
     const map = mapRef.current;
     if (!map || !map.getLayer(infraLayerId('separated_path'))) return;
     const s = useAppStore.getState();
-    // overlayOpacity (map slider) scales every overlay so roads and their names show through the lines.
+    // overlayOpacity (map slider) scales the layers so roads and their names show through the lines.
     // Dark casings fade faster (k²), otherwise they would hide the roads even at low opacity.
+    // The route and its variants do not fade: they are what the user asked for.
     const k = s.overlayOpacity;
     // a planned route is what one looks at: the city network steps back to a hint
     const background = s.activeRoute && (s.tab === 'planner' || s.tripOpen || s.tab === 'map') ? 0.5 : 1;
@@ -256,9 +257,7 @@ export function MapView() {
     }
     map.setLayoutProperty('bce-infra-focus', 'visibility', s.showInfra ? 'visible' : 'none');
     map.setPaintProperty('bce-infra-focus', 'line-opacity', ['case', ['boolean', ['feature-state', 'focus'], false], infraOpacity, 0]);
-    map.setPaintProperty('bce-route-casing', 'line-opacity', 0.85 * k * k);
-    map.setPaintProperty('bce-route-matched', 'line-opacity', k);
-    map.setPaintProperty('bce-route-unmatched', 'line-opacity', k);
+    map.setPaintProperty('bce-route-casing', 'line-opacity', 0.9);
     // Cars / slope / noise mode: coloured runs replace the infrastructure colours (until they are computed,
     // the route stays in its infrastructure colours rather than disappearing).
     const mode = routeColorModeOf(s);
@@ -271,8 +270,7 @@ export function MapView() {
     map.setLayoutProperty(ROUTE_CLASS_LAYER, 'visibility', classOn ? 'visible' : 'none');
     if (map.getLayer(NOISE_LAYER)) map.setLayoutProperty(NOISE_LAYER, 'visibility', s.showNoise ? 'visible' : 'none');
     for (const id of [TRAFFIC_JAMS_LAYER, TRAFFIC_INCIDENTS_LAYER]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', s.showTraffic ? 'visible' : 'none');
-    map.setPaintProperty(ROUTE_CLASS_LAYER, 'line-opacity', k);
-    applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes, spots: s.showCycleSpots, trails: s.showCycleTrails }, k, background < 1 ? 0.55 : 1);
+    applyCycleLayers(map, cycleCfgRef.current, !!basemapRef.current?.dark, { routes: s.showCycleRoutes, surface: s.showCycleSurface, poi: s.showCyclePoi, poiTypes: s.cyclePoiTypes, spots: s.showCycleSpots, trails: s.showCycleTrails }, k * background, background < 1 ? 0.4 : 1);
     // Plain mode: the whole route in one solid colour (incl. unverified parts, no dashes).
     map.setPaintProperty('bce-route-matched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : ['get', 'color']);
     map.setPaintProperty('bce-route-unmatched', 'line-color', simple ? SIMPLE_ROUTE_COLOR : '#f1f5f9');
@@ -280,13 +278,9 @@ export function MapView() {
     map.setPaintProperty('bce-route-unmatched', 'line-width', simple ? ['interpolate', ['linear'], ['zoom'], 11, 4.5, 15, 8] : ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6]);
     // the route screen is about the chosen one
     for (const id of ['bce-candidates', 'bce-candidates-casing']) map.setLayoutProperty(id, 'visibility', s.tripOpen && s.activeRoute ? 'none' : 'visible');
-    map.setPaintProperty('bce-candidates', 'line-color', dark ? '#8b938e' : '#7b857f');
-    map.setPaintProperty('bce-candidates', 'line-opacity', k);
+    map.setPaintProperty('bce-candidates', 'line-color', dark ? '#dfe5e0' : '#5b655f');
     map.setPaintProperty('bce-candidates-casing', 'line-color', dark ? '#0b1220' : '#fbfbf8');
-    map.setPaintProperty('bce-candidates-casing', 'line-opacity', 0.85 * k * k);
-    map.setPaintProperty('bce-route-selected', 'line-opacity', 0.6 * k);
-    map.setPaintProperty('bce-route-arrows', 'icon-opacity', Math.max(0.35, k));
-    for (const id of ['bce-route-start', 'bce-route-end']) for (const p of ['circle-opacity', 'circle-stroke-opacity'] as const) map.setPaintProperty(id, p, Math.max(0.5, k));
+    map.setPaintProperty('bce-candidates-casing', 'line-opacity', 0.85);
     map.setPaintProperty('bce-infra-selected', 'line-opacity', 0.75 * k);
     const visibleCats = CATEGORY_ORDER.filter((c) => s.showInfra && s.visibleCategories[c] && c !== 'not_infrastructure');
     map.setPaintProperty('bce-infra-casing', 'line-color', dark ? '#0b1220' : '#fbfbf8');

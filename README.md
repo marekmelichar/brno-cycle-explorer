@@ -98,7 +98,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 - **Classification**: a written normalization table maps every `typ_opatreni` value seen in the
   live service ([docs/NORMALIZATION.md](docs/NORMALIZATION.md)). Pictograms and lanes are **never**
   counted as separated paths.
-- **Map layers**: each category can be turned on or off. You can set opacity. Hovering highlights a
+- **Map layers**: each category can be turned on or off. You can set opacity; a planned route always stays solid. Hovering highlights a
   line and clicking shows its **original attributes**. The layer list has line samples (colour +
   dash pattern). The colour says the same as on a planned route: blue = away from
   cars, light blue = a cycle lane, ochre = in the street; width, dashes and (in charts) texture tell
