@@ -110,13 +110,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(geojson),
     }),
-  route: (req: RouteRequest) =>
-    request<RouteResponse>('/api/route', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
-      timeoutMs: 120000,
-    }),
+  route: (req: RouteRequest) => routeRequest(req),
   loops,
   stairs: () => request<StairsResponse>('/api/stairs', { timeoutMs: 30000 }),
   noiseProfile: (lines: LngLat[][]) =>
@@ -138,3 +132,13 @@ export const api = {
       { signal },
     ),
 };
+
+export function routeRequest(req: RouteRequest, signal?: AbortSignal) {
+  return request<RouteResponse>('/api/route', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+    signal,
+    timeoutMs: 120000,
+  });
+}

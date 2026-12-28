@@ -569,6 +569,16 @@ export function MapView() {
     return () => pins.forEach((m) => m.remove());
   }, [places, waypoints, tab, tripOpen, lang, mapReady, goTo]);
 
+  // One temporary pin for the catalogue selection, independent of OSM layer visibility.
+  const urban = useAppStore((s) => s.cycleDetail?.poi?.urban);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !urban) return;
+    const pin = new maplibregl.Marker({ color: urban.approximate ? '#a46518' : '#007c73' })
+      .setLngLat(urban.position).addTo(map);
+    return () => { pin.remove(); };
+  }, [mapReady, urban]);
+
   // ---------- fit bounds ----------
   useEffect(() => {
     const map = mapRef.current;
@@ -768,7 +778,7 @@ export function MapView() {
 
   const showError = styleStatus.status === 'error' || !!configError;
   return (
-    <Box data-riding={riding || undefined} sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: 'background.default' }}>
+    <Box data-riding={riding || undefined} sx={{ isolation: 'isolate', position: 'relative', width: '100%', height: '100%', bgcolor: 'background.default' }}>
       <Box ref={containerRef} data-testid="map-container" sx={{ position: 'absolute', inset: 0 }} role="region" aria-label={t('map.region')} />
 
       {styleStatus.status === 'loading' && (
@@ -778,7 +788,12 @@ export function MapView() {
         </Paper>
       )}
 
-      {showError && (
+      {showError && urban && (
+        <Alert severity="warning" sx={{ position: 'absolute', bottom: 12, left: 12, zIndex: 2 }}>
+          {t('map.styleFailed')}
+        </Alert>
+      )}
+      {showError && !urban && (
         <Box
           role="alert"
           data-testid="basemap-error"

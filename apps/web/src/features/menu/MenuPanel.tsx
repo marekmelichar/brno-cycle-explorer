@@ -1,3 +1,4 @@
+import { UrbanFreeride } from '../map/UrbanFreeride';
 import { useState, type ReactNode } from 'react';
 import { Box, ButtonBase } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
@@ -64,6 +65,7 @@ export function MenuPanel() {
         <Tool icon={<SettingsIcon />} label={t('top.settings')} testid="tool-settings" onClick={() => set({ settingsOpen: true })} />
         <Tool icon={<InfoOutlinedIcon />} label={t('infra.sourcesLink')} testid="tool-sources" onClick={() => set({ sourcesOpen: true })} />
       </Box>
+      <UrbanFreeride />
     </Box>
   );
 }

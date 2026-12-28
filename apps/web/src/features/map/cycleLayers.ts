@@ -420,6 +420,7 @@ export interface CycleTrailInfo {
   oneway?: string;
 }
 export interface CyclePoiInfo {
+  urban?: import('./urbanSpots').UrbanSpot;
   type: CyclePoiType | SpotType;
   name?: string;
   surface?: string;
@@ -458,7 +459,7 @@ export function cyclePoiAt(map: MlMap, p: { x: number; y: number }): CyclePoiInf
   const f = hits(map, p, 4, [CYCLE_SPOTS_LAYER])[0] ?? hits(map, p, 4, [CYCLE_POI_LAYER])[0];
   if (!f || f.geometry.type !== 'Point') return null;
   const info = f.properties as Omit<CyclePoiInfo, 'position'>;
-  return { ...info, name: isSpot(info.type) ? spotName(info.name) : info.name, position: f.geometry.coordinates as [number, number] };
+  return { ...info, urban: undefined, name: isSpot(info.type) ? spotName(info.name) : info.name, position: f.geometry.coordinates as [number, number] };
 }
 
 /** Route, surface and trail under the pointer; the way right under it wins over ways nearby. */

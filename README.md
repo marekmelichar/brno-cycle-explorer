@@ -7,6 +7,35 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 
 ## Features
 
+- **Urban Freeride** in the map menu filters Brno pump tracks, skateparks and a dirt park by surface. Select a spot for a temporary pin, GPS, a photo/source link and the existing route planner. Approximate locations are labelled and have no routing button. Use Nearby stairs to sort the existing stairs view by distance from the spot without changing stair filters. Dry difficulty is an editorial estimate (1–5), not a live condition report. Bystrc positions © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Mapcarta](https://mapcarta.com/cs/W1028934105) and [Dirtpark](https://mapcarta.com/cs/W73493063).
+- **Urban Freeride 1.3 · timed loops from home**. Set Home in My places, then open Map → Urban Freeride.
+  Pick one to four precisely located spots from the list or numbered map pins. Surface filters
+  apply to the destinations only. The selection survives filter changes in the current session.
+  Build a preview and check any omitted stops before opening it in the planner.
+  The planner starts and ends at the saved Home, uses the current bike profile and routing preferences,
+  and sends coordinates to the usual routing service only when calculating. For each subset it tries
+  one order with the shortest straight-line tour, largest sets first. It stops at the first fitting
+  routed option. This heuristic can miss a faster order on one-way streets. Riding time rounds up
+  the slower of the engine estimate and 16 km/h over the routed distance. Five minutes are reserved
+  for delays. Each stop gets at least five minutes and any remaining time is split across the stops.
+  Choose 30, 60, 90 or 120 minutes. No home coordinates are bundled with the app.
+- **Surprise me** draws a fresh set from the current catalogue filters and starts a routed preview.
+  Larger time windows allow more stops. Favourites receive extra weight. Explicitly visited spots
+  and the last plan opened receive less weight. A difficulty cap checks the upper end of each rating
+  and excludes unknown ratings. The Brno forecast covers the ride starting now. Rain excludes wood
+  and dirt from automatic suggestions. Freezing temperatures, snow, storms and strong wind pause
+  suggestions. Incomplete forecasts display a warning. Forecasts cannot determine actual grip.
+- **Paved transfers only** uses a custom BRouter profile, preserves the base access restrictions
+  and rejects every way without an explicit hard surface tag (including concrete, paving stones, cobbles, wood and metal). Both API and browser check complete,
+  contiguous surface intervals. The browser also verifies an ordered route within 30 m of each stop
+  and its return to Home. A pin can be inside an unpaved park, so walk the remaining metres.
+  If a verified transfer cannot be found, the planner can offer fewer stops or no route. It never
+  substitutes a mixed-surface loop. Editing a plan discards the original time allocation.
+  The restriction applies to Urban Freeride planning and in-ride rerouting, not external GPX readers.
+- **Personal spots** use the device GPS or map centre. The name, surface, difficulty, optional
+  JPEG thumbnail, favourites, visited marks and latest opened stop names live in browser localStorage
+  under `bce-urban-local-v1`. No photo uploads or device sync. Storage failures show a warning.
+
 - **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `dark`). It
   does not need an API key and never uses `tile.openstreetmap.org`. If a basemap provider is
   blocked, times out or sends an invalid style, the app shows an error with a **Zkusit znovu**

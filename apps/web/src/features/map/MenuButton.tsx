@@ -32,7 +32,7 @@ export function MenuButton() {
         position: 'absolute',
         top: fromTop(10),
         right: 10,
-        zIndex: 3,
+        zIndex: 6, // keep basemap settings reachable above the provider error
         height: 44,
         px: 1.5,
         gap: 1,

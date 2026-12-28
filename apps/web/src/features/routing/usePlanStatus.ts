@@ -22,7 +22,7 @@ export function usePlanStatus() {
   let title = t('tabs.planner');
   if (auto && canRoute({ waypoints, roundTrip })) {
     const [a, b] = [shortName(waypoints[0].name), shortName(waypoints[waypoints.length - 1].name)];
-    title = waypoints.length === 1 || a === b ? t('trip.loop', { name: a }) : `${a} – ${b}`;
+    title = roundTrip || waypoints.length === 1 || a === b ? t('trip.loop', { name: a }) : `${a} – ${b}`;
   }
 
   const distance = own ? own.engineDistance ?? own.lines.reduce((sum, l) => sum + lineLength(l), 0) : null;
