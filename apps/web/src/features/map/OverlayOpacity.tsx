@@ -5,8 +5,8 @@ import { useI18n } from '../../i18n';
 export const MIN_OVERLAY_OPACITY = 0.15;
 
 /**
- * Opacity of all overlay lines (route, infrastructure, highlights), so the roads and street names
- * underneath show through as much as the user wants.
+ * Opacity of the layers (cycle routes, infrastructure, surface), so the roads and street names
+ * underneath show through as much as the user wants. A planned route always stays solid.
  */
 export function OverlayOpacity() {
   const value = useAppStore((s) => s.overlayOpacity);

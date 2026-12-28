@@ -228,14 +228,14 @@ export function addOverlays(map: MlMap, data: OverlayData) {
     type: 'line',
     source: 'bce-candidates',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4, 15, 7] },
+    paint: { 'line-color': '#0b1220', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 4.6, 15, 7.5] },
   });
   add({
     id: 'bce-candidates',
     type: 'line',
     source: 'bce-candidates',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#8b938e', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 15, 4] },
+    paint: { 'line-color': '#8b938e', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2.6, 15, 4.5] },
   });
 
   add({
