@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, ButtonBase, CircularProgress, Slider, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, MenuItem, Select, Slider, Typography } from '@mui/material';
 import { sunset } from '@bce/geo';
 import type { TFunction } from 'i18next';
 import { useAppConfig } from '../../hooks/data';
@@ -8,6 +8,7 @@ import { useWeather } from '../../hooks/useWeather';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtKm } from '../../services/format';
 import { BRNO_CENTER } from '../../services/geometry';
+import { loopStart } from '../../services/places';
 import { LOOP_KM, LOOP_MINUTES, loopKm, loopMinutes, rideAdvice, type RideAdvice } from '../../services/rideDay';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
@@ -43,7 +44,34 @@ function LoopSlider() {
   );
 }
 
-/** Whether to ride today, and a loop from here for the time there is. */
+/** Where the loop starts: my location, a place that has a position, or the map centre. */
+function LoopFrom() {
+  const { t } = useI18n();
+  const places = useAppStore((s) => s.places);
+  const from = useAppStore((s) => s.loopFrom);
+  const set = useAppStore((s) => s.set);
+  const start = loopStart(from, places);
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1, pb: 0.5 }}>
+      <Typography component="h3" id="loop-from-label" color="text.secondary" sx={{ fontSize: 16, whiteSpace: 'nowrap' }}>{t('rideDay.loop')}</Typography>
+      <Select
+        variant="standard"
+        disableUnderline
+        value={typeof start === 'object' ? start.id : start}
+        onChange={(e) => set({ loopFrom: e.target.value === 'here' ? null : e.target.value })}
+        labelId="loop-from-label"
+        data-testid="loop-from"
+        sx={{ minWidth: 0, fontSize: 16, fontWeight: 700, '& .MuiSelect-select': { minHeight: 48, display: 'flex', alignItems: 'center', boxSizing: 'border-box' } }}
+      >
+        <MenuItem value="here" sx={{ minHeight: 48 }}>{t('home.dialog.here')}</MenuItem>
+        {places.filter((p) => p.position).map((p) => <MenuItem key={p.id} value={p.id} sx={{ minHeight: 48 }}>{p.name ?? t(`home.kind.${p.kind}`)}</MenuItem>)}
+        <MenuItem value="center" sx={{ minHeight: 48 }}>{t('home.dialog.mapCenter')}</MenuItem>
+      </Select>
+    </Box>
+  );
+}
+
+/** Whether to ride today, and a loop for the time there is. */
 export function RideToday() {
   const { t, lang } = useI18n();
   const { data: config } = useAppConfig();
@@ -71,7 +99,7 @@ export function RideToday() {
       )}
       {config?.routing.available && (
         <>
-          <Typography component="h3" color="text.secondary" sx={{ px: 2, pt: 1.5, pb: 0.75, fontSize: 16 }}>{t('rideDay.loop')}</Typography>
+          <LoopFrom />
           <Box sx={{ display: 'flex', gap: '2px', px: 2, pb: 1.5 }}>
             {LOOP_MINUTES.map((min) => {
               const km = loopKm(min);

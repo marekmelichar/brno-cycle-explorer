@@ -102,3 +102,31 @@ test('home: advice from the forecast, a loop for the time there is, more saved r
   await expect(page.getByTestId('trip-panel')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('home: a loop can start from the map centre or one of my places', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  let asked: any = null;
+  await page.route('**/api/route', (r) => {
+    asked = r.request().postDataJSON();
+    return r.fulfill({ json: { provider: 'brouter', attribution: '', warnings: [], candidates: [] } });
+  });
+  await page.goto('/');
+  await waitForMapReady(page);
+  await expect(page.getByTestId('loop-from')).toContainText('Moje poloha');
+  await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.62, 49.21], zoom: 14 }));
+  await page.getByTestId('place-work').click();
+  await page.getByTestId('place-map-center').click();
+  await page.getByTestId('place-save').click();
+  await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.65, 49.22], zoom: 14 }));
+  for (const [name, lon] of [['Práce', 16.62], ['Střed mapy', 16.65]] as const) {
+    asked = null;
+    await page.getByTestId('loop-from').click();
+    await page.getByRole('option', { name }).click();
+    // the map moves with a planned loop, so its centre is set again
+    await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.65, 49.22], zoom: 14 }));
+    await page.getByTestId('loop-30').click();
+    await expect.poll(() => asked?.waypoints?.[0]?.[0]).toBeCloseTo(lon, 3);
+    await page.getByTestId('panel-back').click();
+  }
+  expect(errors).toEqual([]);
+});

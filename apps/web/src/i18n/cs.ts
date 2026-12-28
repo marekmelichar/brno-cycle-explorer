@@ -44,7 +44,7 @@ export const cs = {
     length: "Jiná délka:",
     lengthAria: "Délka okruhu",
     go: "Naplánovat okruh",
-    loop: "Okruh odsud na",
+    loop: "Začátek okruhu:",
   },
   home: {
     allSaved: "Všechny uložené trasy ({{n}})",

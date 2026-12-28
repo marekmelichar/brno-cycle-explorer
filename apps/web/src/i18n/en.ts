@@ -46,7 +46,7 @@ export const en: Messages = {
     length: "Another length:",
     lengthAria: "Length of the loop",
     go: "Plan the loop",
-    loop: "A loop from here for",
+    loop: "Loop from:",
   },
   home: {
     allSaved: "All saved routes ({{n}})",

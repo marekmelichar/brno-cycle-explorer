@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LngLat } from '@bce/shared';
 import { LEGEND_CITY_TYPES, legendParts } from '../src/services/legend';
-import { DEFAULT_PLACES, MAX_PLACES, estimateRide, profilePath, routeDestination, type MyPlace } from '../src/services/places';
+import { DEFAULT_PLACES, MAX_PLACES, estimateRide, loopStart, profilePath, routeDestination, type MyPlace } from '../src/services/places';
 import { LOOP_KM, LOOP_MINUTES, loopKm, loopMinutes } from '../src/services/rideDay';
 
 // the store reads window.localStorage when it is created
@@ -113,6 +113,17 @@ describe('my places', () => {
     expect(await migrate!({ infraOpacity: 0.9, overlayOpacity: 1 }, 10)).toMatchObject({ infraOpacity: 0.5, overlayOpacity: 0.5 });
     expect(await migrate!({ infraOpacity: 0.7, overlayOpacity: 0.8 }, 10)).toMatchObject({ infraOpacity: 0.7, overlayOpacity: 0.8 });
     expect(await migrate!({ infraOpacity: 0.9, overlayOpacity: 1 }, 11)).toMatchObject({ infraOpacity: 0.9, overlayOpacity: 1 });
+  });
+
+  it('a loop starts from my location unless a place with a position or the map centre is chosen', () => {
+    const places = [DEFAULT_PLACES[0], work];
+    expect(loopStart(null, places)).toBe('here');
+    expect(loopStart('center', places)).toBe('center');
+    expect(loopStart('work', places)).toBe(work);
+    expect(loopStart('home', places)).toBe('here'); // no position
+    expect(loopStart('deleted', places)).toBe('here');
+    store.getState().set({ loopFrom: 'center' });
+    expect(JSON.parse(mem.get('bce-settings-v1')!).state).not.toHaveProperty('loopFrom');
   });
 
   it('time and length of a loop are one number', () => {

@@ -63,6 +63,12 @@ export function routeDestination(places: MyPlace[], waypoints: Array<{ position:
   return places.find((p) => p.position && p.position[0] === end[0] && p.position[1] === end[1]) ?? null;
 }
 
+/** The chosen start of a loop; a place that was deleted or has no position means my location. */
+export function loopStart(from: string | null, places: MyPlace[]): 'here' | 'center' | MyPlace {
+  if (from === 'center') return 'center';
+  return places.find((p) => p.id === from && p.position) ?? 'here';
+}
+
 /** SVG path of an elevation profile (evenly spaced samples) in a w × h box; null when there is nothing to draw. */
 export function profilePath(elevations: Array<number | null> | null | undefined, w: number, h: number): string | null {
   const v = (elevations ?? []).filter((e): e is number => e !== null && Number.isFinite(e));
