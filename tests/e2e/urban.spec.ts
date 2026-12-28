@@ -9,10 +9,10 @@ for (const mobile of [false, true]) {
     await page.getByTestId('urban-toggle').click();
     const guide = page.locator('#urban-freeride');
     await guide.getByText('Asfalt', { exact: true }).click();
-    await expect(guide.getByRole('button', { name: 'Na mapě' })).toHaveCount(3);
+    await expect(guide.getByRole('button', { name: 'Na mapě', exact: true })).toHaveCount(3);
     await guide.getByText('Beton', { exact: true }).click();
-    await expect(guide.getByText('Vinohrady')).toHaveCount(0);
-    await guide.getByRole('button', { name: 'Na mapě' }).first().click();
+    await expect(guide.getByText(/Vinohrady/)).toHaveCount(0);
+    await guide.getByRole('button', { name: 'Na mapě', exact: true }).first().click();
     await expect(page.getByTestId('spot-go')).toBeVisible();
     await expect(page.getByTestId('cycle-detail-poi')).toContainText('49.167537');
     await page.getByTestId('nearby-stairs').click();

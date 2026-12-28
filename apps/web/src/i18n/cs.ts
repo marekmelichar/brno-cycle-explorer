@@ -1,6 +1,18 @@
 // Czech UI texts (default language). Keys mirror en.ts.
 export const cs = {
   urban: {
+    overview: "Ukázat spoty na mapě",
+    add: "+ Do okruhu",
+    remove: "Odebrat",
+    hour: "Hodina z domova",
+    budget: "Vyber až 4 spoty. Na každém alespoň 5 min, na návrat rezerva 5 min. Povrch spotu neurčuje povrch cesty.",
+    needHome: "Nejdřív nastav Domů v části Moje místa na úvodní obrazovce.",
+    calculate: "Sestavit okruh na 60 min",
+    cancel: "Zastavit výpočet",
+    noFit: "Nenašel se okruh do hodiny. Vyber bližší spoty.",
+    time: "Jízda ~{{minutes}} min + 5 min rezerva",
+    skipped: "Vynecháno v tomto návrhu: {{names}}",
+    open: "Otevřít v plánovači",
     concrete: "Beton",
     unknown: "Obtížnost neznámá",
     nearby: "Schody v okolí",

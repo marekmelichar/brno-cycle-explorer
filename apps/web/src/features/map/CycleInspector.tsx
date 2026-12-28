@@ -1,3 +1,4 @@
+import { PickSpot } from './UrbanHour';
 import type { ReactNode } from 'react';
 import { Box, Button, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -133,6 +134,7 @@ function Poi({ poi }: { poi: CyclePoiInfo }) {
       {poi.urban && !tripOpen && (
         <>
           {poi.type === 'skatepark' && <Typography component="p" variant="caption">{t('urban.access')}</Typography>}
+          <PickSpot spot={poi.urban} />
           <Button data-testid="nearby-stairs" onClick={nearbyStairs}>{t('urban.nearby')}</Button>
         </>
       )}

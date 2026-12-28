@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { PickSpot, UrbanHour } from './UrbanHour';
+import maplibregl from 'maplibre-gl';
+import { getMapHandle } from '../../services/mapHandle';
+import { linesBounds } from '../../services/geometry';
+import { useEffect, useState } from 'react';
 import { Box, Button, Chip, Link, Typography } from '@mui/material';
 import { Fold } from '../../components/Fold';
 import { useI18n } from '../../i18n';
@@ -7,9 +11,39 @@ import { filterSpots, surfaces, type Surface, type UrbanSpot } from './urbanSpot
 
 export function UrbanFreeride() {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => useAppStore.getState().urbanSelection.length > 0);
   const [filter, setFilter] = useState<Surface | 'all'>('all');
   const spots = filterSpots(filter);
+
+  const selected = useAppStore(s => s.urbanSelection);
+  const detail = useAppStore(s => s.cycleDetail?.poi?.urban);
+  useEffect(() => {
+    const map = getMapHandle();
+    if (!map || !open) return;
+    const pins = filterSpots(filter).flatMap((spot, index) => {
+      if (detail === spot) return [];
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = selected.includes(spot.name) ? 'bce-place bce-place-on' : 'bce-place';
+      el.dataset.testid = 'urban-pin';
+      el.title = spot.name;
+      el.setAttribute('aria-label', spot.name);
+      el.textContent = spot.approximate ? '?' : String(index + 1);
+      el.addEventListener('click', event => {
+        event.stopPropagation();
+        show(spot);
+      });
+      return [new maplibregl.Marker({ element: el }).setLngLat(spot.position).addTo(map)];
+    });
+    return () => pins.forEach(pin => pin.remove());
+  }, [open, filter, selected, detail]);
+
+  function overview() {
+    const bounds = linesBounds([spots.map(s => s.position)]);
+    const st = useAppStore.getState();
+    st.set({ sheet: 'half', cycleDetail: null, selectedFeatureId: null });
+    if (bounds) st.fitTo(bounds);
+  }
 
   function show(spot: UrbanSpot) {
     const { fitTo, set } = useAppStore.getState();
@@ -35,12 +69,15 @@ export function UrbanFreeride() {
           ))}
         </Box>
         <Typography variant="caption" component="p" sx={{ my: 1 }}>{t('urban.guide')}</Typography>
-        {spots.map((spot) => (
+        <Button data-testid="urban-overview" onClick={overview}>{t('urban.overview')}</Button>
+        <UrbanHour />
+        {spots.map((spot, index) => (
           <Box key={spot.name} sx={{ py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-            <Typography variant="subtitle2">{spot.name}</Typography>
+            <Typography variant="subtitle2">{spot.approximate ? '?' : index + 1} · {spot.name}</Typography>
             <Typography variant="body2">
               {t(`cycle.poi.${spot.type}`)} · {t(`urban.${spot.surface}`)} · {spot.difficulty ? spot.difficulty + '/5' : t(spot.approximate ? 'urban.area' : 'urban.unknown')}
             </Typography>
+            <PickSpot spot={spot} />
             <Button onClick={() => show(spot)} sx={{ mr: 1 }}>{t('urban.show')}</Button>
             <Link href={spot.source} target="_blank" rel="noreferrer" variant="body2">
               {t(spot.approximate ? 'urban.source' : 'urban.photo')}

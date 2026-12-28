@@ -8,6 +8,17 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 ## Features
 
 - **Urban Freeride** in the map menu filters Brno pump tracks, skateparks and a dirt park by surface. Select a spot for a temporary pin, GPS, a photo/source link and the existing route planner. Approximate locations are labelled and have no routing button. Use Nearby stairs to sort the existing stairs view by distance from the spot without changing stair filters. Dry difficulty is an editorial estimate (1–5), not a live condition report. Bystrc positions © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Mapcarta](https://mapcarta.com/cs/W1028934105) and [Dirtpark](https://mapcarta.com/cs/W73493063).
+- **Urban Freeride 1.2 · one hour from home**. Set Home in My places, then open Map → Urban Freeride.
+  Pick one to four precisely located spots from the list or numbered map pins. Surface filters
+  apply to the destinations only. The selection survives filter changes in the current session.
+  Build a preview and check any omitted stops before opening it in the planner.
+  The planner starts and ends at the saved Home, uses the current bike profile and routing preferences,
+  and sends coordinates to the usual routing service only when calculating. For each subset it tries
+  one order with the shortest straight-line tour, largest sets first. It stops at the first fitting
+  routed option. This heuristic can miss a faster order on one-way streets. Riding time rounds up
+  the slower of the engine estimate and 16 km/h over the routed distance. Five minutes are reserved
+  for delays. Each stop gets at least five minutes and any remaining time is split across the stops.
+  Editing the route recalculates it as a regular plan. No home coordinates are bundled with the app.
 
 - **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `dark`). It
   does not need an API key and never uses `tile.openstreetmap.org`. If a basemap provider is

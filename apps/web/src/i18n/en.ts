@@ -3,6 +3,18 @@ import type { Messages } from './cs';
 // English UI texts. Same keys as cs.ts (type-checked).
 export const en: Messages = {
   urban: {
+    overview: "Show spots on map",
+    add: "+ Add to loop",
+    remove: "Remove",
+    hour: "One hour from home",
+    budget: "Pick up to 4 spots. Allow at least 5 min each and a 5 min buffer. Spot surfaces do not constrain the route.",
+    needHome: "Set Home in My places on the home screen first.",
+    calculate: "Build a 60 min loop",
+    cancel: "Stop calculating",
+    noFit: "No one-hour loop found. Try closer spots.",
+    time: "Ride ~{{minutes}} min + 5 min buffer",
+    skipped: "Left out of this plan: {{names}}",
+    open: "Open in planner",
     concrete: "Concrete",
     unknown: "Unknown difficulty",
     nearby: "Nearby stairs",
