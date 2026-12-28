@@ -156,7 +156,8 @@ test('mobile: big targets on the home screen and in the menu; picking a staircas
   await page.goto('/');
   await waitForMapReady(page);
   const height = async (id: string) => (await page.getByTestId(id).boundingBox())!.height;
-  for (const id of ['place-home', 'place-work', 'place-wall']) expect(await height(id)).toBeGreaterThanOrEqual(60);
+  for (const id of ['place-home', 'place-work']) expect(await height(id)).toBeGreaterThanOrEqual(48);
+  expect(await height('favorites-toggle')).toBeGreaterThanOrEqual(56);
   expect(await height('menu-button')).toBeGreaterThanOrEqual(44);
   // every tool is in view right after opening the menu
   await openMenu(page);

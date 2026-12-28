@@ -50,7 +50,7 @@ test('Backup: places, routes and settings go to a file and come back in another 
   await phone.reload();
   const state = await phone.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state, KEY);
   expect(state.night).toBe(false);
-  expect(state.places.map((p: { id: string }) => p.id)).toEqual(expect.arrayContaining(['home', 'work', 'wall', 'p1']));
+  expect(state.places.map((p: { id: string }) => p.id)).toEqual(expect.arrayContaining(['home', 'work', 'p1']));
   expect(state.savedRoutes).toHaveLength(1);
 
   // deleting asks first

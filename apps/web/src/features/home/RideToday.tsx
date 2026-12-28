@@ -1,14 +1,15 @@
-import { Box, ButtonBase, CircularProgress, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Button, ButtonBase, CircularProgress, Slider, Typography } from '@mui/material';
 import { sunset } from '@bce/geo';
 import type { TFunction } from 'i18next';
 import { useAppConfig } from '../../hooks/data';
 import { useRoutePlanner } from '../../hooks/routePlanner';
 import { useWeather } from '../../hooks/useWeather';
 import { useI18n } from '../../i18n';
-import { fmtKm } from '../../services/format';
+import { fmtDuration, fmtKm } from '../../services/format';
 import { BRNO_CENTER } from '../../services/geometry';
-import { rideTime } from '../../services/places';
-import { LOOP_MINUTES, rideAdvice, type RideAdvice } from '../../services/rideDay';
+import { LOOP_KM, LOOP_MINUTES, loopKm, loopMinutes, rideAdvice, type RideAdvice } from '../../services/rideDay';
+import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
 
 const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
@@ -20,6 +21,33 @@ export function adviceText(a: RideAdvice, hour: (ms: number) => string, t: TFunc
   const until = a.until ? t('rideDay.then', { hour: hour(a.until), trouble }) : null;
   if (a.verdict === 'later') return [t('rideDay.later', { from: hour(a.from!), trouble }), until].filter(Boolean).join(' ');
   return a.until ? t('rideDay.until', { hour: hour(a.until), trouble }) : t(dark ? 'rideDay.yesDark' : 'rideDay.yes');
+}
+
+/** A loop of any length: time and kilometres are two views of one number, so one slider moves the other. */
+function LoopSliders() {
+  const { t } = useI18n();
+  const { goLoop, locatingLoop } = useRoutePlanner();
+  // starts from the last length used, here or in the planner
+  const [loop, setLoop] = useState(() => {
+    const km = Math.min(LOOP_KM.max, Math.max(LOOP_KM.min, useAppStore.getState().targetKm));
+    return { km, min: loopMinutes(km) };
+  });
+  const time = fmtDuration(loop.min * 60);
+  return (
+    <Box data-testid="loop-sliders" sx={{ px: 2, pb: 2 }}>
+      <Typography variant="body2" id="loop-time-label">{t('rideDay.time')} <b>{time}</b></Typography>
+      <Box sx={{ px: 1 }}>
+        <Slider min={loopMinutes(LOOP_KM.min)} max={loopMinutes(LOOP_KM.max)} step={1} shiftStep={15} value={loop.min} onChange={(_, v) => setLoop({ min: v as number, km: loopKm(v as number) })} aria-labelledby="loop-time-label" getAriaValueText={(v) => fmtDuration(v * 60)} data-testid="loop-time" />
+      </Box>
+      <Typography variant="body2" id="loop-km-label">{t('rideDay.distance')} <b>{loop.km} km</b></Typography>
+      <Box sx={{ px: 1 }}>
+        <Slider min={LOOP_KM.min} max={LOOP_KM.max} step={1} value={loop.km} onChange={(_, v) => setLoop({ km: v as number, min: loopMinutes(v as number) })} aria-labelledby="loop-km-label" getAriaValueText={(v) => `${v} km`} data-testid="loop-km" />
+      </Box>
+      <Button fullWidth variant="outlined" onClick={() => goLoop(loop.km)} disabled={locatingLoop !== null} data-testid="loop-go" sx={{ minHeight: 48 }}>
+        {locatingLoop === loop.km ? <CircularProgress size={22} color="inherit" /> : t('rideDay.go')}
+      </Button>
+    </Box>
+  );
 }
 
 /** Whether to ride today, and a loop from here for the time there is. */
@@ -51,9 +79,9 @@ export function RideToday() {
       {config?.routing.available && (
         <>
           <Typography component="h3" color="text.secondary" sx={{ px: 2, pt: 1.5, pb: 0.75, fontSize: 16 }}>{t('rideDay.loop')}</Typography>
-          <Box sx={{ display: 'flex', gap: '2px', px: 2, pb: 2.5 }}>
+          <Box sx={{ display: 'flex', gap: '2px', px: 2, pb: 1.5 }}>
             {LOOP_MINUTES.map((min) => {
-              const km = Math.round((min * 60) / rideTime(1000));
+              const km = loopKm(min);
               return (
                 <ButtonBase
                   key={min}
@@ -71,6 +99,7 @@ export function RideToday() {
               );
             })}
           </Box>
+          <LoopSliders />
         </>
       )}
     </Box>

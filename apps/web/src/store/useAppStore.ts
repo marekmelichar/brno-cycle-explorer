@@ -13,7 +13,7 @@ import {
   RouteTurn } from '@bce/shared';
 import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
-import { DEFAULT_PLACES, MAX_PLACES, type MyPlace } from '../services/places';
+import { DEFAULT_PLACES, MAX_PLACES, toFavorites, type MyPlace } from '../services/places';
 import type { Ride } from '../services/ride';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
@@ -215,6 +215,7 @@ interface State {
   deleteSavedRoute: (id: string) => void;
   /** Adds the place, or replaces the one with the same id. */
   savePlace: (p: MyPlace) => void;
+  /** Removes a favourite; home and work only lose their position and name. */
   deletePlace: (id: string) => void;
   resetSettings: () => void;
 }
@@ -232,6 +233,8 @@ const LAYER_DEFAULTS = {
   hillshade: false,
   terrain3d: false,
 };
+/** Lines half see-through: the photos and streets under them stay readable. */
+const OPACITY_DEFAULTS = { infraOpacity: 0.5, overlayOpacity: 0.5 };
 const defaultVisible = Object.fromEntries(CATEGORY_ORDER.map((c) => [c, CATEGORIES[c].defaultVisible])) as Record<InfraCategory, boolean>;
 let wpCounter = 0;
 export const newWaypointId = () => `wp-${Date.now().toString(36)}-${wpCounter++}`;
@@ -248,7 +251,7 @@ export const isEditingPlan = (s: PlanState) => s.planEdit || s.plannerMode === '
 export const isAddingPoints = (s: PlanState & Pick<State, 'tab' | 'tripOpen'>) => s.tab === 'planner' && !s.tripOpen && isEditingPlan(s);
 
 /** Raise it with a new step in `migrateSettings`; a backup file remembers it too. */
-export const SETTINGS_VERSION = 10;
+export const SETTINGS_VERSION = 11;
 // v2 changed the default matching tolerance – drop old matching options, keep the rest.
 // v4 turned relief shading off by default (saved values were mostly the old default) and
 // removed the direction animation (its saved flag is dropped).
@@ -260,6 +263,7 @@ export const SETTINGS_VERSION = 10;
 // v9: relief shading is off by default again; a saved true was mostly just the old default.
 // v10: aerial photos with nothing but the marked cycle routes became the default. Everybody gets it once;
 // from then on the layers (now with the city one, not saved before) and the basemap are remembered.
+// v11: my places are home, work and favourites; lines are half see-through unless the user chose otherwise.
 export const migrateSettings = (persisted: unknown, version: number) =>
   ({
     ...(persisted as object),
@@ -268,6 +272,9 @@ export const migrateSettings = (persisted: unknown, version: number) =>
     ...(version < 10 ? { ...LAYER_DEFAULTS, basemapId: null } : {}),
     ...(version < 7 ? { places: DEFAULT_PLACES, night: true } : {}),
     ...(version < 8 && (persisted as Partial<State>)?.routeColorMode === 'smart' ? { routeColorMode: 'cars' as const } : {}),
+    ...(version >= 7 && version < 11 ? { places: toFavorites((persisted as Partial<State>)?.places) } : {}),
+    ...(version < 11 && ((persisted as Partial<State>)?.infraOpacity ?? 0.9) === 0.9 ? { infraOpacity: OPACITY_DEFAULTS.infraOpacity } : {}),
+    ...(version < 11 && ((persisted as Partial<State>)?.overlayOpacity ?? 1) === 1 ? { overlayOpacity: OPACITY_DEFAULTS.overlayOpacity } : {}),
     routeFlow: undefined,
     seeThrough: undefined,
   }) as unknown as State;
@@ -317,8 +324,7 @@ export const useAppStore = create<State>()(
       basemapId: null,
       night: true,
       visibleCategories: defaultVisible,
-      infraOpacity: 0.9,
-      overlayOpacity: 1,
+      ...OPACITY_DEFAULTS,
       routeColorMode: 'cars',
       ...LAYER_DEFAULTS,
       cyclePoiTypes: {},
@@ -429,8 +435,12 @@ export const useAppStore = create<State>()(
       deleteSavedRoute: (id) => set((s) => ({ savedRoutes: s.savedRoutes.filter((x) => x.id !== id) })),
       savePlace: (p) =>
         set((s) => ({ places: s.places.some((x) => x.id === p.id) ? s.places.map((x) => (x.id === p.id ? p : x)) : [...s.places, p].slice(0, MAX_PLACES) })),
-      deletePlace: (id) => set((s) => ({ places: s.places.filter((x) => x.id !== id) })),
-      resetSettings: () => set({ matchOptions: DEFAULT_MATCH_OPTIONS, visibleCategories: defaultVisible, infraOpacity: 0.9, overlayOpacity: 1, ...LAYER_DEFAULTS, basemapId: null }),
+      deletePlace: (id) =>
+        set((s) => {
+          const main = DEFAULT_PLACES.find((d) => d.id === id);
+          return { places: main ? s.places.map((x) => (x.id === id ? main : x)) : s.places.filter((x) => x.id !== id) };
+        }),
+      resetSettings: () => set({ matchOptions: DEFAULT_MATCH_OPTIONS, visibleCategories: defaultVisible, ...OPACITY_DEFAULTS, ...LAYER_DEFAULTS, basemapId: null }),
     }),
     {
       name: 'bce-settings-v1',

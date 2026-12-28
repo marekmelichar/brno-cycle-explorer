@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Box, Button, ButtonBase, CircularProgress, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, ButtonBase, CircularProgress, Collapse, Typography, useMediaQuery } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import EditIcon from '@mui/icons-material/Edit';
 import RouteIcon from '@mui/icons-material/Route';
 import { elevationStats, haversine, lineLength } from '@bce/geo';
@@ -87,6 +89,7 @@ function Places() {
   const origin = useOrigin();
   const [editing, setEditing] = useState(false);
   const [dialog, setDialog] = useState<MyPlace | null>(null);
+  const [unfolded, setUnfolded] = useState<boolean | null>(null);
 
   const label = (p: MyPlace) => p.name ?? t(`home.kind.${p.kind}`);
   const planned = waypoints.length >= 2 && (calculating || active?.kind === 'calculated');
@@ -97,7 +100,24 @@ function Places() {
   const newPlace = (position: LngLat | null = null, name: string | null = null): MyPlace => ({ id: `p-${Date.now().toString(36)}`, kind: 'other', name, position });
   // places without a position share one row until they are set
   const unset = editing ? [] : places.filter((p) => !p.position);
+  const favorites = places.filter((p) => p.kind === 'other');
+  // with something inside it is open until folded by hand
+  const favoritesOpen = editing || (unfolded ?? favorites.length > 0);
   const real = !calculating && candidate ? { detail: fmtKm(candidate.distance), time: `~${fmtDuration(rideTime(candidate.distance))}` } : { time: calculating ? spinner : undefined };
+
+  const row = (p: MyPlace) => {
+    const testid = `place-${p.id}`;
+    if (editing || !p.position) {
+      return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} detail={editing && p.position ? t('home.change') : t('home.set')} onClick={() => setDialog(p)} />;
+    }
+    const position = p.position;
+    const on = target?.id === p.id;
+    const locating = locatingTo === position;
+    const here = origin && haversine(origin, position) < ARRIVED_M;
+    const est = origin && !here ? estimateRide(origin, position) : null;
+    const info = on ? real : locating ? { time: spinner } : est ? { detail: `~${fmtKm(est.distance)}`, time: `~${fmtDuration(est.duration)}` } : {};
+    return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} on={on} {...info} onClick={() => (on ? openPlanner(false) : goTo({ name: label(p), position }))} />;
+  };
 
   return (
     <Box component="section" aria-label={t('home.places')} data-testid="my-places">
@@ -107,19 +127,7 @@ function Places() {
           {editing ? t('home.done') : t('home.edit')}
         </Button>
       </Box>
-      {places.filter((p) => !unset.includes(p)).map((p) => {
-        const testid = `place-${p.id}`;
-        if (editing || !p.position) {
-          return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} detail={editing && p.position ? t('home.change') : t('home.set')} onClick={() => setDialog(p)} />;
-        }
-        const position = p.position;
-        const on = target?.id === p.id;
-        const locating = locatingTo === position;
-        const here = origin && haversine(origin, position) < ARRIVED_M;
-        const est = origin && !here ? estimateRide(origin, position) : null;
-        const info = on ? real : locating ? { time: spinner } : est ? { detail: `~${fmtKm(est.distance)}`, time: `~${fmtDuration(est.duration)}` } : {};
-        return <Row key={p.id} testid={testid} kind={p.kind} name={label(p)} on={on} {...info} onClick={() => (on ? openPlanner(false) : goTo({ name: label(p), position }))} />;
-      })}
+      {places.filter((p) => p.kind !== 'other' && !unset.includes(p)).map(row)}
       {unset.length > 0 && (
         <Box role="group" aria-label={t('home.set')} sx={{ display: 'flex', flexWrap: 'wrap', px: 1, pb: 1 }}>
           {unset.map((p) => (
@@ -136,10 +144,28 @@ function Places() {
           ))}
         </Box>
       )}
+      <ButtonBase
+        onClick={() => setUnfolded(!favoritesOpen)}
+        disabled={editing}
+        aria-expanded={favoritesOpen}
+        aria-controls="favorites"
+        data-testid="favorites-toggle"
+        sx={{ fontFamily: FONT, display: 'flex', width: '100%', minHeight: 56, px: 2, gap: 1.5, textAlign: 'left', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+      >
+        <PlaceIcon kind="other" />
+        <Box component="span" sx={{ ...HEAD, flex: 1, fontSize: 24, lineHeight: 1.1 }}>{t('home.favorites')}</Box>
+        {favorites.length > 0 && <Box component="span" sx={{ fontSize: 16 }}>{favorites.length}</Box>}
+        {!editing && (favoritesOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />)}
+      </ButtonBase>
+      <Collapse in={favoritesOpen} id="favorites" unmountOnExit>
+        <Box sx={{ pl: 2 }}>
+          {favorites.map(row)}
+          {places.length < MAX_PLACES && (
+            <Button startIcon={<AddIcon />} onClick={() => setDialog(newPlace())} data-testid="place-add" sx={{ mx: 1, my: 0.5, minHeight: 48 }}>{t('home.addPlace')}</Button>
+          )}
+        </Box>
+      </Collapse>
       {other && !editing && <Row testid="place-destination" kind="other" name={other.name} on {...real} onClick={() => openPlanner(false)} />}
-      {editing && places.length < MAX_PLACES && (
-        <Button startIcon={<AddIcon />} onClick={() => setDialog(newPlace())} data-testid="place-add" sx={{ mx: 1, my: 0.5, minHeight: 48 }}>{t('home.addPlace')}</Button>
-      )}
       {planned && !editing && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, px: 1, py: 0.5, borderTop: '1px solid', borderColor: 'divider' }}>
           {other && places.length < MAX_PLACES && <Button sx={{ minHeight: 48 }} onClick={() => setDialog(newPlace(other.position, other.name.slice(0, 30)))}>{t('home.savePlace')}</Button>}

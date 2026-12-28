@@ -1,3 +1,4 @@
+import { rideTime } from './places';
 import type { WeatherStep } from '@bce/shared';
 
 /** What spoils a ride, the worst first. The limits are a rule of thumb for an everyday rider. */
@@ -78,3 +79,7 @@ export function rideAdvice(hours: WeatherStep[], now: number): RideAdvice | null
 
 /** Loops offered on the first screen, by riding time. */
 export const LOOP_MINUTES = [30, 60, 90];
+/** Lengths of a loop the planner offers. */
+export const LOOP_KM = { min: 5, max: 100 };
+export const loopKm = (minutes: number) => Math.round((minutes * 60) / rideTime(1000));
+export const loopMinutes = (km: number) => Math.round(rideTime(km * 1000) / 60);

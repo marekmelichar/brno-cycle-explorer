@@ -25,7 +25,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   settings switches the whole interface and the map, and the choice is remembered.
 - **Two main screens, no tabs**: *Kam* (where to) and *Trasa* (route). Everything else is behind one
   "Mapa" (Map) button on the map.
-  - **Kam**: search "Kam jedeš?", my places (home, work, climbing wall and up to five more), the last
+  - **Kam**: search "Kam jedeš?", my places (home, work and a fold of favourites, 30 places at most), the last
     saved route and "Naplánovat výlet" (plan a trip). A click on a place plans the route from the
     device location, or from home when location is not available, and opens Trasa. Places are stored
     only in the browser. Distances before the click are a local estimate (straight line × 1.3); times
@@ -38,7 +38,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   - The first screen also answers **Dnes na kolo?** (a ride today?) from the hourly forecast for Brno: yes,
     from when, or better not, and why (rain from 0.3 mm/h, wind from 9 m/s, frost from −3 °C, snow,
     storms; `apps/web/src/services/rideDay.ts`), with the time of sunset; from 20:00 it speaks about
-    tomorrow. Under it are loops from here for 30, 60 and 90 minutes and the saved routes.
+    tomorrow. Under it are loops from here for 30, 60 and 90 minutes or any length set by two linked sliders (time, kilometres) and the saved routes.
   - **Installation**: the app has a web manifest; "Přidat na plochu" in the settings adds it to the home
     screen (Android, desktop Chrome; on iPhones it explains the way through the share menu). It still
     needs a connection.
