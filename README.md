@@ -42,11 +42,11 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   - **Installation**: the app has a web manifest; "Přidat na plochu" in the settings adds it to the home
     screen (Android, desktop Chrome; on iPhones it explains the way through the share menu). It still
     needs a connection.
-  - **Mapa a nástroje** (map and tools): three map modes, *Do práce* (city infrastructure), *Výlet*
-    (marked routes and stops) and *Gravel* (surface), with a legend of just what the mode shows;
-    every layer one by one, transparency and the data status folded under "Další vrstvy"; place search;
-    GPX analysis, stairs and settings. The app starts with the marked cycle routes only, every other layer is off.
-    The modes are just presets of the layer switches.
+  - **Mapa a nástroje** (map and tools): switches of the four main layers, *Cyklotrasy* (marked routes),
+    *Cykloopatření* (city infrastructure), *Povrch* (surface) and *Zastávky* (stops), with a legend of just
+    what is on; other layers, types of the city lines, transparency and the data status folded under "Další
+    vrstvy"; GPX analysis, stairs, settings and place search. The app starts with the marked cycle routes
+    only, every other layer is off.
   - **Nastavení** (settings): day or night, basemap, language, full screen, installation and backup.
   - **More room for the map**: on a computer the handle on the left edge of the map hides the side panel;
     opening something in it brings it back. The *Legenda* button shows the legend right on the map. Both
@@ -106,7 +106,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   layer (served by our API as vector tiles, loaded only for the visible area). A route can be
   coloured by noise band, and every planned variant shows its quiet (< 55 dB) and loud (≥ 65 dB)
   share; a clearly quieter variant is called "Nejtišší".
-- **Cycling layer from OpenStreetMap**: five separate switches under "Další vrstvy" (More layers), only
+- **Cycling layer from OpenStreetMap**: five separate switches (bike spots and trails under "Další vrstvy"), only
   the first one on by default: **Cyklotrasy** (marked cycle routes with all their numbers; MTB circuits thin and dashed, with names), **Povrch**
   (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
   water, restaurants, cafés, pubs, bike shops, self-service repair, bike parking, train stations;

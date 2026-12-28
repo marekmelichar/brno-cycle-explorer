@@ -22,7 +22,6 @@ import { apiErrorText } from '../../services/api';
 import { useAppConfig, useDatasetStats, useImportInfrastructure, useInfrastructure, useRefreshInfrastructure } from '../../hooks/data';
 import { routeColorModeOf, useAppStore } from '../../store/useAppStore';
 import { fmtDate, fmtDateTime, fmtInt, fmtKm } from '../../services/format';
-import { SwitchRow } from '../../components/SwitchRow';
 import { LineSwatch } from '../../components/LineSwatch';
 import { notifyPromise, useNotify } from '../../components/Notifier';
 
@@ -142,7 +141,7 @@ export function CityLayers() {
 
   return (
     <Box>
-      <SwitchRow label={<Typography variant="subtitle1" component="span">{t('infra.layers')}</Typography>} checked={showInfra} onChange={(v) => set({ showInfra: v })} testid="infra-switch" />
+      <Typography variant="subtitle1" component="h3">{t('infra.layers')}</Typography>
       <Box data-testid="category-toggles" sx={{ opacity: showInfra ? 1 : 0.5 }}>
         {CATEGORY_ORDER.map((c) => {
           const st = byCat.get(c);

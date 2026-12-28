@@ -3,7 +3,7 @@ import { collectConsoleErrors, openMenu, waitForMapReady } from './helpers';
 
 test.use({ permissions: ['geolocation'], geolocation: { latitude: 49.2003, longitude: 16.6081 } });
 
-test('home: set a place, ride to it, switch the map mode', async ({ page }) => {
+test('home: set a place, ride to it, switch the map layers', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await page.goto('/');
   await waitForMapReady(page);
@@ -33,13 +33,16 @@ test('home: set a place, ride to it, switch the map mode', async ({ page }) => {
   await page.getByTestId('route-clear').click();
   await expect(page.getByTestId('place-work')).toHaveAttribute('aria-pressed', 'false');
 
-  // modes switch the map layers
+  // the main layers are switched right in the menu, each on its own
   await openMenu(page);
-  await page.getByTestId('mode-trip').click();
-  await expect(page.getByTestId('mode-trip')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-infra-shared_path', 'visibility'))).toBe('none');
-  await page.getByTestId('mode-commute').click();
-  await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-infra-shared_path', 'visibility'))).toBe('visible');
+  await expect(page.getByTestId('main-layers').locator('input')).toHaveCount(4);
+  const shown = (id: string) => page.evaluate((l) => (window as any).__bceMap.getLayoutProperty(l, 'visibility'), id);
+  await expect.poll(() => shown('bce-infra-shared_path')).toBe('none');
+  await page.getByTestId('infra-switch').click();
+  await expect.poll(() => shown('bce-infra-shared_path')).toBe('visible');
+  expect(await shown('bce-cycle-routes')).toBe('visible');
+  await page.getByTestId('cycle-routes-switch').click();
+  await expect.poll(() => shown('bce-cycle-routes')).toBe('none');
 
   // places survive a reload
   await page.reload();

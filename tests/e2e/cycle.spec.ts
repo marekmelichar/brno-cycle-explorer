@@ -194,17 +194,21 @@ test.describe('cycling overlay (OSM)', () => {
     await expect(page.getByTestId('cycle-status')).toHaveCount(0);
   });
 
-  test('the legend in the menu follows the map mode', async ({ page }) => {
+  test('the legend in the menu follows the switches', async ({ page }) => {
     await page.goto('/');
     await waitForMapReady(page);
     await openMenu(page);
     const legend = page.getByTestId('map-legend');
     await expect(legend.getByRole('listitem')).toHaveCount(5);
     await expect(legend).toContainText('Oddělená cyklostezka');
-    await page.getByTestId('mode-trip').click();
+    await page.getByTestId('infra-switch').click();
+    await page.getByTestId('cycle-routes-switch').click();
+    await page.getByTestId('cycle-poi-switch').click();
     await expect(legend.getByRole('listitem')).toHaveText(['Značená cyklotrasa']);
     await expect(page.getByTestId('cycle-poi-filter')).toBeVisible();
-    await page.getByTestId('mode-gravel').click();
+    await page.getByTestId('cycle-routes-switch').click();
+    await page.getByTestId('cycle-poi-switch').click();
+    await page.getByTestId('cycle-surface-switch').click();
     await expect(legend.getByRole('listitem')).toHaveCount(4);
     await expect(legend).toContainText('Gravel');
     await expect(page.getByTestId('cycle-poi-filter')).toHaveCount(0);

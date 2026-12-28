@@ -6,7 +6,7 @@ import { LineSwatch } from '../../components/LineSwatch';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 import { fmtDate } from '../../services/format';
-import { legendParts } from '../../services/mapModes';
+import { legendParts } from '../../services/legend';
 import { useAppStore } from '../../store/useAppStore';
 import { resolveBasemap } from '../map/basemaps';
 import { CYCLING, WAY_DASH } from '../map/cyclingStyle';

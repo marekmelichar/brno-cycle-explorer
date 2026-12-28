@@ -6,6 +6,8 @@ export const cs = {
     stairs: "Schody",
   },
   menu: {
+    shown: "Co mapa ukazuje",
+    city: "Cykloopatření",
     legendHide: "Schovat legendu",
     wayPaved: "Polní a lesní cesta, zpevněná",
     wayUnpaved: "Polní a lesní cesta, nezpevněná nebo bez údaje",
@@ -44,8 +46,6 @@ export const cs = {
   },
   home: {
     allSaved: "Všechny uložené trasy ({{n}})",
-    modes: "Co mapa ukazuje",
-    mode: { commute: "Do práce", trip: "Výlet", gravel: "Gravel" },
     kind: { home: "Domů", work: "Práce", wall: "Stěna", other: "Místo" },
     whereTo: "Kam jedeš?",
     places: "Moje místa",

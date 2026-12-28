@@ -71,7 +71,7 @@ export async function expectNoAccessBlocked(page: Page, requests: Array<{ url: s
   await expect(page.getByText(/Access blocked/i)).toHaveCount(0);
 }
 
-/** The panel with map modes, layers and tools ("Mapa" on the map). */
+/** The panel with layers and tools ("Mapa" on the map). */
 export async function openMenu(page: Page) {
   const button = page.getByTestId('menu-button');
   if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();

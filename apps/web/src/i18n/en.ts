@@ -8,6 +8,8 @@ export const en: Messages = {
     stairs: "Stairs",
   },
   menu: {
+    shown: "What the map shows",
+    city: "City measures",
     legendHide: "Hide the legend",
     wayPaved: "Field or forest way, paved",
     wayUnpaved: "Field or forest way, unpaved or not known",
@@ -46,8 +48,6 @@ export const en: Messages = {
   },
   home: {
     allSaved: "All saved routes ({{n}})",
-    modes: "What the map shows",
-    mode: { commute: "Commute", trip: "Trip", gravel: "Gravel" },
     kind: { home: "Home", work: "Work", wall: "Climbing wall", other: "Place" },
     whereTo: "Where to?",
     places: "My places",

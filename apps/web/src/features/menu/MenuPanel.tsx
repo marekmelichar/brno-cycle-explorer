@@ -7,12 +7,12 @@ import TimelineIcon from '@mui/icons-material/Timeline';
 import { CATEGORY_ORDER } from '@bce/shared';
 import { Fold } from '../../components/Fold';
 import { SearchBox } from '../../components/SearchBox';
-import { useAppConfig, useInfraProblem } from '../../hooks/data';
+import { useInfraProblem } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT } from '../../theme';
-import { MapModes } from '../home/MapModes';
 import { CityLayers, DataStatus } from '../infrastructure/InfrastructurePanel';
+import { MainLayers } from '../map/MainLayers';
 import { MapLayers } from '../map/MapLayers';
 import { OverlayOpacity } from '../map/OverlayOpacity';
 import { MapLegend } from './MapLegend';
@@ -39,7 +39,7 @@ function Tool({ icon, label, testid, onClick }: { icon: ReactNode; label: string
   );
 }
 
-/** Every layer one by one, transparency and the city data; opens by itself when the data has a problem. */
+/** The other layers, types of the city lines, transparency and the city data; opens by itself when the data has a problem. */
 function Layers() {
   const { t } = useI18n();
   const problem = useInfraProblem();
@@ -58,31 +58,26 @@ function Layers() {
   );
 }
 
-/** What the map shows and what the lines mean, place search and the two tools. How the map looks is in the settings. */
+/** What the map shows and what the lines mean, the tools and place search. How the map looks is in the settings. */
 export function MenuPanel() {
   const { t } = useI18n();
-  const { data: config } = useAppConfig();
   const set = useAppStore((s) => s.set);
   const setTab = useAppStore((s) => s.setTab);
   const fitTo = useAppStore((s) => s.fitTo);
   return (
     <Box data-testid="menu-panel">
-      {config?.cycle.available && (
-        <Box sx={{ mx: 2, mb: 1.25, border: '1.5px solid', borderColor: 'text.primary' }}>
-          <MapModes />
-        </Box>
-      )}
+      <Box sx={{ px: 2, pb: 1 }}><MainLayers /></Box>
       <Box sx={{ px: 2, pb: 1.25 }}><MapLegend /></Box>
       <Layers />
-      <Section title={t('menu.find')}>
-        <SearchBox size="medium" onSelect={(r) => fitTo(r.bbox ?? [r.lon - 0.004, r.lat - 0.003, r.lon + 0.004, r.lat + 0.003])} />
-      </Section>
       <Box component="nav" aria-label={t('menu.tools')} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
         <Tool icon={<TimelineIcon />} label={t('tabs.gpx')} testid="tool-gpx" onClick={() => setTab('gpx')} />
         <Tool icon={<StairsIcon />} label={t('tabs.stairs')} testid="tool-stairs" onClick={() => setTab('stairs')} />
         <Tool icon={<SettingsIcon />} label={t('top.settings')} testid="tool-settings" onClick={() => set({ settingsOpen: true })} />
         <Tool icon={<InfoOutlinedIcon />} label={t('infra.sourcesLink')} testid="tool-sources" onClick={() => set({ sourcesOpen: true })} />
       </Box>
+      <Section title={t('menu.find')}>
+        <SearchBox size="medium" onSelect={(r) => fitTo(r.bbox ?? [r.lon - 0.004, r.lat - 0.003, r.lon + 0.004, r.lat + 0.003])} />
+      </Section>
     </Box>
   );
 }

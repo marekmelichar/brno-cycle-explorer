@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LngLat } from '@bce/shared';
-import { LEGEND_CITY_TYPES, MAP_MODES, currentMode, legendParts } from '../src/services/mapModes';
+import { LEGEND_CITY_TYPES, legendParts } from '../src/services/legend';
 import { DEFAULT_PLACES, MAX_PLACES, estimateRide, profilePath, routeDestination, type MyPlace } from '../src/services/places';
 
 // the store reads window.localStorage when it is created
@@ -14,28 +14,26 @@ const A: LngLat = [16.6, 49.2];
 const B: LngLat = [16.62, 49.21];
 const work: MyPlace = { id: 'work', kind: 'work', name: null, position: B };
 
-describe('map modes', () => {
-  it('each preset is recognised, a hand-made combination is not', () => {
-    for (const m of Object.keys(MAP_MODES) as Array<keyof typeof MAP_MODES>) expect(currentMode(MAP_MODES[m])).toBe(m);
-    expect(currentMode({ ...MAP_MODES.commute, showCyclePoi: true })).toBeNull();
-  });
+const OFF = { showInfra: false, showCycleRoutes: false, showCycleSurface: false, showCyclePoi: false };
+
+describe('map layers', () => {
   it('the app starts with the marked cycle routes and no other layer', () => {
     const { showCycleRoutes, ...s } = store.getState();
     expect(showCycleRoutes).toBe(true);
     expect(s).toMatchObject({ showInfra: false, showCycleSurface: false, showCyclePoi: false, showCycleSpots: false, showCycleTrails: false, showNoise: false, showTraffic: false, hillshade: false, terrain3d: false, basemapId: null });
   });
-  it('the legend explains only what the mode shows', () => {
+  it('the legend explains only what is switched on', () => {
     const { visibleCategories } = store.getState();
-    const legend = (m: keyof typeof MAP_MODES, ready = true) => legendParts({ ...MAP_MODES[m], visibleCategories }, ready);
-    expect(legend('commute').city).toHaveLength(LEGEND_CITY_TYPES);
-    expect(legend('commute')).toMatchObject({ routes: false, surface: false, stops: false, spots: false, trails: false });
-    expect(legend('trip')).toEqual({ city: [], routes: true, surface: false, stops: true, spots: false, trails: false });
-    expect(legend('gravel')).toEqual({ city: [], routes: false, surface: true, stops: false, spots: false, trails: false });
-    expect(legend('gravel', false).surface).toBe(false); // no data, nothing to explain
+    const legend = (on: Partial<typeof OFF>, ready = true) => legendParts({ ...OFF, ...on, visibleCategories }, ready);
+    expect(legend({ showInfra: true }).city).toHaveLength(LEGEND_CITY_TYPES);
+    expect(legend({ showInfra: true })).toMatchObject({ routes: false, surface: false, stops: false, spots: false, trails: false });
+    expect(legend({ showCycleRoutes: true, showCyclePoi: true })).toEqual({ city: [], routes: true, surface: false, stops: true, spots: false, trails: false });
+    expect(legend({ showCycleSurface: true })).toEqual({ city: [], routes: false, surface: true, stops: false, spots: false, trails: false });
+    expect(legend({ showCycleSurface: true }, false).surface).toBe(false); // no data, nothing to explain
   });
   it('a hidden line type gives its place in the legend to the next one', () => {
     const all = store.getState().visibleCategories;
-    const { city } = legendParts({ ...MAP_MODES.commute, visibleCategories: { ...all, shared_path: false } }, true);
+    const { city } = legendParts({ ...OFF, showInfra: true, visibleCategories: { ...all, shared_path: false } }, true);
     expect(city).not.toContain('shared_path');
     expect(city).toHaveLength(LEGEND_CITY_TYPES);
   });
