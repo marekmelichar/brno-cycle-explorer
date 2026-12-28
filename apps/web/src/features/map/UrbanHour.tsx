@@ -145,6 +145,9 @@ export function UrbanHour({ pool, limit, personal, remember }: {
       {busy ? <Button onClick={() => { running.current?.abort(); setBusy(false); }}>{t('urban.cancel')}</Button>
         : (!preview || automatic) && <Button fullWidth variant="outlined" sx={{ mt: 1 }} data-testid="urban-calculate"
           disabled={!home?.position || !names.length || incompatible} onClick={() => calculate(false)}>{t('urban.calculate', { minutes: budget })}</Button>}
+      {!busy && home?.position && !names.length && <Typography variant="body2" sx={{ mt: 1 }} data-testid="urban-need-spot">
+        {t('urban.needSpot')}
+      </Typography>}
       {error && <Alert severity="warning">{error}</Alert>}
       {preview && <Box role="status" data-testid="urban-preview" sx={{ mt: 1 }}>
         {automatic && <Typography variant="subtitle2">{t('urban.auto')}</Typography>}

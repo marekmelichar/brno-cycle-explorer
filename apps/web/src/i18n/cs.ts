@@ -34,6 +34,7 @@ export const cs = {
     hour: "Okruh z domova · {{minutes}} min",
     budget: "Až 4 spoty, aspoň 5 min na každém a 5 min rezerva. Filtr spotů neomezuje povrch přesunů.",
     needHome: "Nejdřív nastav Domů v části Moje místa na úvodní obrazovce.",
+    needSpot: "Přidej aspoň jeden spot tlačítkem + Do okruhu, nebo zkus Překvap mě.",
     calculate: "Sestavit okruh na {{minutes}} min",
     cancel: "Zastavit výpočet",
     noFit: "Nenalezen okruh v limitu. Zkus delší čas nebo bližší spoty.",
