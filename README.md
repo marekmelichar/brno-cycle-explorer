@@ -7,7 +7,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 
 ## Features
 
-- **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `positron`, `dark`). It
+- **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `dark`). It
   does not need an API key and never uses `tile.openstreetmap.org`. If a basemap provider is
   blocked, times out or sends an invalid style, the app shows an error with a **Zkusit znovu**
   (retry) button. It also warns when tiles fail to load. The basemap list can be changed via
@@ -54,6 +54,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     The magnifier next to it appears when a layer that is on needs a closer look; it says which and zooms in.
   - **Aerial basemap** (*Letecká*, the default): orthophotos by ČÚZK (Czech Republic only) under the names of the map; routes
     and layers stay on top. The photos load straight from ČÚZK and are not kept for offline use.
+  - **CyclOSM** basemap: the detailed OpenStreetMap style for cyclists, as image tiles from OpenStreetMap France.
+    It has no night version, its names do not turn with the map and it is not kept for offline use.
 - **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
   marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
   the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. With a route on the map
@@ -288,7 +290,7 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `BROUTER_FALLBACK_URL` | – | Backup for your own BRouter when it is down or has no data for the place |
 | `VALHALLA_URL` | `https://valhalla1.openstreetmap.de` | Valhalla server |
 | `GEOCODER_URL` / `GEOCODER_USER_AGENT` | Nominatim | Search |
-| `BASEMAP_STYLES` | Aerial (default), Cyklo, Topo, OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
+| `BASEMAP_STYLES` | Aerial (default), Cyklo, Topo, CyclOSM, Dark | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
 | `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
 | `NOISE_LAYER_URL` / `NOISE_REFRESH_DAYS` | Brno noise map 2022 / 30 | ArcGIS FeatureServer layer of the noise map; `none` = off |
 | `CYCLE_TILES_URL` / `CYCLE_TILES_REFRESH_HOURS` | `cycle.json` of the release `cycle-tiles` / 1 | OSM cycling layer; `none` = off |
@@ -447,6 +449,8 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 
 - Cycling measures: © Statutární město Brno, open data (data.brno.cz).
 - Basemap: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors (ODbL).
+- CyclOSM: tiles by OpenStreetMap France, reusable under the
+  [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/); data © OpenStreetMap contributors (ODbL).
 - Cycling layer: © OpenStreetMap contributors, ODbL 1.0; extract by Geofabrik, tiles built with Planetiler. Not official city data.
 - Routing: Valhalla (FOSSGIS), data © OpenStreetMap contributors.
 - Search: Nominatim, data © OpenStreetMap contributors.

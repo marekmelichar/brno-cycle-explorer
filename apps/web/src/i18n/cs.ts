@@ -410,8 +410,7 @@ export const cs = {
     "bce-topo-night": "Topo v noci",
     "bce-cycling": "Cyklo (OpenFreeMap, zvýrazněné stezky)",
     "bce-cycling-night": "Cyklo v noci",
-    "ofm-liberty": "Světlá (OpenFreeMap Liberty)",
-    "ofm-positron": "Světlá minimalistická (Positron)",
+    cyclosm: "CyclOSM (podrobná mapa pro kola)",
     "ofm-dark": "Tmavá (OpenFreeMap Dark)",
   },
   gpxPanel: {
@@ -508,7 +507,7 @@ export const cs = {
     service: "služba",
     portal: ", portál ",
     osmT: "Síťová data OSM",
-    osm: " – mapový podklad OpenFreeMap / OpenMapTiles, směrovací graf a cyklistická vrstva: trasy, povrch, zastávky (© přispěvatelé OpenStreetMap, ODbL).",
+    osm: " – mapové podklady OpenFreeMap / OpenMapTiles a CyclOSM (OpenStreetMap France), směrovací graf a cyklistická vrstva: trasy, povrch, zastávky (© přispěvatelé OpenStreetMap, ODbL).",
     routesT: "Vypočtené trasy",
     noRouting: "směrování není nakonfigurováno",
     gpxT: "Uživatelské GPX stopy",

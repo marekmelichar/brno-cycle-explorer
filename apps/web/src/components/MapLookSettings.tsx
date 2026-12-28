@@ -1,7 +1,7 @@
 import { MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import DarkModeIcon from '@mui/icons-material/DarkModeOutlined';
 import LightModeIcon from '@mui/icons-material/LightModeOutlined';
-import { pickableBasemaps } from '../features/map/basemaps';
+import { pickableBasemaps, resolveBasemap } from '../features/map/basemaps';
 import { useAppConfig } from '../hooks/data';
 import { useI18n } from '../i18n';
 import { useAppStore } from '../store/useAppStore';
@@ -20,7 +20,7 @@ export function MapLookSettings() {
         <ToggleButton value="night" data-testid="look-night"><DarkModeIcon fontSize="small" /> {t('menu.night')}</ToggleButton>
       </ToggleButtonGroup>
       {config && (
-        <TextField select fullWidth size="small" label={t('top.basemap')} value={basemapId ?? config.defaultBasemap} onChange={(e) => set({ basemapId: e.target.value })} sx={{ mb: 2 }} data-testid="basemap-select">
+        <TextField select fullWidth size="small" label={t('top.basemap')} value={resolveBasemap(config.basemaps, basemapId, config.defaultBasemap, false)?.id ?? ''} onChange={(e) => set({ basemapId: e.target.value })} sx={{ mb: 2 }} data-testid="basemap-select">
           {pickableBasemaps(config.basemaps).map((b) => <MenuItem key={b.id} value={b.id}>{t(`basemap.${b.id}`, { defaultValue: b.label })}</MenuItem>)}
         </TextField>
       )}

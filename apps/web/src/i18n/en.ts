@@ -412,8 +412,7 @@ export const en: Messages = {
     "bce-topo-night": "Topo at night",
     "bce-cycling": "Cycling (OpenFreeMap, lanes highlighted)",
     "bce-cycling-night": "Cycling at night",
-    "ofm-liberty": "Light (OpenFreeMap Liberty)",
-    "ofm-positron": "Light minimal (Positron)",
+    cyclosm: "CyclOSM (detailed map for cyclists)",
     "ofm-dark": "Dark (OpenFreeMap Dark)",
   },
   gpxPanel: {
@@ -510,7 +509,7 @@ export const en: Messages = {
     service: "service",
     portal: ", portal ",
     osmT: "OSM network data",
-    osm: " – the OpenFreeMap / OpenMapTiles basemap, the routing graph and the cycling layer: routes, surface, stops (© OpenStreetMap contributors, ODbL).",
+    osm: " – the OpenFreeMap / OpenMapTiles and CyclOSM (OpenStreetMap France) basemaps, the routing graph and the cycling layer: routes, surface, stops (© OpenStreetMap contributors, ODbL).",
     routesT: "Calculated routes",
     noRouting: "routing is not configured",
     gpxT: "User GPX tracks",

@@ -241,6 +241,21 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(errors).toEqual([]);
   });
 
+  test('CyclOSM basemap: images under our layers', async ({ page }) => {
+    const errors = collectConsoleErrors(page);
+    await page.goto('/');
+    await waitForMapReady(page);
+    await pickBasemap(page, /CyclOSM/);
+    await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'cyclosm');
+    await page.waitForFunction(() => (window as any).__bceMap.getLayer('raster-map') && (window as any).__bceMap.isSourceLoaded('bce-raster'), null, { timeout: 60_000 });
+    const ids: string[] = await page.evaluate(() => (window as any).__bceMap.getStyle().layers.map((l: { id: string }) => l.id));
+    expect(ids.indexOf('bce-cycle-routes-casing')).toBeGreaterThan(ids.indexOf('raster-map'));
+    // the signs of the routes are ours, the basemap has no labels to put them under
+    expect(ids).toContain('bce-cycle-refs');
+    await page.screenshot({ path: 'tests/screenshots/desktop-cyclosm.png' });
+    expect(errors).toEqual([]);
+  });
+
   test('night sheet switches the interface and the topo map, contours are drawn', async ({ page }) => {
     const errors = collectConsoleErrors(page);
     await page.goto('/');

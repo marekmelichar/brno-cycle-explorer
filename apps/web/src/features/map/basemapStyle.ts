@@ -1,7 +1,7 @@
 import type { ExpressionSpecification, Map as MlMap, LayerSpecification, StyleSpecification, TerrainSpecification } from 'maplibre-gl';
 import { NOISE_BANDS } from '@bce/geo';
 import type { BasemapStyle, TerrainConfig } from '@bce/shared';
-import { applyAerialVariant } from './aerialStyle';
+import { applyAerialVariant, applyRasterVariant } from './aerialStyle';
 import { addContourLayers } from './contours';
 import { BUILT_UP_LAYER, CYCLING, applyCyclingVariant } from './cyclingStyle';
 import { applyMapFont } from './mapFont';
@@ -34,6 +34,7 @@ export function styleForBasemap(raw: StyleSpecification, basemap: BasemapStyle):
   const style = guardShields(raw);
   if (!basemap.variant) return style;
   if (basemap.variant === 'aerial') return basemap.imagery ? applyMapFont(applyAerialVariant(style, basemap.imagery)) : style;
+  if (basemap.variant === 'raster') return basemap.imagery ? applyRasterVariant(style, basemap.imagery) : style;
   return applyMapFont((basemap.variant === 'topo' ? applyTopoVariant : applyCyclingVariant)(style, basemap.dark));
 }
 
@@ -42,7 +43,7 @@ export function styleForBasemap(raw: StyleSpecification, basemap: BasemapStyle):
  * the default dark casing, which would muddy the dashed colours there.
  */
 export function lineHalo(basemap: BasemapStyle | null | undefined): string | null {
-  return basemap?.variant && basemap.variant !== 'aerial' ? (basemap.variant === 'topo' ? TOPO : CYCLING)[basemap.dark ? 'night' : 'day'].halo : null;
+  return basemap?.variant === 'topo' || basemap?.variant === 'cycling' ? (basemap.variant === 'topo' ? TOPO : CYCLING)[basemap.dark ? 'night' : 'day'].halo : null;
 }
 
 // ---------------------------------------------------------------------------------------------

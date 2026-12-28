@@ -17,7 +17,7 @@ describe('service worker', () => {
   });
 
   it('never touches positions, routes, searches and live data', () => {
-    for (const url of ['/api/weather?lat=49.2&lon=16.6', '/api/geocode?q=domov', '/api/geocode/reverse?lat=49.2&lon=16.6', '/api/traffic', '/api/cycle/tiles.pmtiles', '/sw.js', 'https://example.com/a.png']) expect(of(url), url).toBeNull();
+    for (const url of ['/api/weather?lat=49.2&lon=16.6', '/api/geocode?q=domov', '/api/geocode/reverse?lat=49.2&lon=16.6', '/api/traffic', '/api/cycle/tiles.pmtiles', '/sw.js', 'https://a.tile-cyclosm.openstreetmap.fr/cyclosm/14/8945/5620.png', 'https://example.com/a.png']) expect(of(url), url).toBeNull();
     expect(of('/api/route', 'POST')).toBeNull();
     expect(of('/api/health', 'GET', 'navigate')).toBeNull();
   });
