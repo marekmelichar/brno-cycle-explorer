@@ -85,8 +85,11 @@ export interface BasemapStyle {
    * shop/amenity icons so the cycling layers stand out (designed for OpenMapTiles styles).
    * "topo" turns it into a hiking-map sheet with contours (day or night by `dark`).
    */
-  variant?: 'cycling' | 'topo' | 'aerial';
-  /** Aerial photos for the variant "aerial", which keeps only the labels of the style. */
+  variant?: 'cycling' | 'topo' | 'aerial' | 'raster';
+  /**
+   * Image tiles: photos for the variant "aerial", which keeps only the labels of the style, or a
+   * finished map for "raster", which has names of its own.
+   */
   imagery?: { url: string; minzoom: number; maxzoom: number; attribution: string };
   /** Id of the day basemap this one replaces in night mode; not offered as a separate choice. */
   nightOf?: string;

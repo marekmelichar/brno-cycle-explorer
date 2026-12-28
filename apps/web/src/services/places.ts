@@ -1,7 +1,8 @@
 import { haversine } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 
-export const PLACE_KINDS = ['home', 'work', 'wall', 'other'] as const;
+/** other = a favourite; there can be many of them, but one home and one work. */
+export const PLACE_KINDS = ['home', 'work', 'other'] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 /** One of the user's own destinations. Kept only in this browser (it includes the home address). */
@@ -17,9 +18,25 @@ export interface MyPlace {
 export const DEFAULT_PLACES: MyPlace[] = [
   { id: 'home', kind: 'home', name: null, position: null },
   { id: 'work', kind: 'work', name: null, position: null },
-  { id: 'wall', kind: 'wall', name: null, position: null },
 ];
-export const MAX_PLACES = 8;
+export const MAX_PLACES = 30;
+
+/**
+ * Places from before v11, when every place had a kind of its own choice and there was a climbing wall:
+ * one home, one work, everything else that has a position becomes a favourite.
+ */
+export function toFavorites(saved: unknown): MyPlace[] {
+  type Old = Omit<MyPlace, 'kind'> & { kind: string };
+  const old = (Array.isArray(saved) ? saved : []).filter((p): p is Old => typeof p === 'object' && p !== null);
+  const main = DEFAULT_PLACES.map((d) => {
+    const same = old.filter((p) => p.kind === d.kind && p.position);
+    return same.find((p) => p.id === d.id) ?? same[0] ?? d;
+  });
+  const rest = old
+    .filter((p) => p.position && !main.includes(p as MyPlace))
+    .map((p): MyPlace => ({ ...p, id: DEFAULT_PLACES.some((d) => d.id === p.id) ? `p-${p.id}` : p.id, kind: 'other', name: p.name ?? (p.kind === 'wall' ? 'Stěna' : null) }));
+  return [...main.map((p, i) => ({ ...p, id: DEFAULT_PLACES[i].id }) as MyPlace), ...rest];
+}
 
 /** Closer than this counts as being there. */
 export const ARRIVED_M = 100;

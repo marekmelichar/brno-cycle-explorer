@@ -29,6 +29,7 @@ When you start a new cloud session, select the environment **`brno-cycle-explore
 | `tiles.openfreemap.org` | Browser | Grey map with the message "Mapový podklad se nepodařilo načíst" (cycling layers still render). |
 | `s3.amazonaws.com` | Browser | No relief shading, 3D terrain or gradient colours (elevation tiles). |
 | `ags.cuzk.gov.cz` | Browser | No aerial basemap. |
+| `a.tile-cyclosm.openstreetmap.fr` | Browser | No CyclOSM basemap. |
 | `gis.brno.cz` | API | No traffic noise map and no live traffic (jams, accidents). |
 | `api.met.no` | API | No weather chip. |
 

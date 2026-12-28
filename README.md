@@ -7,7 +7,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
 
 ## Features
 
-- **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `positron`, `dark`). It
+- **Real vector map**: MapLibre GL JS with OpenFreeMap (`styles/liberty`, `dark`). It
   does not need an API key and never uses `tile.openstreetmap.org`. If a basemap provider is
   blocked, times out or sends an invalid style, the app shows an error with a **Zkusit znovu**
   (retry) button. It also warns when tiles fail to load. The basemap list can be changed via
@@ -25,7 +25,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   settings switches the whole interface and the map, and the choice is remembered.
 - **Two main screens, no tabs**: *Kam* (where to) and *Trasa* (route). Everything else is behind one
   "Mapa" (Map) button on the map.
-  - **Kam**: search "Kam jedeš?", my places (home, work, climbing wall and up to five more), the last
+  - **Kam**: search "Kam jedeš?", my places (home, work and a fold of favourites, 30 places at most), the last
     saved route and "Naplánovat výlet" (plan a trip). A click on a place plans the route from the
     device location, or from home when location is not available, and opens Trasa. Places are stored
     only in the browser. Distances before the click are a local estimate (straight line × 1.3); times
@@ -38,14 +38,14 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   - The first screen also answers **Dnes na kolo?** (a ride today?) from the hourly forecast for Brno: yes,
     from when, or better not, and why (rain from 0.3 mm/h, wind from 9 m/s, frost from −3 °C, snow,
     storms; `apps/web/src/services/rideDay.ts`), with the time of sunset; from 20:00 it speaks about
-    tomorrow. Under it are loops from here for 30, 60 and 90 minutes and the saved routes.
+    tomorrow. Under it are loops from here for 30, 60 and 90 minutes or any length set by two linked sliders (time, kilometres) and the saved routes.
   - **Installation**: the app has a web manifest; "Přidat na plochu" in the settings adds it to the home
     screen (Android, desktop Chrome; on iPhones it explains the way through the share menu). It still
     needs a connection.
   - **Mapa a nástroje** (map and tools): switches of the four main layers, *Cyklotrasy* (marked routes),
     *Cykloopatření* (city infrastructure), *Povrch* (surface) and *Zastávky* (stops), with a legend of just
     what is on; other layers, types of the city lines, transparency and the data status folded under "Další
-    vrstvy"; GPX analysis, stairs, settings and place search. The app starts with the marked cycle routes
+    vrstvy"; GPX analysis, stairs, settings and data sources. The app starts with the marked cycle routes
     only, every other layer is off.
   - **Nastavení** (settings): day or night, basemap, language, full screen, installation and backup.
   - **More room for the map**: on a computer the handle on the left edge of the map hides the side panel;
@@ -54,6 +54,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
     The magnifier next to it appears when a layer that is on needs a closer look; it says which and zooms in.
   - **Aerial basemap** (*Letecká*, the default): orthophotos by ČÚZK (Czech Republic only) under the names of the map; routes
     and layers stay on top. The photos load straight from ČÚZK and are not kept for offline use.
+  - **CyclOSM** basemap: the detailed OpenStreetMap style for cyclists, as image tiles from OpenStreetMap France.
+    It has no night version, its names do not turn with the map and it is not kept for offline use.
 - **Route screen** (*Zastávky a profil*, *Zobrazit trasu*): length, climbing and riding time, numbers of the
   marked routes it follows, surface, stops by kilometre (water, food, bike service from OSM within 60 m),
   the hardest 500 m (*klíčové místo*) and an elevation profile linked to the map. With a route on the map
@@ -288,7 +290,7 @@ All settings are environment variables. See [.env.example](.env.example). Main o
 | `BROUTER_FALLBACK_URL` | – | Backup for your own BRouter when it is down or has no data for the place |
 | `VALHALLA_URL` | `https://valhalla1.openstreetmap.de` | Valhalla server |
 | `GEOCODER_URL` / `GEOCODER_USER_AGENT` | Nominatim | Search |
-| `BASEMAP_STYLES` | Aerial (default), Cyklo, Topo, OpenFreeMap ×3 | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
+| `BASEMAP_STYLES` | Aerial (default), Cyklo, Topo, CyclOSM, Dark | JSON list of MapLibre styles; `"variant":"cycling"` applies the cycling restyle |
 | `TERRAIN_TILES_URL` | AWS Terrain Tiles (terrarium) | Elevation tiles for relief shading and 3D; `none` = off. Add a new host to the CSP in `apps/web/nginx.conf` |
 | `NOISE_LAYER_URL` / `NOISE_REFRESH_DAYS` | Brno noise map 2022 / 30 | ArcGIS FeatureServer layer of the noise map; `none` = off |
 | `CYCLE_TILES_URL` / `CYCLE_TILES_REFRESH_HOURS` | `cycle.json` of the release `cycle-tiles` / 1 | OSM cycling layer; `none` = off |
@@ -447,6 +449,8 @@ with `apt-get download libnss3 libnspr4 libasound2t64` + `dpkg-deb -x` and point
 
 - Cycling measures: © Statutární město Brno, open data (data.brno.cz).
 - Basemap: OpenFreeMap, © OpenMapTiles, data © OpenStreetMap contributors (ODbL).
+- CyclOSM: tiles by OpenStreetMap France, reusable under the
+  [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/); data © OpenStreetMap contributors (ODbL).
 - Cycling layer: © OpenStreetMap contributors, ODbL 1.0; extract by Geofabrik, tiles built with Planetiler. Not official city data.
 - Routing: Valhalla (FOSSGIS), data © OpenStreetMap contributors.
 - Search: Nominatim, data © OpenStreetMap contributors.

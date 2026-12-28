@@ -33,6 +33,18 @@ test('home: set a place, ride to it, switch the map layers', async ({ page }) =>
   await page.getByTestId('route-clear').click();
   await expect(page.getByTestId('place-work')).toHaveAttribute('aria-pressed', 'false');
 
+  // favourites: any number of them, inside their own fold
+  await page.getByTestId('favorites-toggle').click();
+  for (const name of ['Hospoda', 'Přehrada']) {
+    await page.getByTestId('place-add').click();
+    await page.getByTestId('place-name').fill(name);
+    await page.getByTestId('place-map-center').click();
+    await page.getByTestId('place-save').click();
+    await expect(page.locator('#favorites')).toContainText(name);
+  }
+  await page.getByTestId('favorites-toggle').click();
+  await expect(page.locator('#favorites')).toHaveCount(0);
+
   // the main layers are switched right in the menu, each on its own
   await openMenu(page);
   await expect(page.getByTestId('main-layers').locator('input')).toHaveCount(4);
@@ -75,6 +87,13 @@ test('home: advice from the forecast, a loop for the time there is, more saved r
   await expect(page.getByTestId('saved-trip')).toContainText('Trasa A');
   await expect(page.getByTestId('saved-other')).toHaveCount(2);
   await page.screenshot({ path: 'tests/screenshots/home-advice.png' });
+  // time and kilometres move together
+  await page.getByTestId('loop-km').getByRole('slider').focus();
+  await page.keyboard.press('Home');
+  await expect(page.getByTestId('loop-sliders')).toContainText('19 min');
+  await page.getByTestId('loop-time').getByRole('slider').focus();
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('loop-sliders')).toContainText('100 km');
   await page.getByTestId('loop-60').click();
   await expect(page.getByTestId('candidate')).toHaveCount(1, { timeout: 20_000 });
   expect(asked).toMatchObject({ roundTrip: true, targetDistance: 16000 });

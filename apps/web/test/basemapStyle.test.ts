@@ -1,3 +1,4 @@
+import { labelFonts } from '../src/features/map/mapFont';
 import { describe, expect, it } from 'vitest';
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { pickableBasemaps, resolveBasemap } from '../src/features/map/basemaps';
@@ -83,6 +84,26 @@ describe('aerial basemap', () => {
   });
 });
 
+describe('map made of images', () => {
+  it('replaces the whole style, keeps its letters and the steps for the stairs panel', () => {
+    const style = { version: 8, glyphs: 'g', sources: { openmaptiles: { type: 'vector', url: 'x' } }, layers: [
+      { id: 'road', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation' },
+      { id: 'label_town', type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', layout: { 'text-field': 'x' } },
+    ] } as never;
+    const basemap = DEFAULT_BASEMAPS.find((b) => b.id === 'cyclosm')!;
+    const out = styleForBasemap(style, basemap);
+    expect(out.glyphs).toBe('g');
+    expect(out.layers.map((l) => l.id)).toEqual(['background', 'raster-map', 'steps-data']);
+    expect(out.sources['bce-raster']).toMatchObject({ type: 'raster', tiles: [basemap.imagery!.url] });
+    // signs of the cycle routes need a font even without any labels in the basemap
+    expect(labelFonts({ getStyle: () => out } as never)).toMatchObject({ own: true });
+    expect(labelFonts({ getStyle: () => ({ ...out, layers: [] }) } as never)).toBeNull();
+    // nothing to go under: our layers are drawn on top
+    expect(overlayAnchor(out.layers)).toBeUndefined();
+    expect(lineHalo(basemap)).toBeNull();
+  });
+});
+
 describe('signs with road numbers', () => {
   it('compares the length of a number only where there is one', () => {
     const filter = ['all', ['<=', ['get', 'ref_length'], 6], ['==', ['get', 'a'], 1]];
@@ -147,13 +168,13 @@ describe('choice of basemap', () => {
     expect(pick('bce-topo', true)).toBe('bce-topo-night');
     expect(pick(null, true)).toBe('cuzk-aerial');
     expect(pick('bce-topo-night', false)).toBe('bce-topo');
-    expect(pick('ofm-positron', true)).toBe('ofm-positron');
+    expect(pick('cyclosm', true)).toBe('cyclosm');
     expect(pick('gone', false)).toBe('cuzk-aerial');
     expect(resolveBasemap([], null, 'x', true)).toBeNull();
   });
 
   it('does not offer the night sheet on its own', () => {
-    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['cuzk-aerial', 'bce-cycling', 'bce-topo', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
+    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['cuzk-aerial', 'bce-cycling', 'bce-topo', 'cyclosm', 'ofm-dark']);
   });
 });
 

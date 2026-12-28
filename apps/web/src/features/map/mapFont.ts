@@ -54,6 +54,8 @@ export function labelFonts(map: MlMap): { text: string[]; plate: string[]; own: 
   const style = map.getStyle();
   if (!style.glyphs) return null;
   const fonts = style.layers.map((l) => (l.type === 'symbol' ? l.layout?.['text-font'] : undefined)).filter((f): f is string[] => Array.isArray(f) && f.every((x) => typeof x === 'string') && f[0] !== 'literal');
-  if (fonts.some((f) => f[0].startsWith('Sofia Sans'))) return { text: MAP_FONT.text, plate: MAP_FONT.plate, own: true };
+  // a map made of images has no labels to take a font from; ours comes with the app
+  const images = !fonts.length && style.layers.some((l) => l.type === 'raster');
+  if (images || fonts.some((f) => f[0].startsWith('Sofia Sans'))) return { text: MAP_FONT.text, plate: MAP_FONT.plate, own: true };
   return fonts.length ? { text: fonts[0], plate: fonts[0], own: false } : null;
 }

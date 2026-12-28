@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LngLat } from '@bce/shared';
 import { LEGEND_CITY_TYPES, legendParts } from '../src/services/legend';
 import { DEFAULT_PLACES, MAX_PLACES, estimateRide, profilePath, routeDestination, type MyPlace } from '../src/services/places';
+import { LOOP_KM, LOOP_MINUTES, loopKm, loopMinutes } from '../src/services/rideDay';
 
 // the store reads window.localStorage when it is created
 const mem = new Map<string, string>();
@@ -59,9 +60,9 @@ describe('my places', () => {
   it('saves over a place with the same id, adds a new one and keeps the limit', () => {
     const { savePlace } = store.getState();
     savePlace(work);
-    expect(store.getState().places).toHaveLength(3);
+    expect(store.getState().places).toHaveLength(2);
     expect(store.getState().places[1]).toEqual(work);
-    for (let i = 0; i < 10; i++) savePlace({ ...work, id: `p-${i}` });
+    for (let i = 0; i < MAX_PLACES + 2; i++) savePlace({ ...work, id: `p-${i}` });
     expect(store.getState().places).toHaveLength(MAX_PLACES);
     expect(JSON.parse(mem.get('bce-settings-v1')!).state.places[1]).toEqual(work);
   });
@@ -76,7 +77,47 @@ describe('my places', () => {
   it('v6 → v7 adds empty places and keeps the settings; v7 keeps the places', async () => {
     const { migrate } = store.persist.getOptions();
     expect(await migrate!({ sidebarWidth: 500 }, 6)).toMatchObject({ sidebarWidth: 500, places: DEFAULT_PLACES });
-    expect(await migrate!({ places: [work] }, 7)).toMatchObject({ places: [work] });
+    expect(await migrate!({ places: [work] }, 7)).toMatchObject({ places: [{ id: 'home', position: null }, work] });
+  });
+
+  it('v10 → v11: the wall and other places become favourites, home and work stay one each', async () => {
+    const { migrate } = store.persist.getOptions();
+    const old = [
+      { id: 'home', kind: 'wall', name: null, position: A },
+      { id: 'work', kind: 'work', name: null, position: null },
+      { id: 'wall', kind: 'wall', name: null, position: null },
+      { id: 'p-1', kind: 'home', name: 'Doma', position: B },
+      { id: 'p-2', kind: 'other', name: 'Hospoda', position: A },
+    ];
+    expect(((await migrate!({ places: old }, 10)) as { places: MyPlace[] }).places).toEqual([
+      { id: 'home', kind: 'home', name: 'Doma', position: B },
+      { id: 'work', kind: 'work', name: null, position: null },
+      { id: 'p-home', kind: 'other', name: 'Stěna', position: A },
+      { id: 'p-2', kind: 'other', name: 'Hospoda', position: A },
+    ]);
+    expect(await migrate!({ places: 'broken' }, 10)).toMatchObject({ places: DEFAULT_PLACES });
+  });
+
+  it('deleting home or work only empties it, a favourite goes away', () => {
+    const { savePlace, deletePlace } = store.getState();
+    savePlace(work);
+    savePlace({ ...work, id: 'p-1', kind: 'other' });
+    deletePlace('work');
+    deletePlace('p-1');
+    expect(store.getState().places).toEqual(DEFAULT_PLACES);
+  });
+
+  it('lines start half see-through; v11 changes the old default only', async () => {
+    const { migrate } = store.persist.getOptions();
+    expect(store.getInitialState()).toMatchObject({ infraOpacity: 0.5, overlayOpacity: 0.5 });
+    expect(await migrate!({ infraOpacity: 0.9, overlayOpacity: 1 }, 10)).toMatchObject({ infraOpacity: 0.5, overlayOpacity: 0.5 });
+    expect(await migrate!({ infraOpacity: 0.7, overlayOpacity: 0.8 }, 10)).toMatchObject({ infraOpacity: 0.7, overlayOpacity: 0.8 });
+    expect(await migrate!({ infraOpacity: 0.9, overlayOpacity: 1 }, 11)).toMatchObject({ infraOpacity: 0.9, overlayOpacity: 1 });
+  });
+
+  it('time and length of a loop are one number', () => {
+    expect(LOOP_MINUTES.map(loopKm)).toEqual([8, 16, 24]);
+    for (let km = LOOP_KM.min; km <= LOOP_KM.max; km++) expect(loopKm(loopMinutes(km))).toBe(km);
   });
 });
 

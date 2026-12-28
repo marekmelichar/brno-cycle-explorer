@@ -97,7 +97,7 @@ export const CITY_MAP = { showInfra: true, showCycleRoutes: false, basemapId: 'b
 /** Starts with these settings saved from an earlier visit; what the test changes later survives a reload. */
 export async function startWith(page: Page, state: Record<string, unknown>) {
   await page.addInitScript((s) => {
-    if (!localStorage.getItem('bce-settings-v1')) localStorage.setItem('bce-settings-v1', JSON.stringify({ state: s, version: 10 }));
+    if (!localStorage.getItem('bce-settings-v1')) localStorage.setItem('bce-settings-v1', JSON.stringify({ state: s, version: 11 }));
   }, state);
 }
 

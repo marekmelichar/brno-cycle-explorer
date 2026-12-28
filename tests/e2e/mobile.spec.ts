@@ -57,8 +57,8 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Rozbalit panel', exact: true })).toBeVisible();
 
   // place search on the phone
-  await openMenu(page);
-  await expect(page.getByTestId('menu-panel').getByRole('combobox', { name: 'Hledat místo nebo adresu…' })).toBeEditable();
+  await goHome(page);
+  await expect(page.getByTestId('home-panel').getByRole('combobox', { name: 'Kam jedeš?' })).toBeEditable();
 
   expect(errors).toEqual([]);
 });
@@ -156,7 +156,8 @@ test('mobile: big targets on the home screen and in the menu; picking a staircas
   await page.goto('/');
   await waitForMapReady(page);
   const height = async (id: string) => (await page.getByTestId(id).boundingBox())!.height;
-  for (const id of ['place-home', 'place-work', 'place-wall']) expect(await height(id)).toBeGreaterThanOrEqual(60);
+  for (const id of ['place-home', 'place-work']) expect(await height(id)).toBeGreaterThanOrEqual(48);
+  expect(await height('favorites-toggle')).toBeGreaterThanOrEqual(56);
   expect(await height('menu-button')).toBeGreaterThanOrEqual(44);
   // every tool is in view right after opening the menu
   await openMenu(page);

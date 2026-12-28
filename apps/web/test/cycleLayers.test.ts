@@ -116,7 +116,7 @@ const localStorage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k:
 
   it('v4 → v5 keeps the settings and ends with the default layers', async () => {
     const { migrate, version } = store.persist.getOptions();
-    expect(version).toBe(10);
+    expect(version).toBe(11);
     // the old default colours of the route become the new ones, a chosen mode stays
     expect(await migrate!({ routeColorMode: 'smart' }, 7)).toMatchObject({ routeColorMode: 'cars' });
     expect(await migrate!({ routeColorMode: 'slope' }, 7)).toMatchObject({ routeColorMode: 'slope' });

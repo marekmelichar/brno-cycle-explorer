@@ -15,6 +15,7 @@ import { useAppConfig } from '../../hooks/data';
 import { useRoutePlanner } from '../../hooks/routePlanner';
 import { useLocationStart } from '../../hooks/usePlanSharing';
 import { useI18n } from '../../i18n';
+import { LOOP_KM } from '../../services/rideDay';
 import { linesBounds } from '../../services/geometry';
 import { openSavedRoute } from '../../services/savedRoutes';
 import { engineLabel, enginesDescription } from '../../services/variant';
@@ -143,7 +144,7 @@ function AutoEditor() {
         <Box data-testid="loop-length">
           <Typography variant="body2" id="loop-length-label">{t('planner.loopLength', { km: s.targetKm })}</Typography>
           <Box sx={{ px: 1 }}>
-            <Slider min={5} max={100} step={1} value={s.targetKm} onChange={(_, v) => s.set({ targetKm: v as number })} onChangeCommitted={() => s.set({ candidates: [], routeDirty: true })} aria-labelledby="loop-length-label" />
+            <Slider min={LOOP_KM.min} max={LOOP_KM.max} step={1} value={s.targetKm} onChange={(_, v) => s.set({ targetKm: v as number })} onChangeCommitted={() => s.set({ candidates: [], routeDirty: true })} aria-labelledby="loop-length-label" />
           </Box>
           <Typography variant="body2" color="text.secondary">{s.waypoints.length <= 1 ? t('planner.loopHintOne') : t('planner.loopHintMany')}</Typography>
         </Box>

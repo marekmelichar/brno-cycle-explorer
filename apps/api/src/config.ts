@@ -82,8 +82,22 @@ export const DEFAULT_BASEMAPS: BasemapStyle[] = [
   { id: 'bce-cycling-night', label: 'Cyklo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'cycling', nightOf: 'bce-cycling' },
   { id: 'bce-topo', label: 'Topo (OpenFreeMap, vrstevnice)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'topo' },
   { id: 'bce-topo-night', label: 'Topo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'topo', nightOf: 'bce-topo' },
-  { id: 'ofm-liberty', label: 'Světlá (OpenFreeMap Liberty)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR },
-  { id: 'ofm-positron', label: 'Světlá minimalistická (Positron)', url: 'https://tiles.openfreemap.org/styles/positron', dark: false, attribution: OFM_ATTR },
+  {
+    id: 'cyclosm',
+    label: 'CyclOSM (podrobná mapa pro kola)',
+    url: 'https://tiles.openfreemap.org/styles/liberty',
+    dark: false,
+    attribution: OFM_ATTR,
+    variant: 'raster',
+    // run by OpenStreetMap France from donations, under the tile usage policy of OSM: no bulk downloads, no offline copies
+    imagery: {
+      url: 'https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+      minzoom: 0,
+      maxzoom: 20,
+      attribution:
+        '<a href="https://www.cyclosm.org" target="_blank">CyclOSM</a>, <a href="https://www.openstreetmap.fr" target="_blank">OpenStreetMap France</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+    },
+  },
   { id: 'ofm-dark', label: 'Tmavá (OpenFreeMap Dark)', url: 'https://tiles.openfreemap.org/styles/dark', dark: true, attribution: OFM_ATTR },
 ];
 
