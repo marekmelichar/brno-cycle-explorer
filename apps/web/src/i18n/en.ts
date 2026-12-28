@@ -36,6 +36,7 @@ export const en: Messages = {
     hour: "Home loop · {{minutes}} min",
     budget: "Up to 4 spots with at least 5 min each and a 5 min buffer. Spot surfaces do not constrain transfers.",
     needHome: "Set Home in My places on the home screen first.",
+    needSpot: "Add at least one spot with + Add to loop, or try Surprise me.",
     calculate: "Build a {{minutes}} min loop",
     cancel: "Stop calculating",
     noFit: "No loop fits. Allow more time or pick closer spots.",

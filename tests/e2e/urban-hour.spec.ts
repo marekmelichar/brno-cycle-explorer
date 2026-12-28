@@ -20,9 +20,13 @@ for (const mobile of [false, true]) {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await openMenu(page);
     await page.getByTestId('urban-toggle').click();
+    await expect(page.getByTestId('urban-calculate')).toBeDisabled();
+    await expect(page.getByTestId('urban-need-spot')).toBeVisible();
+    await page.getByTestId('urban-hour').screenshot({ path: `tests/screenshots/urban-need-spot-${mobile ? 'mobile' : 'desktop'}.png` });
     for (const name of ['Lesná', 'Vinohrady']) {
       await page.getByRole('button', { name: '+ Do okruhu · ' + name }).click();
     }
+    await expect(page.getByTestId('urban-need-spot')).toHaveCount(0);
     await page.getByTestId('urban-calculate').click();
     const preview = page.getByTestId('urban-preview');
     await expect(preview).toContainText('30 min');
