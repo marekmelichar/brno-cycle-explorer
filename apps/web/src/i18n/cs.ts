@@ -26,7 +26,6 @@ export const cs = {
     look: "Vzhled mapy",
     day: "Den",
     night: "Noc",
-    find: "Najít místo na mapě",
   },
   rideDay: {
     today: "Dnes na kolo?",
@@ -202,7 +201,6 @@ export const cs = {
     import_invalid: "Soubor není platný GeoJSON s liniemi.",
   },
   search: {
-    placeholder: "Hledat místo nebo adresu…",
     nothing: "Nic nenalezeno.",
     minChars: "Zadejte alespoň 3 znaky",
     searching: "Hledám…",

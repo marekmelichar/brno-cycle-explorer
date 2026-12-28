@@ -45,7 +45,7 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   - **Mapa a nástroje** (map and tools): switches of the four main layers, *Cyklotrasy* (marked routes),
     *Cykloopatření* (city infrastructure), *Povrch* (surface) and *Zastávky* (stops), with a legend of just
     what is on; other layers, types of the city lines, transparency and the data status folded under "Další
-    vrstvy"; GPX analysis, stairs, settings and place search. The app starts with the marked cycle routes
+    vrstvy"; GPX analysis, stairs, settings and data sources. The app starts with the marked cycle routes
     only, every other layer is off.
   - **Nastavení** (settings): day or night, basemap, language, full screen, installation and backup.
   - **More room for the map**: on a computer the handle on the left edge of the map hides the side panel;

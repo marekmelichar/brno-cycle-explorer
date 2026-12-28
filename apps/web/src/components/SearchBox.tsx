@@ -7,15 +7,14 @@ import { useI18n } from '../i18n';
 
 interface Props {
   onSelect: (r: GeocodeResult) => void;
-  placeholder?: string;
+  placeholder: string;
   size?: 'small' | 'medium';
   autoFocus?: boolean;
 }
 
 /** Debounced (600 ms, ≥ 3 characters) geocoding – requests only while the user types. */
-export function SearchBox({ onSelect, placeholder: placeholderProp, size = 'small', autoFocus }: Props) {
+export function SearchBox({ onSelect, placeholder, size = 'small', autoFocus }: Props) {
   const { t } = useI18n();
-  const placeholder = placeholderProp ?? t('search.placeholder');
   const [input, setInput] = useState('');
   const [options, setOptions] = useState<GeocodeResult[]>([]);
   const [loading, setLoading] = useState(false);

@@ -28,7 +28,6 @@ export const en: Messages = {
     look: "Map look",
     day: "Day",
     night: "Night",
-    find: "Find a place on the map",
   },
   rideDay: {
     today: "A ride today?",
@@ -204,7 +203,6 @@ export const en: Messages = {
     import_invalid: "The file is not valid GeoJSON with lines.",
   },
   search: {
-    placeholder: "Search for a place or address…",
     nothing: "Nothing found.",
     minChars: "Type at least 3 characters",
     searching: "Searching…",

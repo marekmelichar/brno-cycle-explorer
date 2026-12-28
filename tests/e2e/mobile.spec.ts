@@ -57,8 +57,8 @@ test('mobile layout: full-screen map with bottom sheet', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Rozbalit panel', exact: true })).toBeVisible();
 
   // place search on the phone
-  await openMenu(page);
-  await expect(page.getByTestId('menu-panel').getByRole('combobox', { name: 'Hledat místo nebo adresu…' })).toBeEditable();
+  await goHome(page);
+  await expect(page.getByTestId('home-panel').getByRole('combobox', { name: 'Kam jedeš?' })).toBeEditable();
 
   expect(errors).toEqual([]);
 });

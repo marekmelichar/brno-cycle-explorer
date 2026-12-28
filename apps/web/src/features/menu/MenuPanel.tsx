@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Box, ButtonBase, Typography } from '@mui/material';
+import { Box, ButtonBase } from '@mui/material';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SettingsIcon from '@mui/icons-material/SettingsOutlined';
 import StairsIcon from '@mui/icons-material/StairsOutlined';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import { CATEGORY_ORDER } from '@bce/shared';
 import { Fold } from '../../components/Fold';
-import { SearchBox } from '../../components/SearchBox';
 import { useInfraProblem } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
@@ -16,15 +15,6 @@ import { MainLayers } from '../map/MainLayers';
 import { MapLayers } from '../map/MapLayers';
 import { OverlayOpacity } from '../map/OverlayOpacity';
 import { MapLegend } from './MapLegend';
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Box component="section" aria-label={title} sx={{ px: 2, pt: 1.25, pb: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-      <Typography variant="subtitle1" component="h2" sx={{ mb: 1 }}>{title}</Typography>
-      {children}
-    </Box>
-  );
-}
 
 function Tool({ icon, label, testid, onClick }: { icon: ReactNode; label: string; testid: string; onClick: () => void }) {
   return (
@@ -58,12 +48,11 @@ function Layers() {
   );
 }
 
-/** What the map shows and what the lines mean, the tools and place search. How the map looks is in the settings. */
+/** What the map shows and what the lines mean, and the tools. How the map looks is in the settings. */
 export function MenuPanel() {
   const { t } = useI18n();
   const set = useAppStore((s) => s.set);
   const setTab = useAppStore((s) => s.setTab);
-  const fitTo = useAppStore((s) => s.fitTo);
   return (
     <Box data-testid="menu-panel">
       <Box sx={{ px: 2, pb: 1 }}><MainLayers /></Box>
@@ -75,9 +64,6 @@ export function MenuPanel() {
         <Tool icon={<SettingsIcon />} label={t('top.settings')} testid="tool-settings" onClick={() => set({ settingsOpen: true })} />
         <Tool icon={<InfoOutlinedIcon />} label={t('infra.sourcesLink')} testid="tool-sources" onClick={() => set({ sourcesOpen: true })} />
       </Box>
-      <Section title={t('menu.find')}>
-        <SearchBox size="medium" onSelect={(r) => fitTo(r.bbox ?? [r.lon - 0.004, r.lat - 0.003, r.lon + 0.004, r.lat + 0.003])} />
-      </Section>
     </Box>
   );
 }
