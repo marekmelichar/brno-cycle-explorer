@@ -55,7 +55,7 @@ export interface ActiveRoute {
   turns?: RouteTurn[] | null;
   /** Language-neutral id of the variant, to calculate the same kind of route again. */
   variantCode?: string;
-  strictAsphalt?: boolean;
+  strictPaved?: boolean;
   urbanHour?: { budget: number; riding: number; stops: string[] };
 }
 

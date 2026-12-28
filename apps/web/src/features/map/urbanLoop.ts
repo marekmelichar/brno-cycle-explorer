@@ -1,4 +1,4 @@
-import { asphaltTransfer, haversine } from '@bce/geo';
+import { pavedTransfer, haversine } from '@bce/geo';
 import type { LngLat, RouteCandidate, RouteResponse } from '@bce/shared';
 import { rideTime } from '../../services/places';
 import type { UrbanSpot } from './urbanSpots';
@@ -45,7 +45,7 @@ export async function planHour(home: LngLat, selected: UrbanSpot[], route: (poin
     signal.throwIfAborted();
     const minutes = (c: RouteCandidate) => Math.ceil(Math.max(rideTime(c.distance), c.duration) / 60);
     for (const c of [...res.candidates].sort((a, b) => minutes(a) - minutes(b))) {
-      if (strict && !asphaltTransfer(c, [home, ...stops.map(s => s.position), home])) continue;
+      if (strict && !pavedTransfer(c, [home, ...stops.map(s => s.position), home])) continue;
       if (!(c.distance > 0) || c.coordinates.length < 2 ||
           [c.coordinates[0], c.coordinates[c.coordinates.length - 1]].some(p => haversine(home, p) > 150)) continue;
       const riding = minutes(c);

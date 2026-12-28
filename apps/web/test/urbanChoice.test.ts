@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asphaltOnly } from '@bce/geo';
+import { pavedOnly } from '@bce/geo';
 import { conditions, meetsLimit, surprise } from '../src/features/map/urbanChoice';
 import { urbanSpots } from '../src/features/map/urbanSpots';
 import { planHour } from '../src/features/map/urbanLoop';
@@ -16,8 +16,12 @@ const plan = (c: RouteCandidate, budget: number) => planHour(home, [urbanSpots[1
 }), signal, budget, true);
 
 describe('strict transfers', () => {
-  it.each(['paved', 'concrete', 'gravel', '', 'asphalt;gravel', 'paving_stones'])('rejects %s even on a short return segment', surface => {
-    expect(asphaltOnly({ distance: 4000, osm: [segment(0,3999), segment(3999,4000,surface)] })).toBe(false);
+  it.each(['asphalt', 'concrete', 'concrete:plates', 'sett', 'cobblestone', 'unhewn_cobblestone',
+    'paving_stones', 'metal', 'wood', 'bricks', 'paved', 'concrete;asphalt'])('allows %s on a mixed solid loop', surface => {
+    expect(pavedOnly({ distance: 4000, osm: [segment(0,2000), segment(2000,4000,surface)] })).toBe(true);
+  });
+  it.each(['compacted', 'earth', 'fine_gravel', 'gravel', '', 'asphalt;gravel', 'ground', 'unpaved'])('rejects %s even on a short return segment', surface => {
+    expect(pavedOnly({ distance: 4000, osm: [segment(0,3999), segment(3999,4000,surface)] })).toBe(false);
   });
   it('rejects missing coverage and invalid geometry near the destination', async () => {
     for (const osm of [null, [], [segment(0,3999)], [segment(0,30),segment(31,4000)], [segment(0,4001)]]) {

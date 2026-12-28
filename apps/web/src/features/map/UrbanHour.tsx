@@ -84,7 +84,7 @@ export function UrbanHour({ pool, limit, personal, remember }: {
     try {
       const plan = await planHour(home.position, chosen, async waypoints => {
         try {
-          return await routeRequest({ waypoints, roundTrip: true, rideType, preference, engine: strict ? 'brouter' : engine ?? undefined, strictAsphalt: strict }, signal);
+          return await routeRequest({ waypoints, roundTrip: true, rideType, preference, engine: strict ? 'brouter' : engine ?? undefined, strictPaved: strict }, signal);
         } catch (e) {
           if (e instanceof ApiError && e.code === 'no_route') return { candidates: [], warnings: [], provider: '', attribution: '' };
           throw e;
@@ -94,7 +94,7 @@ export function UrbanHour({ pool, limit, personal, remember }: {
       if (plan) {
         setPreview(plan);
         if (auto) setPrevious(plan.stops.map(s => s.name));
-      } else setError(t(strict ? 'urban.noAsphalt' : 'urban.noFit'));
+      } else setError(t(strict ? 'urban.noPaved' : 'urban.noFit'));
     } catch (e) {
       if (!abort.signal.aborted) setError(apiErrorText(e, t));
     } finally {
@@ -114,7 +114,7 @@ export function UrbanHour({ pool, limit, personal, remember }: {
     st.set({
       tab: 'planner', planEdit: false, sheet: 'half', plannerMode: 'auto', tripOpen: false,
       roundTrip: true, waypoints, manualLine: [], candidates: [route], selectedCandidateId: route.id,
-      activeRoute: { ...routeOfCandidate(route, t), strictAsphalt: preview.strict, urbanHour: { budget: preview.budget, riding: preview.riding, stops } },
+      activeRoute: { ...routeOfCandidate(route, t), strictPaved: preview.strict, urbanHour: { budget: preview.budget, riding: preview.riding, stops } },
       selectedSectionId: null, routeDirty: false, cycleDetail: null, selectedFeatureId: null,
       analysisOpen: false, loops: null, wantedVariant: null, fitResult: false,
     });

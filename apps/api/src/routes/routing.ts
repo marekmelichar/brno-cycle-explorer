@@ -18,7 +18,7 @@ const schema = {
       },
       rideType: { type: 'string', enum: ['leisure', 'urban', 'ebike', 'sport'] },
       preference: { type: 'string', enum: ['max_paths', 'min_roads', 'min_climb', 'shortest'] },
-      strictAsphalt: { type: 'boolean' },
+      strictPaved: { type: 'boolean' },
       roundTrip: { type: 'boolean' },
       engine: { type: 'string', enum: ['brouter', 'valhalla'] },
       targetDistance: { type: 'number', minimum: 3000, maximum: 150000 },
@@ -28,9 +28,9 @@ const schema = {
 
 export function registerRoutingRoutes(app: FastifyInstance, { config, routing, noise }: AppDeps) {
   app.post<{ Body: RouteRequest }>('/api/route', { schema, config: limited(config.routeLimitPerMinute) }, async (req, reply) => {
-    if (req.body.strictAsphalt && (req.body.engine !== 'brouter' || req.body.targetDistance || req.body.waypoints.length < 2)) {
+    if (req.body.strictPaved && (req.body.engine !== 'brouter' || req.body.targetDistance || req.body.waypoints.length < 2)) {
       reply.status(400);
-      return { error: 'Asfalt vyžaduje BRouter a konkrétní průjezdní body.', code: 'invalid' };
+      return { error: 'Pevný povrch vyžaduje BRouter a konkrétní průjezdní body.', code: 'invalid' };
     }
     const loop = !!req.body.roundTrip && !!req.body.targetDistance;
     if (req.body.waypoints.length < 2 && !loop) {

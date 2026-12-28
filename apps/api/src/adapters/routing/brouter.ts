@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { LngLat, OsmInterval, RideType, RouteCandidate, RoutePreference, RouteRequest, RouteResponse, RouteTurn, TurnKind } from '@bce/shared';
-import { asphaltOnly, haversine, parseWayTags } from '@bce/geo';
+import { pavedOnly, haversine, parseWayTags } from '@bce/geo';
 import type { FetchLike } from '../brno-gis/arcgis-client';
 import { RoutingError, type RoutingProvider } from './types';
 import { TREKKING_PROFILE } from './brouter-trekking-profile';
@@ -15,7 +15,7 @@ export interface BrouterVariant {
   builtin?: string;
   assigns?: Assigns;
   alternatives?: number;
-  strictAsphalt?: boolean;
+  strictPaved?: boolean;
 }
 
 /**
@@ -33,10 +33,10 @@ export function applyAssigns(profile: string, assigns: Assigns): string {
 }
 
 // Prefix the stock exclusion chain so the rest of the access and safety rules still apply.
-export function asphaltProfile(profile: string): string {
+export function pavedProfile(profile: string): string {
   const marker = 'assign costfactor\n';
   if (!profile.includes(marker)) throw new Error('Missing BRouter costfactor');
-  return profile.replace(marker, marker + '  if ( not surface=asphalt ) then 10000 else\n');
+  return profile.replace(marker, marker + '  if ( not surface=asphalt|paved|concrete|paving_stones|sett|cobblestone|wood|metal ) then 10000 else\n');
 }
 
 const RIDER: Record<RideType, Assigns> = {
@@ -251,7 +251,7 @@ export class BrouterProvider implements RoutingProvider {
   private async runVariant(points: LngLat[], v: BrouterVariant, alt: number) {
     if (v.builtin) return this.track(points, v.builtin, alt);
     const base = applyAssigns(TREKKING_PROFILE, v.assigns ?? {});
-    const text = v.strictAsphalt ? asphaltProfile(base) : base;
+    const text = v.strictPaved ? pavedProfile(base) : base;
     const id = await this.uploadProfile(text);
     try {
       return await this.track(points, id, alt);
@@ -289,11 +289,11 @@ export class BrouterProvider implements RoutingProvider {
     const candidates: RouteCandidate[] = [];
     const warnings: string[] = [];
     const variants = brouterVariants(req.preference, req.rideType);
-    // No built-in or non-asphalt fallback for an explicit restriction.
-    if (req.strictAsphalt) {
+    // No built-in or unpaved fallback for an explicit restriction.
+    if (req.strictPaved) {
       const first = variants[0];
       variants.splice(0, variants.length, {
-        code: 'brouter.asphalt', label: 'BRouter · asfalt', strictAsphalt: true,
+        code: 'brouter.paved', label: 'BRouter · pevný povrch', strictPaved: true,
         assigns: first.assigns ?? RIDER[req.rideType], alternatives: 1,
       });
     }
@@ -306,7 +306,7 @@ export class BrouterProvider implements RoutingProvider {
       const { v, i, alt } = job;
       try {
         const t = await (started?.[n] ?? run(job));
-        if (req.strictAsphalt && !asphaltOnly(t)) continue;
+        if (req.strictPaved && !pavedOnly(t)) continue;
         if (candidates.some((c) => similar(c.coordinates, t.coords, c.distance, t.distance))) continue;
         candidates.push({
           id: `b${i}-${alt}`,

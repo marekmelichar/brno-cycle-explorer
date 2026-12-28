@@ -11,13 +11,13 @@ test('mobile surprise verifies every leg, including the return', async ({ page }
   await page.route('**/api/route', async route => {
     const body = route.request().postDataJSON();
     requests.push(body.engine);
-    expect(body.strictAsphalt).toBe(true);
+    expect(body.strictPaved).toBe(true);
     expect(body.roundTrip).toBe(true);
     expect(body.waypoints[0]).toEqual(home);
     await route.fulfill({ json: { provider: 'brouter', warnings: [], attribution: '', candidates: [{
       id: 'b0-0', variant: 'test', distance: 4000, duration: 720, provider: 'brouter',
       coordinates: [...body.waypoints, home], elevation: null, elevationInterval: null,
-      osm: [{ from: 0, to: 2000, tags: {surface:'asphalt'} }, {from:2000,to:4000,tags:valid ? {surface:'asphalt'} : {}}],
+      osm: [{ from: 0, to: 2000, tags: {surface:'concrete'} }, {from:2000,to:4000,tags:valid ? {surface:'cobblestone'} : {}}],
     }] } });
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -25,9 +25,9 @@ test('mobile surprise verifies every leg, including the return', async ({ page }
   await page.getByTestId('urban-toggle').click();
   const panel = page.getByTestId('urban-hour');
   await panel.getByText('30 min', { exact: true }).click();
-  await panel.getByText('Pouze asfalt při přesunech').click();
+  await panel.getByText('Pouze pevný povrch při přesunech').click();
   await page.getByTestId('urban-surprise').click();
-  await expect(panel).toContainText('nepodařilo ověřit asfalt');
+  await expect(panel).toContainText('nepodařilo ověřit pevný povrch');
   await expect(page.getByTestId('urban-open')).toHaveCount(0);
   valid = true;
   await page.getByTestId('urban-surprise').click();

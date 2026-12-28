@@ -1,4 +1,4 @@
-import { asphaltTransfer } from '@bce/geo';
+import { pavedTransfer } from '@bce/geo';
 import { useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { chainedTurn, nextTurn, samplePoints, turnCue, turnsAlong, type RideTurn, type TurnCue } from '@bce/geo';
@@ -114,7 +114,7 @@ export function useReroute(trip: Trip | null) {
     const waypoints = [ride.fix.p, ...targets];
     const engine = config?.routing.engines.some((e) => e.id === s.engine) ? s.engine : config?.routing.defaultEngine;
     mutate(
-      { waypoints, rideType: s.rideType, preference: s.preference, roundTrip: false, engine: activeRoute.strictAsphalt ? 'brouter' : engine ?? undefined, strictAsphalt: activeRoute.strictAsphalt },
+      { waypoints, rideType: s.rideType, preference: s.preference, roundTrip: false, engine: activeRoute.strictPaved ? 'brouter' : engine ?? undefined, strictPaved: activeRoute.strictPaved },
       {
         onSuccess: (res) => {
           const now = useAppStore.getState();
@@ -122,8 +122,8 @@ export function useReroute(trip: Trip | null) {
           if (!now.ride?.fix || now.activeRoute !== activeRoute) return;
           const c = res.candidates.find((x) => x.variantCode === activeRoute.variantCode) ?? res.candidates[0];
           if (!c) return notify(t('planner.noRoute'), 'warning');
-          if (activeRoute.strictAsphalt && !asphaltTransfer(c, waypoints)) return notify(t('urban.noAsphalt'), 'warning');
-          const route = { ...routeOfCandidate(c, t), strictAsphalt: activeRoute.strictAsphalt };
+          if (activeRoute.strictPaved && !pavedTransfer(c, waypoints)) return notify(t('urban.noPaved'), 'warning');
+          const route = { ...routeOfCandidate(c, t), strictPaved: activeRoute.strictPaved };
           const next = { ...advanceRide({ ...now.ride, d: null }, samplePoints(route.lines, 25), now.ride.fix), targets, planned: now.ride.planned ?? activeRoute, follow: true };
           now.set({ activeRoute: route, ride: next });
           storeRide({ route, waypoints: now.waypoints, d: next.d, targets, planned: next.planned });

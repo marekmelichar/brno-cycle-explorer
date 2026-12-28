@@ -25,8 +25,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   and excludes unknown ratings. The Brno forecast covers the ride starting now. Rain excludes wood
   and dirt from automatic suggestions. Freezing temperatures, snow, storms and strong wind pause
   suggestions. Incomplete forecasts display a warning. Forecasts cannot determine actual grip.
-- **Asphalt transfers only** uses a custom BRouter profile, preserves the base access restrictions
-  and rejects every way without an explicit asphalt tag. Both API and browser check complete,
+- **Paved transfers only** uses a custom BRouter profile, preserves the base access restrictions
+  and rejects every way without an explicit hard surface tag (including concrete, paving stones, cobbles, wood and metal). Both API and browser check complete,
   contiguous surface intervals. The browser also verifies an ordered route within 30 m of each stop
   and its return to Home. A pin can be inside an unpaved park, so walk the remaining metres.
   If a verified transfer cannot be found, the planner can offer fewer stops or no route. It never
