@@ -6,12 +6,12 @@ import { LineSwatch } from '../../components/LineSwatch';
 import { useAppConfig } from '../../hooks/data';
 import { useI18n } from '../../i18n';
 import { fmtDate } from '../../services/format';
-import { legendParts } from '../../services/mapModes';
+import { legendParts } from '../../services/legend';
 import { useAppStore } from '../../store/useAppStore';
 import { resolveBasemap } from '../map/basemaps';
 import { CYCLING, WAY_DASH } from '../map/cyclingStyle';
 import { INFRA_MIN_ZOOM } from '../map/mapLayers';
-import { CYCLE_COLORS, CYCLE_POI_TYPES, MTB_DASH, MTB_WIDTH, POI_ICONS, SPOT_TYPES, SURFACE_DASH, SURFACE_WIDTH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, TRAIL_WIDTH, softRoute } from '../map/cycleLayers';
+import { CYCLE_COLORS, CYCLE_POI_TYPES, MTB_DASH, MTB_WIDTH, POI_ICONS, SPOT_TYPES, SURFACE_DASH, SURFACE_WIDTH, TRAIL_COLORS, TRAIL_DASH, TRAIL_LEVELS, TRAIL_WIDTH } from '../map/cycleLayers';
 
 /** Sample of a map line on the colour of the map, so light lines of the dark map stay visible. */
 function Sample({ color, width, dash, opacity = 0.9, dark }: { color: string; width: number; dash?: [number, number] | null; opacity?: number; dark: boolean }) {
@@ -70,7 +70,7 @@ export function MapLegend({ compact }: { compact?: boolean }) {
     <Box data-testid={compact ? 'map-legend-compact' : 'map-legend'}>
       <Box component="ul" aria-label={t('menu.legend')} sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {city.map((c) => <Item key={c} sample={<LineSwatch category={c} width={34} />}>{categoryLabel(c, lang)}</Item>)}
-        {routes && <Item sample={<Sample color={softRoute(dark)} width={7} opacity={1} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
+        {routes && <Item sample={<Sample color={colors.route} width={7} opacity={1} dark={dark} />}>{t('cycle.legendRoute')}</Item>}
         {routes && <Item sample={<Sample color={colors.route} width={MTB_WIDTH * 1.2} dash={MTB_DASH} opacity={1} dark={dark} />}>{t('cycle.legendMtb')}</Item>}
         {sheet && !surface && <Item sample={<Sample color={sheet.path} width={2} opacity={1} dark={dark} />}>{t('menu.wayPaved')}</Item>}
         {sheet && !surface && <Item sample={<Sample color={sheet.path} width={2} dash={WAY_DASH} opacity={1} dark={dark} />}>{t('menu.wayUnpaved')}</Item>}

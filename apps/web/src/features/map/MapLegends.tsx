@@ -1,10 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Box, CircularProgress, Paper, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import { Box, ButtonBase, CircularProgress, Paper, Tooltip, Typography, useMediaQuery } from '@mui/material';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { NOISE_BANDS, SLOPE_CLASSES } from '@bce/geo';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { RouteClasses } from '../../hooks/useRouteSlope';
 import i18n, { useI18n } from '../../i18n';
 import type { TrafficResponse } from '@bce/shared';
+import { useAppStore } from '../../store/useAppStore';
 import { TRAFFIC_KIND_COLORS, TRAFFIC_LEVEL_COLORS } from './basemapStyle';
 
 const useMobile = () => useMediaQuery('(max-width:899px)');
@@ -242,19 +245,31 @@ export function trafficLabel(p: Record<string, unknown>): string {
   return parts.join(' · ');
 }
 
-/** Live traffic: status (time, counts) and the colour key. */
+/** Live traffic: status (time, counts) and the colour key, folded behind the title. The layer stays on. */
 export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse> }) {
   const { t, lang } = useI18n();
   const mobile = useMobile();
+  const open = useAppStore((s) => s.trafficLegendOpen);
+  const set = useAppStore((s) => s.set);
   const d = query.data;
   const time = d ? new Date(d.updatedAt).toLocaleTimeString(lang === 'cs' ? 'cs-CZ' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
   const hidden = d ? d.skipped.local + d.skipped.noDelay + d.skipped.offRoad : 0;
   const levels: Array<[number, string]> = [[2, TRAFFIC_LEVEL_COLORS[0][1]], ...TRAFFIC_LEVEL_COLORS.slice(1)];
   return (
-    <Paper elevation={3} data-testid="traffic-legend" sx={{ px: 1.25, py: 0.75, maxWidth: 300 }}>
-      <Typography variant="caption" component="div" sx={{ fontWeight: 600 }}>
-        {t('traffic.title')}
-      </Typography>
+    <Paper elevation={3} data-testid="traffic-legend" sx={{ maxWidth: 300 }}>
+      <ButtonBase
+        onClick={() => set({ trafficLegendOpen: !open })}
+        aria-expanded={open}
+        aria-controls="traffic-legend-body"
+        data-testid="traffic-legend-toggle"
+        sx={{ width: '100%', minHeight: { xs: 44, md: 36 }, px: 1.25, gap: 1, justifyContent: 'space-between', textAlign: 'left', '&:hover': { bgcolor: 'action.hover' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'secondary.main', outlineOffset: -3 } }}
+      >
+        <Typography variant="caption" component="span" sx={{ fontWeight: 600 }}>
+          {t('traffic.title')}
+        </Typography>
+        {open ? <ExpandMoreIcon fontSize="small" /> : <ExpandLessIcon fontSize="small" />}
+      </ButtonBase>
+      <Box id="traffic-legend-body" hidden={!open} sx={{ px: 1.25, pb: 0.75 }}>
       {query.isPending && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <CircularProgress size={12} />
@@ -298,6 +313,7 @@ export function TrafficLegend({ query }: { query: UseQueryResult<TrafficResponse
           )}
         </>
       )}
+      </Box>
     </Paper>
   );
 }

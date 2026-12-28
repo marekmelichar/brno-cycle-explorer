@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, fromTop } from '../../theme';
 
-/** Opens the panel with everything that is not the ride itself: map modes, layers, tools, settings. */
+/** Opens the panel with everything that is not the ride itself: layers, tools, settings. */
 /** The desktop side panel is put away; a phone has a sheet instead, which always shows something. */
 export function usePanelHidden() {
   const desktop = useMediaQuery('(min-width:900px)');

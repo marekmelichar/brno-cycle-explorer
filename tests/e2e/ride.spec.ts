@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { collectConsoleErrors, waitForMapReady } from './helpers';
+import { collectConsoleErrors, openTool, waitForMapReady } from './helpers';
 
 // a hand-made route, so the test needs no router: 3.3 km to the north-east with one climb
 const LINE = Array.from({ length: 61 }, (_, i) => [16.6 + i * 0.0005, 49.19 + i * 0.0003]);
@@ -142,16 +142,18 @@ test('full screen: the switch, the first touch after a reload, leaving it on pur
   await page.goto('/');
   await waitForMapReady(page);
   const full = () => page.evaluate(() => !!document.fullscreenElement);
-  const button = page.getByTestId('tool-fullscreen');
-  await page.getByTestId('menu-button').click();
+  const button = page.getByTestId('fullscreen-switch').locator('input');
+  await openTool(page, 'settings');
   await button.click();
   await expect.poll(full).toBe(true);
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toBeChecked();
   await page.reload();
   await page.getByTestId('menu-button').click();
   await expect.poll(full).toBe(true);
+  await page.getByTestId('tool-settings').click();
+  await expect(button).toBeChecked();
   await page.evaluate(() => document.exitFullscreen());
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(button).not.toBeChecked();
 });
 
 test.describe('without permission', () => {

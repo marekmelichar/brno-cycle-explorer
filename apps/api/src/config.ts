@@ -62,10 +62,6 @@ const OFM_ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap<
 
 /** The first one is the default (unless DEFAULT_BASEMAP says otherwise). */
 export const DEFAULT_BASEMAPS: BasemapStyle[] = [
-  { id: 'bce-cycling', label: 'Cyklo (OpenFreeMap, zvýrazněné stezky)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'cycling' },
-  { id: 'bce-cycling-night', label: 'Cyklo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'cycling', nightOf: 'bce-cycling' },
-  { id: 'bce-topo', label: 'Topo (OpenFreeMap, vrstevnice)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'topo' },
-  { id: 'bce-topo-night', label: 'Topo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'topo', nightOf: 'bce-topo' },
   {
     id: 'cuzk-aerial',
     label: 'Letecká (ortofoto ČÚZK)',
@@ -82,6 +78,10 @@ export const DEFAULT_BASEMAPS: BasemapStyle[] = [
         'Ortofoto: <a href="https://cuzk.gov.cz/Predpisy/Podminky-poskytovani-prostor-dat-a-sitovych-sluzeb/Podminky-poskytovani-prostorovych-dat-CUZK.aspx" target="_blank">ČÚZK, 2024–2025</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a>)',
     },
   },
+  { id: 'bce-cycling', label: 'Cyklo (OpenFreeMap, zvýrazněné stezky)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'cycling' },
+  { id: 'bce-cycling-night', label: 'Cyklo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'cycling', nightOf: 'bce-cycling' },
+  { id: 'bce-topo', label: 'Topo (OpenFreeMap, vrstevnice)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR, variant: 'topo' },
+  { id: 'bce-topo-night', label: 'Topo v noci', url: 'https://tiles.openfreemap.org/styles/liberty', dark: true, attribution: OFM_ATTR, variant: 'topo', nightOf: 'bce-topo' },
   { id: 'ofm-liberty', label: 'Světlá (OpenFreeMap Liberty)', url: 'https://tiles.openfreemap.org/styles/liberty', dark: false, attribution: OFM_ATTR },
   { id: 'ofm-positron', label: 'Světlá minimalistická (Positron)', url: 'https://tiles.openfreemap.org/styles/positron', dark: false, attribution: OFM_ATTR },
   { id: 'ofm-dark', label: 'Tmavá (OpenFreeMap Dark)', url: 'https://tiles.openfreemap.org/styles/dark', dark: true, attribution: OFM_ATTR },

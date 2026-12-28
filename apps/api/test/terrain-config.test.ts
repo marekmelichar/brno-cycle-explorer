@@ -13,7 +13,7 @@ describe('terrain config', () => {
       maxzoom: 12,
     });
   });
-  it('the cycling basemap is the default', () => {
-    expect(loadConfig({}).defaultBasemap).toBe('bce-cycling');
+  it('aerial photos are the default basemap', () => {
+    expect(loadConfig({}).defaultBasemap).toBe('cuzk-aerial');
   });
 });

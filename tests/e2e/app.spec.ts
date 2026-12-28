@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { DOMParser } from '@xmldom/xmldom';
-import { analysePixels, collectConsoleErrors, expectNoAccessBlocked, goHome, openLayers, openMenu, openTool, renderedCounts, trackRequests, waitForMapReady } from './helpers';
+import { CITY_MAP, analysePixels, collectConsoleErrors, expectNoAccessBlocked, goHome, openLayers, openTool, pickBasemap, pickLook, renderedCounts, startWith, trackRequests, waitForMapReady } from './helpers';
 
 const GPX = 'tests/fixtures/rullerovo-riviera.gpx';
+
+test.beforeEach(({ page }) => startWith(page, CITY_MAP));
 
 test.describe('Brno Cycle Explorer – desktop', () => {
   test('real basemap, official overlay, toggles, GPX import/analysis, export, no console errors', async ({ page }, info) => {
@@ -222,9 +224,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await page.goto('/');
     await waitForMapReady(page);
     const center = await page.evaluate(() => (window as any).__bceMap.getCenter().toArray());
-    await openMenu(page);
-    await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Tmavá/ }).click();
+    await pickBasemap(page, /Tmavá/);
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'ofm-dark');
     await waitForMapReady(page);
     const counts = await renderedCounts(page);
@@ -232,9 +232,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     expect(counts['bce-infra'] ?? 0).toBeGreaterThan(100);
     expect(await page.evaluate(() => (window as any).__bceMap.getCenter().toArray())).toEqual(center);
     await page.screenshot({ path: 'tests/screenshots/desktop-dark.png' });
-    // restore default for later tests (persisted in localStorage)
-    await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Cyklo/ }).click();
+    await pickBasemap(page, /Cyklo/);
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling-night');
     // hill shading is added again after the switch, off by default
     await waitForMapReady(page);
@@ -250,17 +248,14 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     const map = page.getByTestId('map-container');
     const land = () => page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'));
     const contours = () => page.evaluate(() => (window as any).__bceMap.queryRenderedFeatures({ layers: ['bce-contour-lines'] }).length);
-    // night and Cyklo are the defaults; Topo is a choice
-    await expect(map).toHaveAttribute('data-basemap', 'bce-cycling-night');
-    await openMenu(page);
-    await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /Topo/ }).click();
+        await expect(map).toHaveAttribute('data-basemap', 'bce-cycling-night');
+    await pickBasemap(page, /Topo/);
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo-night');
     await expect.poll(land).toBe('#232726');
     await waitForMapReady(page);
     await expect.poll(contours, { timeout: 30_000 }).toBeGreaterThan(10);
     await page.screenshot({ path: 'tests/screenshots/desktop-night.png' });
-    await page.getByTestId('look-day').click();
+    await pickLook(page, 'day');
     await expect(map).toHaveAttribute('data-basemap', 'bce-topo');
     await expect.poll(land).toBe('#fbfbf8');
     await waitForMapReady(page);
@@ -280,8 +275,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await waitForMapReady(page);
     expect(await page.evaluate(() => (window as any).__bceMap.getPaintProperty('background', 'background-color'))).toBe('#1a1c1f');
     await page.screenshot({ path: 'tests/screenshots/desktop-cycling-night.png' });
-    await openMenu(page);
-    await page.getByTestId('look-day').click();
+    await pickLook(page, 'day');
     await page.getByTestId('panel-back').click();
     await expect(page.getByTestId('map-container')).toHaveAttribute('data-basemap', 'bce-cycling');
     await waitForMapReady(page);
@@ -350,6 +344,9 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await waitForMapReady(page);
     const width = async () => (await page.getByTestId('map-container').boundingBox())!.width;
     const before = await width();
+    // the handle lies on the map: its hover must not let the map through
+    await page.getByTestId('sidebar-toggle').hover();
+    await expect(page.getByTestId('sidebar-toggle')).toHaveCSS('background-color', /^rgb\(/);
     await page.getByTestId('sidebar-toggle').click();
     await expect(page.getByTestId('sidebar')).toBeHidden();
     await expect.poll(width).toBeGreaterThan(before + 300);
@@ -360,8 +357,7 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect(page.getByTestId('map-legend')).toBeVisible();
     await expect(page.getByTestId('legend-toggle')).toHaveCount(0);
 
-    await page.getByTestId('basemap-select').click();
-    await page.getByRole('option', { name: /ČÚZK/ }).click();
+    await pickBasemap(page, /ČÚZK/);
     await page.waitForFunction(() => (window as any).__bceMap.getLayer('aerial') && (window as any).__bceMap.isSourceLoaded('bce-aerial'), null, { timeout: 60_000 });
     await page.screenshot({ path: 'tests/screenshots/desktop-aerial.png' });
 
@@ -441,6 +437,12 @@ test.describe('Brno Cycle Explorer – desktop', () => {
     await expect(page.getByTestId('traffic-status')).toContainText('2 kolony');
     await expect(page.getByTestId('traffic-status')).toContainText('2 události');
     await expect(page.getByTestId('traffic-legend')).toContainText('4 nevěrohodná hlášení skryta');
+    // the legend folds behind its title and stays so; the layer goes on
+    await page.getByTestId('traffic-legend-toggle').click();
+    await expect(page.getByTestId('traffic-status')).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__bceMap.getLayoutProperty('bce-traffic-jams', 'visibility'))).toBe('visible');
+    await page.getByTestId('traffic-legend-toggle').click();
+    await expect(page.getByTestId('traffic-status')).toBeVisible();
     expect(trafficCalls).toBe(1);
 
     await page.evaluate(() => (window as any).__bceMap.jumpTo({ center: [16.603, 49.198], zoom: 15 }));
@@ -587,6 +589,10 @@ test('loop of a chosen length: one start point + target km → loops in several 
   const cfg = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
   test.skip(!cfg.routing.available, 'routing not configured');
   await page.getByTestId('plan-trip').click();
+  // the chosen way of planning can be read: its text is not the colour of its background
+  const chosen = page.getByRole('group', { name: 'Režim plánování' }).locator('[aria-pressed="true"]');
+  const [ink, paper] = await chosen.evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+  expect(ink).not.toBe(paper);
   await page.getByText('Okruh (návrat do startu)').click();
   const slider = page.getByTestId('loop-length').getByRole('slider');
   await slider.focus();

@@ -24,9 +24,6 @@ test('English UI: browser language picks English, texts and explanations are tra
   await expect(page.getByTestId('section-detail')).toContainText('Why:');
   await expect(page.getByTestId('section-detail')).not.toContainText('Proč');
 
-  // statistics tab
-  await openTool(page, 'stats');
-  await expect(page.getByTestId('stats-panel')).toContainText('Deduplicated network');
   await page.screenshot({ path: 'tests/screenshots/desktop-english.png' });
 
   // switch to Czech and back in the settings

@@ -143,17 +143,17 @@ describe('choice of basemap', () => {
   it('switches the topo and cycling sheets with day and night, other basemaps stay', () => {
     expect(pick('bce-cycling', true)).toBe('bce-cycling-night');
     expect(pick('bce-cycling', false)).toBe('bce-cycling');
-    expect(pick(null, false)).toBe('bce-cycling');
+    expect(pick(null, false)).toBe('cuzk-aerial');
     expect(pick('bce-topo', true)).toBe('bce-topo-night');
-    expect(pick(null, true)).toBe('bce-cycling-night');
+    expect(pick(null, true)).toBe('cuzk-aerial');
     expect(pick('bce-topo-night', false)).toBe('bce-topo');
     expect(pick('ofm-positron', true)).toBe('ofm-positron');
-    expect(pick('gone', false)).toBe('bce-cycling');
+    expect(pick('gone', false)).toBe('cuzk-aerial');
     expect(resolveBasemap([], null, 'x', true)).toBeNull();
   });
 
   it('does not offer the night sheet on its own', () => {
-    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['bce-cycling', 'bce-topo', 'cuzk-aerial', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
+    expect(pickableBasemaps(DEFAULT_BASEMAPS).map((b) => b.id)).toEqual(['cuzk-aerial', 'bce-cycling', 'bce-topo', 'ofm-liberty', 'ofm-positron', 'ofm-dark']);
   });
 });
 

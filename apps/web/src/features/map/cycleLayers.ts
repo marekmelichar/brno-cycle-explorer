@@ -2,6 +2,7 @@ import maplibregl, { type ExpressionSpecification, type FilterSpecification, typ
 import { Protocol } from 'pmtiles';
 import { SURFACE_CLASSES, type SurfaceClass } from '@bce/geo';
 import type { AppConfig } from '@bce/shared';
+import { AERIAL_LAYER } from './aerialStyle';
 import { CONTOUR_LABEL_LAYER } from './contours';
 import { CYCLING, WAY_DASH } from './cyclingStyle';
 import { FONT_SCALE, labelFonts } from './mapFont';
@@ -17,6 +18,7 @@ export const CYCLE_ROUTES_LAYER = 'bce-cycle-routes';
 export const CYCLE_ROUTES_CASING = 'bce-cycle-routes-casing';
 /** MTB circuits: not signed routes to follow by numbers, so a thin dashed line with the name. */
 export const CYCLE_MTB_LAYER = 'bce-cycle-mtb';
+export const CYCLE_MTB_CASING = 'bce-cycle-mtb-casing';
 export const CYCLE_MTB_NAMES_LAYER = 'bce-cycle-mtb-names';
 /**
  * Tracks and paths between zoom 12.3 and 14, where the tiles of the basemap have next to none yet. Drawn
@@ -63,8 +65,8 @@ export const TRAIL_WIDTH = 3;
  * routes are a wide band with numbers, MTB circuits thin and dashed, surface classes differ in dash pattern.
  */
 export const CYCLE_COLORS: Record<'light' | 'dark', Record<'route' | SurfaceClass, string>> = {
-  light: { route: '#774477', paved: '#111166', gravel: '#661100', rough: '#000000', unknown: '#556055' },
-  dark: { route: '#cc33aa', paved: '#ffffff', gravel: '#ffddaa', rough: '#aaff00', unknown: '#7a8a80' },
+  light: { route: '#8800ff', paved: '#111166', gravel: '#661100', rough: '#000000', unknown: '#556055' },
+  dark: { route: '#ee00ff', paved: '#ffffff', gravel: '#ffddaa', rough: '#aaff00', unknown: '#7a8a80' },
 };
 export const SURFACE_DASH: Record<SurfaceClass, [number, number] | null> = { paved: null, gravel: [3, 1.4], rough: [1, 1], unknown: [0.6, 3] };
 export const SURFACE_WIDTH: Record<SurfaceClass, number> = { paved: 2.4, gravel: 2.6, rough: 3, unknown: 1.6 };
@@ -151,24 +153,14 @@ function poiImage(type: CyclePoiType | SpotType, dark: boolean): ImageData {
 /** EuroVelo and national routes (EV4, 1, 5A, 5082) are drawn wide, local ones (X101, B22) thin. */
 const NATIONAL_ROUTE: ExpressionSpecification = ['in', ['slice', ['coalesce', ['get', 'ref'], '-'], 0, 1], 'E123456789'];
 const wideNarrow = (wide: number, narrow: number): ExpressionSpecification => ['case', NATIONAL_ROUTE, wide, narrow];
-const routeWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, wideNarrow(2, 1), 12, wideNarrow(4.5, 2.5), 14, wideNarrow(7.5, 4.5), 17, wideNarrow(16, 10)];
+const routeWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, wideNarrow(2.6, 1.6), 12, wideNarrow(5.5, 3.5), 14, wideNarrow(8.5, 5.5), 17, wideNarrow(16, 11)];
 
-const routeCasingWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, wideNarrow(3, 2), 12, wideNarrow(6.5, 4), 14, wideNarrow(10, 6.5), 17, wideNarrow(19, 12)];
+const routeCasingWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, wideNarrow(4.2, 2.8), 12, wideNarrow(8.5, 6), 14, wideNarrow(12.5, 9), 17, wideNarrow(21, 15)];
 
 /** A way with at least one cycle route; the rest of the layer belongs to MTB routes only. */
 const SIGNED: ExpressionSpecification = ['in', '"route":"bicycle"', ['coalesce', ['get', 'routes'], '']];
 export const MTB_DASH: [number, number] = [2.4, 1.2];
-export const MTB_WIDTH = 2.4;
-
-/**
- * The route colour as it looks laid softly over the paper, but opaque: a translucent line gets dark
- * blots at joints, in hairpins and where two ways run side by side.
- */
-export const softRoute = (dark: boolean): string => mix(CYCLE_COLORS[dark ? 'dark' : 'light'].route, dark ? '#1b1d1f' : '#f6f5f0', dark ? 0.7 : 0.9);
-function mix(a: string, b: string, share: number): string {
-  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
-  return `#${[1, 3, 5].map((i) => Math.round(at(a, i) * share + at(b, i) * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
-}
+export const MTB_WIDTH = 3;
 
 const PLATE_IMAGE = 'bce-plate';
 /** Yellow Czech cycle-route sign; the middle stretches to the length of the numbers. */
@@ -203,6 +195,8 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
     attribution: cfg.attribution,
   });
   const colors = CYCLE_COLORS[dark ? 'dark' : 'light'];
+  // photos are dark and busy: only a white edge lifts the line off woods as well as off roofs
+  const casing = !dark || map.getLayer(AERIAL_LAYER) ? '#ffffff' : '#141517';
   // lines go under all our other overlays; numbers and stops above the infrastructure, under the route
   const underAll = map.getLayer('bce-infra-casing') ? 'bce-infra-casing' : undefined;
   const underRoute = map.getLayer('bce-route-casing') ? 'bce-route-casing' : undefined;
@@ -231,9 +225,10 @@ function addCycleLayers(map: MlMap, cfg: AppConfig['cycle'], dark: boolean) {
     layout: { visibility: 'none', 'line-cap': signed ? 'round' : 'butt', 'line-join': 'round' },
     paint,
   });
+  map.addLayer(routeLine(CYCLE_MTB_CASING, false, { 'line-color': casing, 'line-width': byZoom(MTB_WIDTH + 1.6) }), underAll);
   map.addLayer(routeLine(CYCLE_MTB_LAYER, false, { 'line-color': colors.route, 'line-width': byZoom(MTB_WIDTH), 'line-dasharray': MTB_DASH }), underAll);
-  map.addLayer(routeLine(CYCLE_ROUTES_CASING, true, { 'line-color': dark ? '#141517' : '#ffffff', 'line-width': routeCasingWidth }), underAll);
-  map.addLayer(routeLine(CYCLE_ROUTES_LAYER, true, { 'line-color': softRoute(dark), 'line-width': routeWidth }), underAll);
+  map.addLayer(routeLine(CYCLE_ROUTES_CASING, true, { 'line-color': casing, 'line-width': routeCasingWidth }), underAll);
+  map.addLayer(routeLine(CYCLE_ROUTES_LAYER, true, { 'line-color': colors.route, 'line-width': routeWidth }), underAll);
   for (const c of SURFACE_CLASSES) {
     const dash = SURFACE_DASH[c];
     const layer: LineLayerSpecification = {
@@ -374,7 +369,7 @@ export function applyCycleLayers(map: MlMap, cfg: AppConfig['cycle'] | null | un
   const show = (id: string, on: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
-  for (const id of [CYCLE_MTB_LAYER, CYCLE_ROUTES_CASING, CYCLE_ROUTES_LAYER]) {
+  for (const id of [CYCLE_MTB_CASING, CYCLE_MTB_LAYER, CYCLE_ROUTES_CASING, CYCLE_ROUTES_LAYER]) {
     show(id, v.routes);
     map.setPaintProperty(id, 'line-opacity', opacity);
   }
