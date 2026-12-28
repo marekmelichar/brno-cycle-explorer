@@ -1,4 +1,4 @@
-import { haversine } from '@bce/geo';
+import { asphaltTransfer, haversine } from '@bce/geo';
 import type { LngLat, RouteCandidate, RouteResponse } from '@bce/shared';
 import { rideTime } from '../../services/places';
 import type { UrbanSpot } from './urbanSpots';
@@ -8,6 +8,8 @@ const RESERVE = 5;
 const MIN_STOP = 5;
 
 export interface UrbanPlan {
+  budget: number;
+  strict: boolean;
   stops: UrbanSpot[];
   route: RouteCandidate;
   riding: number;
@@ -36,20 +38,21 @@ export function tours(home: LngLat, selected: UrbanSpot[]) {
   return [...best.values()].sort((a, b) => b.stops.length - a.stops.length || a.length - b.length);
 }
 
-export async function planHour(home: LngLat, selected: UrbanSpot[], route: (points: LngLat[]) => Promise<RouteResponse>, signal: AbortSignal): Promise<UrbanPlan | null> {
+export async function planHour(home: LngLat, selected: UrbanSpot[], route: (points: LngLat[]) => Promise<RouteResponse>, signal: AbortSignal, budget = 60, strict = false): Promise<UrbanPlan | null> {
   for (const { stops } of tours(home, selected)) {
     signal.throwIfAborted();
     const res = await route([home, ...stops.map(s => s.position)]);
     signal.throwIfAborted();
     const minutes = (c: RouteCandidate) => Math.ceil(Math.max(rideTime(c.distance), c.duration) / 60);
     for (const c of [...res.candidates].sort((a, b) => minutes(a) - minutes(b))) {
+      if (strict && !asphaltTransfer(c, [home, ...stops.map(s => s.position), home])) continue;
       if (!(c.distance > 0) || c.coordinates.length < 2 ||
           [c.coordinates[0], c.coordinates[c.coordinates.length - 1]].some(p => haversine(home, p) > 150)) continue;
       const riding = minutes(c);
-      const available = 60 - RESERVE - riding;
+      const available = budget - RESERVE - riding;
       if (!Number.isFinite(riding) || available < MIN_STOP * stops.length) continue;
       const pauses = stops.map((_, i) => Math.floor(available / stops.length) + Number(i < available % stops.length));
-      return { route: c, riding, pauses, stops, warnings: res.warnings };
+      return { budget, strict, route: c, riding, pauses, stops, warnings: res.warnings };
     }
   }
   return null;

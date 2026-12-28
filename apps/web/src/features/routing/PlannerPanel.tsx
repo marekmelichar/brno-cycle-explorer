@@ -230,8 +230,9 @@ export function PlannerPanel() {
         </Box>
       ) : (
         <>
+          {own?.strictAsphalt && <Typography sx={{ px: 2 }} variant="caption">{t('urban.verified')}</Typography>}
           {own?.urbanHour && <Box sx={{ px: 2, py: 1 }} data-testid="urban-schedule">
-            <Typography variant="subtitle2">{t('urban.hour')} · {t('urban.time', { minutes: own.urbanHour.riding })}</Typography>
+            <Typography variant="subtitle2">{t('urban.hour', { minutes: own.urbanHour.budget })} · {t('urban.time', { minutes: own.urbanHour.riding })}</Typography>
             <Typography variant="body2">{[t('home.kind.home'), ...own.urbanHour.stops, t('home.kind.home')].join(' → ')}</Typography>
           </Box>}
           {variants.length > 0 && <Variants variants={variants} />}

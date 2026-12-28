@@ -149,4 +149,5 @@ export const routeOfCandidate = (c: RouteCandidate, t: TFunction): ActiveRoute =
   engineDistance: c.distance,
   turns: c.turns ?? null,
   variantCode: c.variantCode,
+  ...(c.variantCode === 'brouter.asphalt' ? { strictAsphalt: true } : {}),
 });

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { analyzeRoute, elevationStats, haversine, scoreRoute } from '@bce/geo';
+import { asphaltTransfer, analyzeRoute, elevationStats, haversine, scoreRoute } from '@bce/geo';
 import type { LngLat, RouteCandidate, RouteRequest, RouteResponse } from '@bce/shared';
 import { api, ApiError, apiErrorText } from '../services/api';
 import { loopsArea, routeOfCandidate } from '../services/variant';
@@ -162,6 +162,12 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   const calculate = (wps = useAppStore.getState().waypoints, fit = true) => {
     const s = useAppStore.getState();
     const loop = s.roundTrip && wps.length === 1;
+    const strict = !!s.activeRoute?.strictAsphalt;
+    if (strict && loop) {
+      s.set({ routeDirty: false });
+      notify(t('urban.noAsphalt'), 'warning');
+      return;
+    }
     if (wps.length < 2 && !loop) {
       notify(t('planner.needTwo'), 'info');
       return;
@@ -178,13 +184,22 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
           rideType: s.rideType,
           preference: s.preference,
           roundTrip: s.roundTrip,
-          engine: engine ?? undefined,
+          engine: strict ? 'brouter' : engine ?? undefined,
+          strictAsphalt: strict,
           ...(loop ? { targetDistance: s.targetKm * 1000 } : {}),
         },
         loops: loop ? { abort, onCandidate: (c) => handleLoop(c, wps, fit, abort) } : null,
       },
       {
-        onSuccess: (res) => handleResult(res, wps, fit),
+        onSuccess: (res) => {
+          if (!strict) return handleResult(res, wps, fit);
+          const points = wps.map(w => w.position);
+          if (s.roundTrip) points.push(points[0]);
+          const candidates = res.candidates.filter(c => asphaltTransfer(c, points))
+            .map(c => ({ ...c, variantCode: 'brouter.asphalt' }));
+          if (!candidates.length) return notify(t('urban.noAsphalt'), 'warning');
+          handleResult({ ...res, candidates }, wps, fit);
+        },
         onError: (e) => {
           if (!samePoints(useAppStore.getState().waypoints, wps)) return;
           const retry = { label: t('planner.retry'), onClick: () => latest.current.calculate(undefined, fit) };

@@ -55,7 +55,8 @@ export interface ActiveRoute {
   turns?: RouteTurn[] | null;
   /** Language-neutral id of the variant, to calculate the same kind of route again. */
   variantCode?: string;
-  urbanHour?: { riding: number; stops: string[] };
+  strictAsphalt?: boolean;
+  urbanHour?: { budget: number; riding: number; stops: string[] };
 }
 
 /** All of them live in localStorage (about 5 MB). */
@@ -119,6 +120,8 @@ interface State {
   /** Filter of stops; a missing type counts as shown. */
   cyclePoiTypes: Partial<Record<CyclePoiType, boolean>>;
   /** Clicked place of the cycling overlay. */
+  urbanStrict: boolean;
+  urbanBudget: number;
   urbanSelection: string[];
   cycleDetail: CycleDetail | null;
   showInfra: boolean;
@@ -332,6 +335,8 @@ export const useAppStore = create<State>()(
       routeColorMode: 'cars',
       ...LAYER_DEFAULTS,
       cyclePoiTypes: {},
+      urbanStrict: false,
+      urbanBudget: 60,
       urbanSelection: [],
       cycleDetail: null,
       selectedFeatureId: null,

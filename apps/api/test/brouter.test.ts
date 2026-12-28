@@ -248,3 +248,17 @@ describe('own BRouter', () => {
     expect(backup.calls).toBe(0);
   });
 });
+
+it('strict asphalt uses the constrained profile even for shortest, with no unverified fallback', async () => {
+  const provider = new BrouterProvider('https://br.test', 1000, async (url, init) => {
+    if (url.endsWith('/profile')) {
+      expect(String(init?.body)).toContain('if ( not surface=asphalt ) then 10000 else');
+      expect(String(init?.body)).toContain('highway=motorway');
+      return Response.json({ profileid: 'custom_456' });
+    }
+    expect(new URL(url).searchParams.get('profile')).toBe('custom_456');
+    return Response.json(track(0, 350));
+  }, 0);
+  const result = await provider.route({ waypoints: [[16.6,49.19],[16.59,49.192]], rideType: 'ebike', preference: 'shortest', strictAsphalt: true });
+  expect(result.candidates).toHaveLength(0);
+});

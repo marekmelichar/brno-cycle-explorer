@@ -152,6 +152,7 @@ export type RideType = 'leisure' | 'urban' | 'ebike' | 'sport';
 export type RoutePreference = 'max_paths' | 'min_roads' | 'min_climb' | 'shortest';
 
 export interface RouteRequest {
+  strictAsphalt?: boolean;
   waypoints: LngLat[];
   rideType: RideType;
   preference: RoutePreference;

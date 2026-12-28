@@ -160,11 +160,11 @@ export function CycleDetailBody() {
       {d.trail && <Trail trail={d.trail} />}
       {d.way && <Way way={d.way} />}
       <Typography variant="caption" color="text.secondary">
-        {d.poi?.urban ? (
+        {d.poi?.urban ? (d.poi.urban.source ? (
           <Link href={d.poi.urban.source} target="_blank" rel="noreferrer">
             {t(d.poi.urban.approximate ? 'urban.source' : 'urban.photo')}
           </Link>
-        ) : t('cycle.source')}
+        ) : t('urban.local')) : t('cycle.source')}
         {osm && (
           <>
             {' · '}

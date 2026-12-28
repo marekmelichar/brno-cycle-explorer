@@ -4,11 +4,12 @@ export type Surface = (typeof surfaces)[number];
 export interface UrbanSpot {
   name: string;
   position: [number, number]; // longitude, latitude
-  type: 'pumptrack' | 'dirt' | 'skatepark';
+  type: 'pumptrack' | 'dirt' | 'skatepark' | 'bike_area';
   surface: Surface;
   difficulty: string | null;
   approximate: boolean;
   source: string;
+  photo?: string;
 }
 
 // Editorial estimates for dry conditions, 2026-12-28. Never infer ride access from a pin.
