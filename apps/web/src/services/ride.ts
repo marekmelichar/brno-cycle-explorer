@@ -1,5 +1,6 @@
 import { bearingOnRoute, haversine, indexAt, positionOnRoute, rideLeft, type RidePoint } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
+import { currentRecording, type Recording } from './rideLog';
 import type { ActiveRoute, Waypoint } from '../store/useAppStore';
 
 /** Farther from the line than this (or than the GPS is sure) is off the route. */
@@ -140,11 +141,13 @@ export interface StoredRide {
   d: number | null;
   targets?: LngLat[] | null;
   planned?: ActiveRoute | null;
+  /** The recording for the diary; missing in a ride started by an older version. */
+  log?: Recording | null;
 }
 
-export function storeRide(r: Omit<StoredRide, 'at'>) {
+export function storeRide(r: Omit<StoredRide, 'at' | 'log'>) {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ ...r, at: Date.now() }));
+    sessionStorage.setItem(KEY, JSON.stringify({ ...r, log: currentRecording(), at: Date.now() }));
   } catch {
     // full or blocked storage: only the recovery is lost
   }

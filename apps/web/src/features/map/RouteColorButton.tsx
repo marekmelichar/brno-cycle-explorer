@@ -21,7 +21,7 @@ const BUTTON_BG: Record<RouteColorMode, string> = {
  * plain colour, by gradient or by traffic noise).
  */
 export function RouteColorButton() {
-  const hasRoute = useAppStore((s) => !!s.activeRoute);
+  const hasRoute = useAppStore((s) => !!s.activeRoute && (s.tripOpen || s.tab !== 'rides'));
   const mode = useAppStore(routeColorModeOf);
   const planned = useAppStore((s) => s.activeRoute?.kind === 'calculated');
   const set = useAppStore((s) => s.set);

@@ -11,6 +11,8 @@ import { usePlanStatus } from './features/routing/usePlanStatus';
 import { PlannerPanel } from './features/routing/PlannerPanel';
 import { GpxPanel } from './features/gpx/GpxPanel';
 import { AnalysisPanel } from './features/gpx/AnalysisPanel';
+import { RidesPanel } from './features/rides/RidesPanel';
+import { useOpenRide } from './hooks/useRides';
 import { StairsPanel } from './features/stairs/StairsPanel';
 import { SettingsDialog } from './components/SettingsDialog';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -29,7 +31,7 @@ import { useFullscreen } from './services/fullscreen';
 import { useOfflineNotice } from './services/offline';
 import { useSharedPlanImport } from './hooks/usePlanSharing';
 
-const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stairs: 'tabs.stairs' } as const;
+const TITLES = { menu: 'menu.title', gpx: 'tabs.gpx', stairs: 'tabs.stairs', rides: 'rides.title' } as const;
 
 function PanelContent({ tab }: { tab: SidebarTab }) {
   return (
@@ -39,6 +41,7 @@ function PanelContent({ tab }: { tab: SidebarTab }) {
       {tab === 'menu' && <MenuPanel />}
       {tab === 'gpx' && <GpxPanel />}
       {tab === 'stairs' && <StairsPanel />}
+      {tab === 'rides' && <RidesPanel />}
     </>
   );
 }
@@ -49,9 +52,10 @@ function Header({ tab, children }: { tab: Exclude<SidebarTab, 'map'>; children?:
   const back = useAppStore((s) => s.back);
   const plan = usePlanStatus();
   const planner = tab === 'planner';
+  const { data: ride } = useOpenRide();
   return (
     <PanelHeader
-      title={planner ? plan.title : t(TITLES[tab])}
+      title={planner ? plan.title : ride?.name ?? t(TITLES[tab])}
       status={planner && <Typography noWrap color="text.secondary" role="status" data-testid="planner-status" sx={{ fontSize: 16, lineHeight: 1.2 }}>{plan.status}</Typography>}
       onBack={back}
     >
@@ -121,13 +125,14 @@ export function App() {
   // home and the route screen start with their own content, under a row with the handle only
   const plain = !trip && tab === 'map';
   // the planner says the length in its header
-  const summary = hasSummary && (trip || tab !== 'planner');
+  const summary = hasSummary && (trip || (tab !== 'planner' && tab !== 'rides'));
   // collapsed sheet = first row [+ route summary]
   const peekHeight = (plain ? 44 : 60) + (summary ? 44 : 0);
   const halfHeight = tab === 'menu' && !trip ? '64%' : '52%';
   // sections of the route: always for a file, on demand for a plan, never over other panels
   const sections = useAppStore((s) => s.tab === 'gpx' || (s.tab === 'planner' && s.activeRoute?.kind !== 'gpx' && (s.planDetails || s.selectedSectionId !== null)));
-  const panelKey = riding ? 'ride' : trip ? 'trip' : tab;
+  const rideDetail = useAppStore((s) => s.tab === 'rides' && s.rideOpen !== null);
+  const panelKey = riding ? 'ride' : trip ? 'trip' : rideDetail ? 'rides-detail' : tab;
   const panelRef = usePanelFocus(panelKey);
   // whatever was opened belongs to the panel: show it
   const shownPanel = useRef(panelKey);

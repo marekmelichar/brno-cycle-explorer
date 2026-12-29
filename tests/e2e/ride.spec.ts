@@ -149,6 +149,40 @@ test('ride: the route keeps the colours of the plan and is recalculated on its o
   await expect.poll(async () => (await colours()).classes).toBe('visible');
 });
 
+test('ride: what was ridden is recorded, summed up and kept in the diary', async ({ page }) => {
+  const errors = collectConsoleErrors(page);
+  await openPlan(page);
+  await page.getByTestId('planner-ride').click();
+  await expect(page.getByTestId('ride-marker')).toBeVisible();
+  // real speed: a faster move is a jump of the GPS and is not recorded
+  for (let i = 1; i <= 6; i++) {
+    await page.waitForTimeout(2300);
+    await moveTo(page, i);
+  }
+  await page.waitForTimeout(500);
+  await page.getByTestId('ride-end').click();
+  await expect(page.getByTestId('ride-detail-distance')).toHaveText('0,3 km');
+  await expect(page.getByTestId('ride-detail-gaps')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getSource('bce-track')?.serialize().data.features.length)).toBe(1);
+  await page.screenshot({ path: 'tests/screenshots/mobile-ride-summary.png' });
+  const download = page.waitForEvent('download');
+  await page.getByTestId('ride-gpx').click();
+  expect((await download).suggestedFilename()).toMatch(/\.gpx$/);
+  await page.getByTestId('ride-name').fill('Ranní vyjížďka');
+  await page.getByTestId('ride-name').press('Enter');
+  await expect(page.getByTestId('panel-title')).toHaveText('Ranní vyjížďka');
+
+  await page.goto('/');
+  await page.getByTestId('my-rides').click();
+  await expect(page.getByTestId('rides-total')).toContainText('1 jízda');
+  await page.screenshot({ path: 'tests/screenshots/mobile-rides.png' });
+  await page.getByTestId('ride-row').filter({ hasText: 'Ranní vyjížďka' }).click();
+  await page.getByTestId('ride-delete').click();
+  await page.getByTestId('ride-delete-confirm').click();
+  await expect(page.getByTestId('rides-empty')).toBeVisible();
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('ride: the battery saver goes black between turns, a touch only lights it up, it is lit before a turn', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   await openPlan(page, { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], turns: [{ i: 30, kind: 'left' }, { i: 45, kind: 'right' }] }] });

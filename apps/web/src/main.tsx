@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import '@fontsource/sofia-sans/400.css';
 import '@fontsource/sofia-sans/600.css';
 import '@fontsource/sofia-sans/700.css';
@@ -14,14 +14,10 @@ import { NotifierProvider } from './components/Notifier';
 import { RoutePlannerProvider } from './hooks/routePlanner';
 import { listenForInstall } from './services/install';
 import { registerOffline } from './services/offline';
+import { queryClient } from './services/queryClient';
 
 listenForInstall();
 registerOffline();
-const queryClient = new QueryClient({ defaultOptions: {
-  // 'always': without a signal the stored data must be asked for, and the rest must fail aloud instead of waiting
-  queries: { refetchOnWindowFocus: false, networkMode: 'always' },
-  mutations: { networkMode: 'always' },
-} });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

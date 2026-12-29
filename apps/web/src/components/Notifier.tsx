@@ -6,7 +6,8 @@ import { fromTop } from '../theme';
 export type NotifySeverity = 'success' | 'error' | 'warning' | 'info';
 type Notify = (msg: string, severity?: NotifySeverity, action?: { label: string; onClick: () => void }) => void;
 
-const notify: Notify = (msg, severity = 'info', action) => {
+/** For code outside of components. */
+export const notify: Notify = (msg, severity = 'info', action) => {
   const opts = { duration: severity === 'error' ? 8000 : severity === 'warning' ? 6000 : 3500, ...(action ? { action } : {}) };
   if (severity === 'success') toast.success(msg, opts);
   else if (severity === 'error') toast.error(msg, opts);
