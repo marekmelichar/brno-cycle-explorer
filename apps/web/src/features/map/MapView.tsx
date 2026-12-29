@@ -39,7 +39,7 @@ import { useTripOpen } from '../../hooks/useTrip';
 import { useRiding } from '../../hooks/useRide';
 import { RideOnMap } from '../ride/RideOnMap';
 import { VariantsOnMap } from './VariantsOnMap';
-import { TrackOnMap } from '../rides/TrackOnMap';
+import { MY_RIDES_LAYER, TrackOnMap } from '../rides/TrackOnMap';
 import { TripOnMap } from '../trip/TripOnMap';
 import { LegendCard } from './LegendCard';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
@@ -248,8 +248,8 @@ export function MapView() {
     // Dark casings fade faster (k²), otherwise they would hide the roads even at low opacity.
     // The route and its variants do not fade: they are what the user asked for.
     const k = s.overlayOpacity;
-    // a planned route is what one looks at: the city network steps back to a hint
-    const background = s.activeRoute && (s.tab === 'planner' || s.tripOpen || s.tab === 'map') ? 0.5 : 1;
+    // a planned route or the ways already ridden are what one looks at: the city network steps back to a hint
+    const background = s.activeRoute && (s.tab === 'planner' || s.tripOpen || s.tab === 'map') || s.tab === 'rides' ? 0.5 : 1;
     const dark = !!basemapRef.current?.dark;
     map.setPaintProperty(ROUTE_VEIL_LAYER, 'background-color', lineHalo(basemapRef.current) ?? (dark ? '#14171a' : '#f8f7f3'));
     // while riding the streets around matter more: a thinner veil
@@ -597,7 +597,7 @@ export function MapView() {
     map.resize(); // a panel under the map may have just changed its height
     const mobile = window.innerWidth < 900;
     // room for the times of the variants, which stand at the outer edges of a loop
-    const { candidates, loops, tab, tripOpen: trip } = useAppStore.getState();
+    const { candidates, loops, tab, sheet, tripOpen: trip } = useAppStore.getState();
     const variants = (candidates.length > 1 || loops === 'coming') && tab === 'planner' && !trip;
     // a single point (e.g. "my location" alone): street level, but keep the neighbourhood in view
     const single = a === c && b === d;
@@ -606,7 +606,7 @@ export function MapView() {
         [a, b],
         [c, d],
       ],
-      { padding: mobile ? { top: ['slope', 'noise'].includes(useAppStore.getState().routeColorMode) ? 130 : 70, bottom: window.innerHeight * 0.55, left: variants ? 62 : 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
+      { padding: mobile ? { top: ['slope', 'noise'].includes(useAppStore.getState().routeColorMode) ? 130 : 70, bottom: tab === 'rides' && sheet === 'peek' ? 110 : window.innerHeight * 0.55, left: variants ? 62 : 30, right: 84 } : { top: 60, left: 60, right: 100, bottom: legendClearance() }, maxZoom: single ? SINGLE_POINT_ZOOM : 16, duration: 700 },
     );
   }, [fitRequest]);
 
@@ -634,6 +634,10 @@ export function MapView() {
         else if (map.queryRenderedFeatures(box, { layers: queryLayers([...ROUTE_LAYER_IDS, ROUTE_CLASS_LAYER]) }).length)
           s.set({ cycleDetail: null, tripAt: nearestOnRoute(samplePoints(s.activeRoute.lines, 25), [e.lngLat.lng, e.lngLat.lat]) });
         return;
+      }
+      if (s.tab === 'rides' && s.rideOpen === null) {
+        const hit = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: queryLayers([MY_RIDES_LAYER]) });
+        if (hit.length) return s.set({ rideOpen: String(hit[0].properties.id), sheet: 'half' });
       }
       if (s.tab === 'stairs') {
         const hit = map.queryRenderedFeatures([[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]], { layers: queryLayers(STAIRS_LAYER_IDS) });
@@ -707,6 +711,13 @@ export function MapView() {
         [e.point.x - 5, e.point.y - 5],
         [e.point.x + 5, e.point.y + 5],
       ];
+      const ridden = s.tab === 'rides' && s.rideOpen === null ? map.queryRenderedFeatures(box, { layers: queryLayers([MY_RIDES_LAYER]) }) : [];
+      if (ridden.length) {
+        map.getCanvas().style.cursor = 'pointer';
+        setHover(null);
+        setHoverInfo({ x: e.point.x, y: e.point.y, label: String(ridden[0].properties.label) });
+        return;
+      }
       const trafficHit = s.showTraffic ? map.queryRenderedFeatures(box, { layers: queryLayers([TRAFFIC_INCIDENTS_LAYER, TRAFFIC_JAMS_LAYER]) }) : [];
       if (trafficHit.length) {
         map.getCanvas().style.cursor = '';

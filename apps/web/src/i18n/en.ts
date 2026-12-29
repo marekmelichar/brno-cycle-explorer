@@ -217,6 +217,7 @@ export const en: Messages = {
     count_one: "{{count}} ride", count_few: "{{count}} rides", count_many: "{{count}} rides", count_other: "{{count}} rides",
     privacy: "Rides are stored in this browser only and are not in the backup. Deleting its data deletes them too. To be safe, export them to GPX.",
     all: "All:",
+    map: "All rides on the map",
     week: "This week",
     month: "This month",
     year: "This year",

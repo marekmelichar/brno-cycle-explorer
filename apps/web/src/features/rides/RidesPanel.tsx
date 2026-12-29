@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogTitle, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions, DialogTitle, TextField, Typography, useMediaQuery } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
+import MapIcon from '@mui/icons-material/MapOutlined';
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import { buildGpx, trackLines } from '@bce/geo';
 import { useNotify } from '../../components/Notifier';
 import { changeRide, removeRide, useOpenRide, useRideGain, useRides } from '../../hooks/useRides';
 import { useI18n } from '../../i18n';
 import { fmtDateTime, fmtDuration, fmtInt, fmtKm } from '../../services/format';
-import { downloadText, safeFileName } from '../../services/geometry';
+import { downloadText, linesBounds, safeFileName } from '../../services/geometry';
 import type { FullRide, RideLog } from '../../services/rideDb';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
@@ -61,6 +62,25 @@ function Overview({ rides }: { rides: RideLog[] }) {
   );
 }
 
+/** Phones: folds the list, so the map with all rides gets the whole screen. */
+function WholeMap({ rides }: { rides: RideLog[] }) {
+  const { t } = useI18n();
+  const phone = useMediaQuery('(max-width:899px)');
+  const set = useAppStore((s) => s.set);
+  const fitTo = useAppStore((s) => s.fitTo);
+  if (!phone) return null;
+  const show = () => {
+    set({ sheet: 'peek' });
+    const b = linesBounds(rides.flatMap((r) => r.shape));
+    if (b) fitTo(b);
+  };
+  return (
+    <Box sx={{ px: 2, pb: 1.5 }}>
+      <Button fullWidth variant="outlined" startIcon={<MapIcon />} onClick={show} data-testid="rides-map" sx={{ minHeight: 48 }}>{t('rides.map')}</Button>
+    </Box>
+  );
+}
+
 function RideList() {
   const { t } = useI18n();
   const { data: rides, isError } = useRides();
@@ -70,6 +90,7 @@ function RideList() {
   return (
     <>
       <Overview rides={rides} />
+      <WholeMap rides={rides} />
       <Typography data-testid="rides-total" sx={{ px: 2, pb: 1.5, fontSize: 18, fontWeight: 600 }}>
         {t('rides.all')} {t('rides.count', { count: rides.length })} · {fmtKm(rides.reduce((a, r) => a + r.distance, 0))}
       </Typography>

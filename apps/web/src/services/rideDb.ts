@@ -82,6 +82,11 @@ async function run<T>(mode: IDBTransactionMode, work: (store: (name: (typeof STO
 
 export const rideDb = {
   list: () => run<RideLog[]>('readonly', (s) => s('rides').getAll()),
+  /** Tracks of all rides by their id; a big read. */
+  async tracks(): Promise<Map<string, Track>> {
+    const [ids, tracks] = await Promise.all([run<IDBValidKey[]>('readonly', (s) => s('tracks').getAllKeys()), run<Track[]>('readonly', (s) => s('tracks').getAll())]);
+    return new Map(ids.map((id, i) => [String(id), tracks[i] ?? []]));
+  },
   async get(id: string): Promise<FullRide | null> {
     const [ride, track] = await Promise.all([run<RideLog | undefined>('readonly', (s) => s('rides').get(id)), run<Track | undefined>('readonly', (s) => s('tracks').get(id))]);
     return ride ? { ...ride, track: track ?? [] } : null;

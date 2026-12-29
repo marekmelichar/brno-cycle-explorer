@@ -215,6 +215,7 @@ export const cs = {
     count_one: "{{count}} jízda", count_few: "{{count}} jízdy", count_many: "{{count}} jízdy", count_other: "{{count}} jízd",
     privacy: "Jízdy jsou uložené jen v tomto prohlížeči a nejsou v záloze. Když smažeš jeho data, zmizí. Jistota je export do GPX.",
     all: "Celkem",
+    map: "Všechny jízdy na mapě",
     week: "Tento týden",
     month: "Tento měsíc",
     year: "Letos",

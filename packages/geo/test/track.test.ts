@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LngLat } from '@bce/shared';
-import { addFix, buildGpx, destination, joinTracks, thinLines, trackLines, trackSummary, type Track } from '../src';
+import { addFix, buildGpx, destination, joinTracks, simplifyLine, thinLines, trackLines, trackSummary, type Track } from '../src';
 
 const START: LngLat = [16.6, 49.2];
 const east = (d: number) => destination(START, 90, d);
@@ -45,6 +45,14 @@ describe('recorded track', () => {
     const [thin] = thinLines([line], 80);
     expect(thin.length).toBeLessThanOrEqual(81);
     expect([thin[0], thin[thin.length - 1]]).toEqual([line[0], line[999]]);
+  });
+  it('simplifies a straight way to its ends and keeps the corners', () => {
+    const corner = east(500);
+    const line = [...Array.from({ length: 50 }, (_, i) => destination(east(i * 10), 0, i % 2)), corner, ...Array.from({ length: 50 }, (_, i) => destination(corner, 0, (i + 1) * 10))];
+    expect(simplifyLine(line, 5)).toEqual([line[0], corner, line[line.length - 1]]);
+    const loop = [START, east(100), destination(east(100), 0, 100), START];
+    expect(simplifyLine(loop, 5)).toEqual(loop);
+    expect(simplifyLine([START], 5)).toEqual([START]);
   });
   it('GPX carries the times, and is as before without them', () => {
     const xml = buildGpx({ name: 'x', segments: [[{ lon: 16.6, lat: 49.2, time: '2026-12-29T10:00:00.000Z' }, { lon: 16.7, lat: 49.2, ele: 210 }, { lon: 16.8, lat: 49.2 }]] });

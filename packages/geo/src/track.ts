@@ -1,5 +1,5 @@
 import type { LngLat } from '@bce/shared';
-import { haversine } from './distance';
+import { haversine, makeLocalProjection } from './distance';
 
 /** Longitude, latitude, seconds from the start of the ride. */
 export type TrackFix = [number, number, number];
@@ -79,4 +79,32 @@ export const trackLines = (track: Track): LngLat[][] => track.filter((p) => p.le
 export function thinLines(lines: LngLat[][], max: number): LngLat[][] {
   const step = Math.max(1, Math.ceil(lines.reduce((n, l) => n + l.length, 0) / max));
   return lines.map((l) => l.filter((_, i) => i % step === 0 || i === l.length - 1));
+}
+
+/** The same way with only the points that shape it; none left out is farther than `tolerance` metres from the line (Douglas–Peucker). */
+export function simplifyLine(line: LngLat[], tolerance: number): LngLat[] {
+  if (line.length < 3) return line;
+  const { project } = makeLocalProjection(line[0][1]);
+  const xy = line.map(project);
+  const keep = new Uint8Array(line.length);
+  keep[0] = keep[line.length - 1] = 1;
+  const todo: Array<[number, number]> = [[0, line.length - 1]];
+  while (todo.length) {
+    const [from, to] = todo.pop()!;
+    const [ax, ay] = xy[from];
+    const [dx, dy] = [xy[to][0] - ax, xy[to][1] - ay];
+    const len2 = dx * dx + dy * dy;
+    let far = tolerance;
+    let at = -1;
+    for (let i = from + 1; i < to; i++) {
+      const [px, py] = [xy[i][0] - ax, xy[i][1] - ay];
+      const t = len2 ? Math.max(0, Math.min(1, (px * dx + py * dy) / len2)) : 0;
+      const off = Math.hypot(px - t * dx, py - t * dy);
+      if (off > far) [far, at] = [off, i];
+    }
+    if (at < 0) continue;
+    keep[at] = 1;
+    todo.push([from, at], [at, to]);
+  }
+  return line.filter((_, i) => keep[i]);
 }
