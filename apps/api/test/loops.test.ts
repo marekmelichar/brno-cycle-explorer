@@ -121,4 +121,33 @@ describe('loop planner', () => {
     expect(isLoopRequest({ ...base, targetDistance: undefined })).toBe(false);
     expect(isLoopRequest({ ...base, waypoints: [START, [16.6, 49.19]] })).toBe(false);
   });
+
+  describe('through chosen places', () => {
+    const near = destination(START, 45, 2500);
+    const far = destination(START, 200, 3000);
+
+    it('every loop passes all places and keeps the length', async () => {
+      const { engine, calls } = fakeEngine(1.6);
+      const r = await planLoops(engine, { ...base, via: [near, far] });
+      expect(r.candidates.map((c) => c.variantCode)).toEqual(['loop.n', 'loop.e', 'loop.s', 'loop.w']);
+      for (const c of r.candidates) {
+        expect(c.coordinates).toEqual(expect.arrayContaining([near, far]));
+        expect(c.coordinates[0]).toEqual(START);
+        expect(c.coordinates.at(-1)).toEqual(START);
+        expect(Math.abs(c.distance / 20000 - 1)).toBeLessThanOrEqual(0.1);
+      }
+      expect(calls.length).toBeLessThanOrEqual(12);
+    });
+
+    it('is one loop just through the places when they fill the length', async () => {
+      const { engine, calls } = fakeEngine(1.3);
+      const place = destination(START, 90, 12000);
+      const seen: string[] = [];
+      const r = await planLoops(engine, { ...base, via: [place] }, { onCandidate: (c) => seen.push(c.id) });
+      expect(calls).toEqual([[START, place, START]]);
+      expect(r.candidates).toHaveLength(1);
+      expect(r.candidates[0]).toMatchObject({ id: 'loop-via', variantCode: 'loop.via', targetDistance: 20000 });
+      expect(seen).toEqual(['loop-via']);
+    });
+  });
 });

@@ -4,6 +4,7 @@ import { strategyFor, tileKey } from './strategy';
  * Service worker: the app starts and shows the places seen before also without a signal.
  * The page itself always comes from the network when there is one, so a reload is always the
  * current version; the stored copy is only for the way without a signal.
+ * A new worker waits until the page tells it to take over (services/update.ts).
  */
 
 // the DOM and worker libraries cannot be loaded together; only what is used here
@@ -12,8 +13,9 @@ interface LoadEvent extends LifeEvent { request: Request; respondWith(r: Promise
 const sw = self as unknown as {
   location: Location;
   clients: { claim(): Promise<void> };
+  skipWaiting(): Promise<void>;
   addEventListener(type: 'install' | 'activate', f: (e: LifeEvent) => void): void;
-  addEventListener(type: 'message', f: (e: LifeEvent & { data: unknown }) => void): void;
+  addEventListener(type: 'message', f: (e: LifeEvent & { data: unknown; ports: readonly MessagePort[] }) => void): void;
   addEventListener(type: 'fetch', f: (e: LoadEvent) => void): void;
 };
 
@@ -35,7 +37,10 @@ sw.addEventListener('install', (e) => {
 sw.addEventListener('activate', (e) => {
   e.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) if (name.startsWith('bce-') && !KEEP.includes(name)) await caches.delete(name);
+      const names = await caches.keys();
+      // another window may still run the previous version and need its files
+      const previous = names.filter((n) => n.startsWith('bce-shell-') && n !== SHELL).pop();
+      for (const name of names) if (name.startsWith('bce-') && !KEEP.includes(name) && name !== previous) await caches.delete(name);
       await sw.clients.claim();
     })(),
   );
@@ -82,7 +87,9 @@ function answer(request: Request, done: (p: Promise<unknown>) => void): Promise<
     case 'page':
       return networkFirst(request, () => caches.match('/', { cacheName: SHELL }));
     case 'asset':
-      return caches.match(request, { cacheName: SHELL, ignoreSearch: true }).then((r) => r ?? fetch(request));
+      return caches.match(request, { cacheName: SHELL, ignoreSearch: true })
+        .then((r) => r ?? (new URL(request.url).pathname.startsWith('/assets/') ? caches.match(request, { ignoreSearch: true }) : undefined))
+        .then((r) => r ?? fetch(request));
     case 'data':
       return networkFirst(request, () => caches.match(request.url, { cacheName: DATA }), async (r) => (await caches.open(DATA)).put(request.url, r));
     case 'tile':
@@ -97,9 +104,14 @@ sw.addEventListener('fetch', (e) => {
   if (response) e.respondWith(response);
 });
 
-/** Addresses the page loaded before this worker started (services/offline.ts): what belongs to the map and the data is stored now. */
+/**
+ * loaded: addresses the page loaded before this worker started (services/offline.ts): what belongs to the map and the data is stored now.
+ * has: is this file a part of your build? takeOver: do not wait for the other windows to close.
+ */
 sw.addEventListener('message', (e) => {
-  const { loaded } = (e.data ?? {}) as { loaded?: string[] };
+  const { loaded, has, takeOver } = (e.data ?? {}) as { loaded?: string[]; has?: string; takeOver?: boolean };
+  if (has) e.ports[0]?.postMessage(BUILD.files.includes(has));
+  if (takeOver) e.waitUntil(sw.skipWaiting());
   for (const url of loaded ?? []) {
     const request = new Request(url);
     if (!['data', 'tile'].includes(strategyFor(request, sw.location.origin) ?? '')) continue;

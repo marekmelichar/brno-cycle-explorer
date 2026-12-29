@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { destination, haversine } from '../src/distance';
-import { LOOP_ROAD_FACTOR, loopRadius, loopWaypoints, rescaleRadius } from '../src/loops';
+import { cheapestInsert, insertPlaces, LOOP_LINE_FACTOR, LOOP_ROAD_FACTOR, loopRadius, loopThrough, loopWaypoints, radiusThrough, rescaleRadius, straightLength } from '../src/loops';
 
 const START: [number, number] = [16.6428, 49.2104];
 
@@ -36,5 +36,32 @@ describe('loop geometry', () => {
     expect(rescaleRadius(1000, 30000, 36000)).toBeCloseTo(833.33, 1);
     expect(rescaleRadius(1000, 30000, 1000)).toBe(2000); // clamped ×2
     expect(rescaleRadius(1000, 30000, 300000)).toBe(500); // clamped ×0.5
+  });
+});
+
+describe('places on the way', () => {
+  const at = (bearing: number, d: number) => destination(START, bearing, d);
+  it('puts a place where it adds the least, and after a lone start', () => {
+    const path = [START, at(90, 1000), at(90, 2000)];
+    expect(cheapestInsert(path, at(90, 1500))).toMatchObject({ index: 2 });
+    expect(cheapestInsert(path, at(90, 1500)).extra).toBeLessThan(1);
+    expect(cheapestInsert([START], at(0, 700)).index).toBe(1);
+    expect(cheapestInsert([START], at(0, 700)).extra).toBeCloseTo(700, 0);
+  });
+
+  it('keeps the ends and every place, in an order without zigzags', () => {
+    const [a, b, c] = [at(90, 500), at(90, 1000), at(90, 1500)];
+    expect(insertPlaces([START, at(90, 2000)], [c, a, b])).toEqual([START, a, b, c, at(90, 2000)]);
+  });
+
+  it('widens the loop just enough for the wanted length', () => {
+    const place = at(45, 3000);
+    const r = radiusThrough(START, [place], 180, 25000);
+    const loop = loopThrough(START, [place], 180, r);
+    expect(loop).toContain(place);
+    expect(straightLength(loop) * LOOP_LINE_FACTOR).toBeCloseTo(25000, -2);
+    // without places it is the ordinary ring; with places that fill the length there is none
+    expect(radiusThrough(START, [], 0, 25000) / loopRadius(25000)).toBeCloseTo(1, 1);
+    expect(radiusThrough(START, [at(0, 12000)], 0, 25000)).toBe(0);
   });
 });

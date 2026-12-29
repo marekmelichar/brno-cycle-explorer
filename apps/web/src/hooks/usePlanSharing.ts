@@ -36,7 +36,7 @@ function planUrl(nameOf: (name: string) => string | null): string {
   const s = useAppStore.getState();
   const query = encodeSharedPlan({
     // placeholders are not sent: the recipient looks up the street name instead
-    waypoints: s.waypoints.map((w) => ({ position: w.position, name: isPlaceholderName(w) ? null : nameOf(w.name) })),
+    waypoints: s.waypoints.map((w) => ({ position: w.position, name: isPlaceholderName(w) ? null : nameOf(w.name), spot: w.spot })),
     rideType: s.rideType,
     preference: s.preference,
     engine: s.engine ?? undefined,
@@ -92,6 +92,7 @@ export function useSharedPlanImport() {
       position: w.position,
       name: w.name ?? `Bod ${i + 1}`,
       autoName: w.name === null,
+      ...(w.spot ? { spot: true } : {}),
     }));
     const st = useAppStore.getState();
     st.set({

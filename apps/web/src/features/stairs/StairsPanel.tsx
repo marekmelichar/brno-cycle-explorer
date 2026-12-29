@@ -26,9 +26,10 @@ import { surfaceLabel } from '@bce/geo';
 import { Fold } from '../../components/Fold';
 import { SwitchRow } from '../../components/SwitchRow';
 import { FONT, FONT_HEAD } from '../../theme';
+import { AddToRoute } from '../routing/AddToRoute';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
-import { usePlanToStair, useStairs, useStepsLabel } from '../../hooks/useStairs';
+import { usePlanToStair, stairTarget, useStairs, useStepsLabel } from '../../hooks/useStairs';
 import { fmtDate, fmtDistance } from '../../services/format';
 import { linesBounds } from '../../services/geometry';
 import { mapCenter } from '../../services/mapHandle';
@@ -213,6 +214,7 @@ function StairDetail({ stair: s, distance, tileData, onClose }: { stair: Stair; 
         <Button fullWidth variant="contained" title={t('stairs.planHereTip')} startIcon={locating ? <CircularProgress size={18} /> : <DirectionsBikeIcon />} onClick={() => plan(s)} disabled={locating} data-testid="stair-plan" sx={{ minHeight: 56, fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 24 }}>
           {t('stairs.planHere')}
         </Button>
+        <AddToRoute name={s.name ?? (s.stepCount !== null ? t('stairs.destNameSteps', { count: s.stepCount }) : t('stairs.destName'))} position={stairTarget(s)} />
       </Box>
       <Table size="small">
         <TableBody>

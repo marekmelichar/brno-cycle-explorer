@@ -85,8 +85,14 @@ const LOOP_PLACES = 6;
 export function rideTargets(points: RidePoint[], waypoints: Waypoint[]): LngLat[] {
   const total = points[points.length - 1].d;
   const end = points[points.length - 1].p;
+  const along = Array.from({ length: LOOP_PLACES }, (_, i) => points[indexAt(points, (total * (i + 1)) / (LOOP_PLACES + 1))]);
+  if (waypoints.length >= 2 && waypoints.slice(1).every((w) => w.spot) && haversine(waypoints[0].position, end) < TARGET_WITHIN_M) {
+    // the places of a loop are in the order of the route, not of the plan
+    const spots = waypoints.slice(1).map(({ position: p }) => ({ p, d: positionOnRoute(points, p, 0, TARGET_WITHIN_M)?.d ?? total }));
+    return [...[...along, ...spots].sort((a, b) => a.d - b.d).map((x) => x.p), end];
+  }
   if (waypoints.length >= 2) return [...waypoints.slice(1, haversine(waypoints[waypoints.length - 1].position, end) < TARGET_WITHIN_M ? -1 : undefined).map((w) => w.position), end];
-  return [...Array.from({ length: LOOP_PLACES }, (_, i) => points[indexAt(points, (total * (i + 1)) / (LOOP_PLACES + 1))].p), end];
+  return [...along.map((x) => x.p), end];
 }
 
 /** Targets that are still ahead of a place on the route; the destination always stays. */

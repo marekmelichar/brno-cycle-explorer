@@ -13,6 +13,7 @@ import { GpxPanel } from './features/gpx/GpxPanel';
 import { AnalysisPanel } from './features/gpx/AnalysisPanel';
 import { StairsPanel } from './features/stairs/StairsPanel';
 import { SettingsDialog } from './components/SettingsDialog';
+import { UpdateNotice } from './components/UpdateNotice';
 import { SourcesDialog } from './components/SourcesDialog';
 import { useAppStore, type SidebarTab } from './store/useAppStore';
 import { useGpxImport } from './hooks/useRouteActions';
@@ -231,6 +232,7 @@ export function App() {
       )}
       <SettingsDialog />
       <SourcesDialog />
+      <UpdateNotice />
     </Box>
   );
 }

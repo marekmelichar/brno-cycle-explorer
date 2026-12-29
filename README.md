@@ -118,6 +118,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   New routes, search, weather, traffic and the OSM cycling overlay need a connection. Positions,
   routes and searches are never stored by it. The page always comes from the network first, so a
   reload shows the current version. It runs only in the built app, not in `npm run dev`.
+- **Updates without closing the app** (`apps/web/src/services/update.ts`): the web and the app on the home
+  screen look for a new version on every return to them (at most once a minute), when the signal comes
+  back and every hour, and download it in the background. Someone who has just returned, has not touched
+  anything and has nothing in progress gets it at once by a reload. Otherwise a message offers
+  *Aktualizovat*; a planned route is carried over as a shared link. Nothing happens during a ride.
+  Settings show the version (hash of the entry file) and check by hand.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and
@@ -206,9 +212,17 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   The app scores every candidate by matched infrastructure, distance and climb, and lets you
   compare them. Manual drawing is clearly labelled "nenavigovaná trasa" (not a navigable route).
   You can import a GPX as a starting point, export GPX, and save routes in the browser.
+
+  **Through pump tracks and other spots:** "Vést přes…" in the plan lists the spots of Urban Freeride
+  (pump tracks, dirt, skateparks and the user's own) by the estimated detour, or by the distance from the
+  start when there is nothing else in the plan; the same spots are pins on the map. Stairs, stops and
+  spots from OpenStreetMap are added from their detail (*Přidat do trasy*). A place goes where it adds
+  the least; up to 10 of them. A loop with a start and such places only keeps its chosen length (`via` in
+  `POST /api/route`): the ring is made smaller by what the places take. When they alone fill the length,
+  there is one loop just through them, and the app says when it is longer than wanted.
 - **Share a route link:** "Sdílet odkaz" (Share link) puts the plan into the URL: the points
   (5 decimals ≈ 1 m), their names, ride type, preference, engine, and round trip with its loop
-  length, and the chosen variant (`v`), e.g. `?wp=16.6,49.195;16.612,49.2&n=Start|Cíl&ride=ebike`. It sends the plan, not the
+  length, places on the way (`via`, their indices), and the chosen variant (`v`), e.g. `?wp=16.6,49.195;16.612,49.2&n=Start|Cíl&ride=ebike`. It sends the plan, not the
   geometry: whoever opens the link gets the route recalculated on the current network. Phones open
   the system share sheet; desktops copy the link. Invalid links are ignored, and the parameters are
   removed from the address bar after loading (`packages/shared/src/share-link.ts`).

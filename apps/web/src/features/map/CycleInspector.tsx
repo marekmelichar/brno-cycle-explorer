@@ -1,3 +1,4 @@
+import { AddToRoute } from '../routing/AddToRoute';
 import { PickSpot } from './UrbanHour';
 import type { ReactNode } from 'react';
 import { Box, Button, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
@@ -92,7 +93,7 @@ function GoThere({ name, position }: { name: string; position: [number, number] 
     set({ tab: 'map', cycleDetail: null });
     void goTo({ name, position });
   };
-  return <Button variant="contained" onClick={go} data-testid="spot-go" sx={{ mt: 1 }}>{t('cycle.goThere')}</Button>;
+  return <Button variant="contained" onClick={go} data-testid="spot-go" sx={{ mt: 1, mr: 1 }}>{t('cycle.goThere')}</Button>;
 }
 
 const BUSINESS = new Set(['restaurant', 'cafe', 'pub', 'bike_shop']);
@@ -131,6 +132,7 @@ function Poi({ poi }: { poi: CyclePoiInfo }) {
         {poi.type === 'bike_shop' && <Row label={t('cycle.repair')}>{t(`cycle.repairValue.${poi.repair}`, { defaultValue: poi.repair ?? t('cycle.notInOsm') })}</Row>}
       </Rows>
       {isSpot(poi.type) && !poi.urban?.approximate && !tripOpen && <GoThere name={poi.name ?? type} position={poi.position} />}
+      {!poi.urban?.approximate && <AddToRoute name={poi.name ?? type} position={poi.position} />}
       {poi.urban && !tripOpen && (
         <>
           {poi.type === 'skatepark' && <Typography component="p" variant="caption">{t('urban.access')}</Typography>}

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { PassThrough } from 'node:stream';
-import { LOOP_STREAM, type LoopLine, type RouteCandidate, type RouteRequest } from '@bce/shared';
+import { LOOP_STREAM, MAX_VIA, type LoopLine, type RouteCandidate, type RouteRequest } from '@bce/shared';
 import type { AppDeps } from '../app';
 import { limited } from './limits';
 import { RoutingError } from '../adapters/routing/types';
@@ -22,6 +22,11 @@ const schema = {
       roundTrip: { type: 'boolean' },
       engine: { type: 'string', enum: ['brouter', 'valhalla'] },
       targetDistance: { type: 'number', minimum: 3000, maximum: 150000 },
+      via: {
+        type: 'array',
+        maxItems: MAX_VIA,
+        items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' } },
+      },
     },
   },
 } as const;
@@ -37,7 +42,11 @@ export function registerRoutingRoutes(app: FastifyInstance, { config, routing, n
       reply.status(400);
       return { error: 'Zadejte alespoň start a cíl.', code: 'invalid' };
     }
-    for (const [lon, lat] of req.body.waypoints) {
+    if (req.body.via?.length && !(loop && req.body.waypoints.length === 1)) {
+      reply.status(400);
+      return { error: 'Místa na cestě patří jen k okruhu dané délky z jednoho startu.', code: 'invalid' };
+    }
+    for (const [lon, lat] of [...req.body.waypoints, ...(req.body.via ?? [])]) {
       if (!(lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90)) {
         reply.status(400);
         return { error: 'Neplatné souřadnice bodu trasy.', code: 'invalid' };

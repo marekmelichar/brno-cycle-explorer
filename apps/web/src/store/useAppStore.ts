@@ -10,8 +10,8 @@ import {
   type RouteCandidate,
   type OsmInterval,
   type Stair,
-  RouteTurn } from '@bce/shared';
-import { DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
+  RouteTurn, MAX_VIA, SHARE_MAX_WAYPOINTS } from '@bce/shared';
+import { cheapestInsert, haversine, DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
 import { DEFAULT_PLACES, MAX_PLACES, toFavorites, type MyPlace } from '../services/places';
 import type { Ride } from '../services/ride';
@@ -38,6 +38,8 @@ export interface Waypoint {
   autoName?: boolean;
   /** Placed from the device location ("My location"): a new location replaces it instead of adding a point. */
   fromLocation?: boolean;
+  /** A place to pass (pump track, stairs, pub…): a loop with a start and only such places keeps its chosen length. */
+  spot?: boolean;
 }
 
 /** The route currently analysed and shown on the map. `kind` tells its provenance. */
@@ -211,6 +213,8 @@ interface State {
   toggleCategory: (c: InfraCategory) => void;
   setAllCategories: (v: boolean) => void;
   addWaypoint: (p: LngLat, name?: string) => void;
+  /** Puts a place on the way where it adds the least; nothing without a start or over the limits. */
+  addSpot: (p: LngLat, name: string) => void;
   /** Sets the start to the device location: replaces an earlier location start, otherwise inserts a new first point. Returns its id. */
   setLocationStart: (p: LngLat, name: string) => string;
   moveWaypoint: (id: string, p: LngLat) => void;
@@ -249,6 +253,12 @@ export const newWaypointId = () => `wp-${Date.now().toString(36)}-${wpCounter++}
 type PlanState = Pick<State, 'waypoints' | 'roundTrip' | 'plannerMode' | 'planEdit'>;
 /** Enough points for the router. */
 export const canRoute = (s: Pick<State, 'waypoints' | 'roundTrip'>) => s.waypoints.length >= 2 || (s.roundTrip && s.waypoints.length === 1);
+/** A loop of the chosen length: one start, everything else are only places to pass. */
+export const isLoopPlan = (s: Pick<State, 'waypoints' | 'roundTrip'>) => s.roundTrip && s.waypoints.length > 0 && s.waypoints.slice(1).every((w) => w.spot);
+/** The last point is where the ride ends, not just a place on a loop. */
+export const hasEnd = (s: Pick<State, 'waypoints' | 'roundTrip'>) => s.waypoints.length > 1 && !(s.roundTrip && s.waypoints[s.waypoints.length - 1].spot);
+export const canAddSpot = (s: Pick<State, 'waypoints' | 'plannerMode'>) =>
+  s.plannerMode === 'auto' && s.waypoints.length > 0 && s.waypoints.length < SHARE_MAX_WAYPOINTS && s.waypoints.filter((w) => w.spot).length < MAX_VIA;
 /** The planner shows the points and options instead of the result. */
 /** Colours actually used: only a calculated route knows its streets, any other is coloured by the city records. */
 export const routeColorModeOf = (s: Pick<State, 'routeColorMode' | 'activeRoute'>): RouteColorMode =>
@@ -409,6 +419,19 @@ export const useAppStore = create<State>()(
           // the point that completes the plan ends editing: the next thing to see is the route
           const complete = !canRoute(s) && canRoute({ waypoints, roundTrip: s.roundTrip });
           return { waypoints, candidates: [], selectedCandidateId: null, routeDirty: true, ...(complete ? { planEdit: false } : {}) };
+        }),
+      addSpot: (p, name) =>
+        set((s) => {
+          if (!canAddSpot(s)) return {};
+          const path = s.waypoints.map((w) => w.position);
+          const last = s.waypoints[s.waypoints.length - 1];
+          const { index: best, extra } = cheapestInsert(s.roundTrip ? [...path, path[0]] : path, p);
+          // the end is not set yet: the ride may also go on from the last place
+          const index = !s.roundTrip && last.spot && haversine(last.position, p) < extra ? path.length : best;
+          const waypoints = [...s.waypoints];
+          waypoints.splice(index, 0, { id: newWaypointId(), position: p, name, autoName: false, spot: true });
+          // choosing goes on: the first place must not close the editor
+          return { waypoints, planEdit: isEditingPlan(s), candidates: [], selectedCandidateId: null, routeDirty: true };
         }),
       setLocationStart: (p, name) => {
         const id = newWaypointId();

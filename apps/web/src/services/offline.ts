@@ -3,6 +3,7 @@ import { useNotify } from '../components/Notifier';
 import { useI18n } from '../i18n';
 import { useAppStore } from '../store/useAppStore';
 import { getMapHandle } from './mapHandle';
+import { watchUpdates } from './update';
 
 /**
  * On the first visit the map is on the screen before the service worker starts, so nothing of it
@@ -23,7 +24,7 @@ export function registerOffline() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   if (!navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', storeFirstVisit, { once: true });
   // after the map: storing the files must not slow down the first start
-  window.addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('/sw.js').catch(() => undefined), 3000));
+  window.addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('/sw.js').then(watchUpdates).catch(() => undefined), 3000));
 }
 
 /** Says once that the signal is gone and what still works; not during a ride, where it comes and goes. */

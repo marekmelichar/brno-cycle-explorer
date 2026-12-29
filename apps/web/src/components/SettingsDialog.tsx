@@ -9,6 +9,7 @@ import { AppSettings } from './AppSettings';
 import { BackupSection } from './BackupSection';
 import { MapLookSettings } from './MapLookSettings';
 import { useNotify } from './Notifier';
+import { UpdateSettings } from './UpdateNotice';
 import { setLang, useI18n } from '../i18n';
 
 const FIELDS: Array<{ key: keyof MatchOptions; label: string; help: string; min: number; max: number; step: number; unit: string }> = [
@@ -54,6 +55,7 @@ export function SettingsDialog() {
           <MenuItem value="en">English</MenuItem>
         </TextField>
         <AppSettings />
+        <UpdateSettings />
         <BackupSection />
         <Button fullWidth onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} aria-controls="settings-advanced" endIcon={advanced ? <ExpandLessIcon /> : <ExpandMoreIcon />} data-testid="settings-advanced-toggle" sx={{ minHeight: 48, px: 0, justifyContent: 'space-between' }}>
           {t('settings.advanced')}
