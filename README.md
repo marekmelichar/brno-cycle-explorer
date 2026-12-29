@@ -118,6 +118,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   New routes, search, weather, traffic and the OSM cycling overlay need a connection. Positions,
   routes and searches are never stored by it. The page always comes from the network first, so a
   reload shows the current version. It runs only in the built app, not in `npm run dev`.
+- **Updates without closing the app** (`apps/web/src/services/update.ts`): the web and the app on the home
+  screen look for a new version on every return to them (at most once a minute), when the signal comes
+  back and every hour, and download it in the background. Someone who has just returned, has not touched
+  anything and has nothing in progress gets it at once by a reload. Otherwise a message offers
+  *Aktualizovat*; a planned route is carried over as a shared link. Nothing happens during a ride.
+  Settings show the version (hash of the entry file) and check by hand.
 - **Official Brno data**: the backend downloads all records. It reads the layer metadata, then
   every ObjectId, then the features as GeoJSON in WGS84 (`outSR=4326`). Downloads go in ID
   batches no bigger than `maxRecordCount`. A batch that is truncated or partial is split and

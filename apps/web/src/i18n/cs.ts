@@ -51,6 +51,18 @@ export const cs = {
     rating: "Odhad za sucha", area: "Jen okolí, obtížnost neznámá",
     guide: "Odhad za sucha od 1 (lehké vlny) do 5 (náročné skoky). Ověř stav a pravidla pro e‑bike na místě.",
   },
+  update: {
+    ready: "Je připravená nová verze aplikace.",
+    apply: "Aktualizovat",
+    applyLong: "Aktualizovat na novou verzi",
+    planStays: "Naplánovaná trasa zůstane, jen se znovu přepočítá.",
+    workLost: "Rozdělaná práce se neuloží (otevřený soubor, náčrt, vybrané spoty nebo vyplněný text). Nejdřív ji dokončete.",
+    check: "Zkontrolovat aktualizace",
+    checking: "Kontroluji…",
+    current: "Máte nejnovější verzi.",
+    failed: "Aktualizaci se nepodařilo zkontrolovat. Zkuste to znovu, až budete online.",
+    version: "Verze {{version}}",
+  },
   via: {
     title: "Vést přes pumptrack nebo jiný spot",
     titleChosen: "Vést přes spoty ({{n}})",

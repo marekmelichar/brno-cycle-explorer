@@ -53,6 +53,18 @@ export const en: Messages = {
     rating: "Dry difficulty estimate", area: "Area only, difficulty unknown",
     guide: "Dry estimates from 1 (easy rollers) to 5 (advanced jumps). Check conditions and e-bike rules on site.",
   },
+  update: {
+    ready: "A new version of the app is ready.",
+    apply: "Update",
+    applyLong: "Update to the new version",
+    planStays: "The planned route stays, it is only calculated again.",
+    workLost: "Work in progress will not be kept (an open file, a sketch, chosen spots or text in a field). Finish it first.",
+    check: "Check for updates",
+    checking: "Checking…",
+    current: "You have the latest version.",
+    failed: "Could not check for updates. Try again when you are online.",
+    version: "Version {{version}}",
+  },
   via: {
     title: "Go through a pump track or another spot",
     titleChosen: "Go through spots ({{n}})",
