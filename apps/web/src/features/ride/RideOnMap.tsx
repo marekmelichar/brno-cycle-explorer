@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ButtonBase } from '@mui/material';
 import SaverIcon from '@mui/icons-material/BatterySaverOutlined';
 import CloseIcon from '@mui/icons-material/Close';
@@ -10,11 +10,14 @@ import { endRide, useRiding } from '../../hooks/useRide';
 import { useNotify } from '../../components/Notifier';
 import { canSpeak, speak, stopSpeech } from '../../services/rideVoice';
 import { useI18n } from '../../i18n';
+import { cameraMoves } from '../../services/ride';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, fromTop } from '../../theme';
 
 const ZOOM = 16.5;
 const PITCH = 40;
+/** Sharpness of the map with the battery saver on: enough for a glance, far fewer points to draw. */
+const SAVER_PIXEL_RATIO = 1.5;
 
 const button = {
   position: 'absolute', top: fromTop(12), zIndex: 3, height: 56, gap: 1, fontFamily: FONT, fontWeight: 600, fontSize: 18, borderRadius: '2px',
@@ -63,6 +66,23 @@ function Rider({ map }: { map: MlMap }) {
   const dark = useAppStore((s) => s.rideDark);
   const saver = useAppStore((s) => s.rideSaver);
   useEffect(() => {
+    const full = map.getPixelRatio();
+    if (!saver || full <= SAVER_PIXEL_RATIO) return;
+    map.setPixelRatio(SAVER_PIXEL_RATIO);
+    return () => map.setPixelRatio(full);
+  }, [map, saver]);
+  /** Height of the panel over the map (phones): the rider stays above it when it opens. */
+  const [panel, setPanel] = useState(0);
+  useEffect(() => {
+    const sheet = document.querySelector('[data-testid="ride-sheet"]');
+    if (!sheet) return;
+    const ro = new ResizeObserver(() => setPanel(Math.round(sheet.getBoundingClientRect().height)));
+    ro.observe(sheet);
+    return () => ro.disconnect();
+  }, []);
+  /** Where the map was sent last, and with what around it. */
+  const sent = useRef<{ p: [number, number]; bearing: number; view: string } | null>(null);
+  useEffect(() => {
     if (!fix) return;
     if (!marker.current) {
       const el = document.createElement('div');
@@ -72,12 +92,16 @@ function Rider({ map }: { map: MlMap }) {
       marker.current = new maplibregl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat(fix.p).addTo(map);
     }
     marker.current.setLngLat(fix.p).setRotation(bearing);
+    if (!follow) sent.current = null;
     if (!follow || dark || pinching.current) return;
     // low in the free part of the map: more of the way ahead is visible
     const h = map.getContainer().clientHeight;
-    const panel = document.querySelector('[data-testid="ride-sheet"]')?.getBoundingClientRect().height ?? 0;
-    map.easeTo({ center: fix.p, bearing, pitch: PITCH, zoom: zoomTo.current, offset: [0, (h - panel) * 0.68 - h / 2], duration: 900, easing: (x) => x });
-  }, [map, fix, bearing, follow, dark]);
+    const view = `${panel}|${h}|${zoomTo.current}`;
+    if (sent.current?.view === view && !cameraMoves(sent.current, { p: fix.p, bearing })) return;
+    sent.current = { p: fix.p, bearing, view };
+    // a smooth move draws the map all the time, the saver draws it once for a position
+    map.easeTo({ animate: !saver, center: fix.p, bearing, pitch: PITCH, zoom: zoomTo.current, offset: [0, (h - panel) * 0.68 - h / 2], duration: 900, easing: (x) => x });
+  }, [map, fix, bearing, follow, dark, saver, panel]);
 
   return (
     <>

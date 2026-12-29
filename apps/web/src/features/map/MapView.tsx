@@ -149,6 +149,7 @@ export function MapView() {
   const adding = useAppStore(isAddingPoints);
   const tripOpen = useTripOpen();
   const riding = useRiding();
+  const saving = useAppStore((s) => !!s.ride && s.rideSaver);
   const stairsView = useStairs();
   const selectedStairId = useAppStore((s) => s.selectedStairId);
   const stepsLabel = useStepsLabel();
@@ -263,8 +264,9 @@ export function MapView() {
     // the route stays in its infrastructure colours rather than disappearing).
     const mode = routeColorModeOf(s);
     // The route screen draws one plain line, like its profile, unless slope or noise was chosen.
+    // A ride keeps the colours of the plan.
     const infraMode = mode === 'cars' || mode === 'smart';
-    const simple = mode === 'simple' || (infraMode && s.tripOpen && !!s.activeRoute);
+    const simple = mode === 'simple' || (infraMode && s.tripOpen && !s.ride && !!s.activeRoute);
     const classOn = !simple && mode !== 'smart' && !!map.getSource('bce-route-class') && overlayRef.current.routeClasses.features.length > 0;
     map.setLayoutProperty('bce-route-matched', 'visibility', classOn ? 'none' : 'visible');
     map.setLayoutProperty('bce-route-unmatched', 'visibility', classOn ? 'none' : 'visible');
@@ -310,12 +312,14 @@ export function MapView() {
     const map = mapRef.current;
     if (!map || !map.getLayer(HILLSHADE_LAYER)) return;
     const s = useAppStore.getState();
-    map.setLayoutProperty(HILLSHADE_LAYER, 'visibility', s.hillshade || s.terrain3d ? 'visible' : 'none');
+    const saving = !!s.ride && s.rideSaver; // the relief is the most expensive part of the map
+    map.setLayoutProperty(HILLSHADE_LAYER, 'visibility', (s.hillshade || s.terrain3d) && !saving ? 'visible' : 'none');
     const on = !!map.getTerrain();
-    if (s.terrain3d && !on) {
+    const want = s.terrain3d && !saving;
+    if (want && !on) {
       map.setTerrain(terrainSpec());
       if (animate && map.getPitch() < 30) map.easeTo({ pitch: TERRAIN_PITCH, duration: 900 });
-    } else if (!s.terrain3d && on) {
+    } else if (!want && on) {
       map.setTerrain(null);
       if (animate) map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
     }
@@ -518,8 +522,8 @@ export function MapView() {
   const hasRoute = !!analysis?.sections.length;
   useEffect(updateFocus, [selectedFeatureId, mapReady, infra, updateFocus]);
   useEffect(() => {
-    if (mapReady) applyTerrainState(true);
-  }, [hillshade, terrain3d, mapReady, applyTerrainState]);
+    if (mapReady) applyTerrainState(!useAppStore.getState().ride); // the ride moves the map itself
+  }, [hillshade, terrain3d, saving, mapReady, applyTerrainState]);
 
   // ---------- waypoint markers (draggable) ----------
   useEffect(() => {

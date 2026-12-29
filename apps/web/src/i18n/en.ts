@@ -185,6 +185,7 @@ export const en: Messages = {
     off: "You are off the route. The numbers are for the last place on it.",
     reroute: "Recalculate from here",
     rerouting: "Finding a way from here…",
+    details: "Ride details",
     now: "Now",
     then: "then",
     turn: {

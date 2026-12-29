@@ -19,7 +19,7 @@ export interface Fix {
 
 export type RideSignal = 'waiting' | 'ok' | 'weak' | 'lost' | 'denied' | 'unavailable';
 
-/** A ride in progress; the position leaves the device only as the start of a recalculation the rider asks for. */
+/** A ride in progress; the position leaves the device only as the start of a recalculated route. */
 export interface Ride {
   /** Where to return: the route screen, or the planner. */
   fromTrip: boolean;
@@ -66,6 +66,30 @@ export function remaining(trip: { points: RidePoint[]; distance: number; gain: n
   const gain = trip.gain === null || left.gain === null ? null : all ? trip.gain * Math.min(1, left.gain / all) : 0;
   return { distance, gain, finished: d !== null && distance <= FINISH_M };
 }
+
+/** Off the route for this long before anything happens: a crossing or a bad fix is not a mistake. */
+export const OFF_ROUTE_MS = 8000;
+const REROUTE_EVERY_MS = 30_000;
+/** After a new route it takes this much of a move to ask for another one: a rider on a break does not. */
+const REROUTE_MOVED_M = 50;
+
+/** The last recalculation; ok = its route was used. */
+export interface RerouteTry {
+  at: number;
+  p: LngLat;
+  ok: boolean;
+}
+
+/** Whether the rider left a route that can be recalculated. Before reaching the planned route nothing is wrong: they are on the way to it. */
+export const leftRoute = (ride: Ride, finished: boolean) => ride.signal === 'ok' && !ride.onRoute && !finished && (ride.d !== null || ride.planned !== null);
+
+/** Whether to recalculate now without being asked. */
+export const rerouteDue = (s: { offMs: number; now: number; p: LngLat; last: RerouteTry | null }) =>
+  s.offMs >= OFF_ROUTE_MS && (!s.last || (s.now - s.last.at >= REROUTE_EVERY_MS && (!s.last.ok || haversine(s.last.p, s.p) >= REROUTE_MOVED_M)));
+
+/** Whether the map has to follow; standing still or the noise of the GPS is no reason to draw it again. */
+export const cameraMoves = (from: { p: LngLat; bearing: number }, to: { p: LngLat; bearing: number }) =>
+  haversine(from.p, to.p) >= 3 || Math.abs(((to.bearing - from.bearing + 540) % 360) - 180) >= 5;
 
 /** The black screen comes this long after the last touch. */
 export const SAVER_AWAKE_MS = 12_000;

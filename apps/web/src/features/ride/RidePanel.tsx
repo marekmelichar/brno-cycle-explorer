@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, IconButton, Typography, useMediaQuery } from '@mui/material';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RouteIcon from '@mui/icons-material/AltRoute';
 import type { TFunction } from 'i18next';
 import { useRideTracking, useWakeLock, endRide } from '../../hooks/useRide';
@@ -55,6 +57,8 @@ function RideProfile({ trip, d }: { trip: Trip; d: number | null }) {
   );
 }
 
+const metres = (m: number) => (m < 975 ? `${roundMetres(m)} m` : fmtKm(m));
+
 /** The next turn: which way, how far and into which street. */
 function NextTurn({ nav }: { nav: Navigation }) {
   const { t } = useI18n();
@@ -63,7 +67,7 @@ function NextTurn({ nav }: { nav: Navigation }) {
     <Box data-testid="ride-turn" sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
       <TurnIcon turn={turn} size={84} label={t(`ride.turn.${turn.kind}`, { n: turn.exit })} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Box data-testid="ride-turn-distance" sx={{ ...HEAD, fontSize: 'clamp(48px, 17vw, 68px)', lineHeight: 0.95, whiteSpace: 'nowrap' }}>{distance < 15 ? t('ride.now') : distance < 975 ? `${roundMetres(distance)} m` : fmtKm(distance)}</Box>
+        <Box data-testid="ride-turn-distance" sx={{ ...HEAD, fontSize: 'clamp(48px, 17vw, 68px)', lineHeight: 0.95, whiteSpace: 'nowrap' }}>{distance < 15 ? t('ride.now') : metres(distance)}</Box>
         {way && <Box data-testid="ride-turn-way" sx={{ fontSize: 22, fontWeight: 700, lineHeight: 1.15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{way}</Box>}
       </Box>
       {then && (
@@ -72,6 +76,39 @@ function NextTurn({ nav }: { nav: Navigation }) {
           <TurnIcon turn={then} size={40} label={t(`ride.turn.${then.kind}`, { n: then.exit })} />
         </Box>
       )}
+    </Box>
+  );
+}
+
+/** Phones: the turn and what is left in one row, the rest of the screen is the map. */
+function CompactRow({ next, to, distance }: { next: Navigation | null; to: string; distance: number }) {
+  const { t } = useI18n();
+  const time = `~${fmtDuration(rideTime(distance))}`;
+  if (!next)
+    return (
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
+        <Typography component="h1" color="text.secondary" noWrap sx={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 600 }}>{to}</Typography>
+        <Box data-testid="ride-left" sx={{ ...HEAD, fontSize: 40, whiteSpace: 'nowrap' }}>{fmtKm(distance)}</Box>
+        <Box data-testid="ride-time" sx={{ ...HEAD, fontSize: 24, whiteSpace: 'nowrap' }}>{time}</Box>
+      </Box>
+    );
+  const { turn, then, way } = next;
+  return (
+    <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Box data-testid="ride-turn" sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <TurnIcon turn={turn} size={60} label={t(`ride.turn.${turn.kind}`, { n: turn.exit })} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box data-testid="ride-turn-distance" sx={{ ...HEAD, fontSize: 40, whiteSpace: 'nowrap' }}>{next.distance < 15 ? t('ride.now') : metres(next.distance)}</Box>
+            {then && <Box data-testid="ride-turn-then"><TurnIcon turn={then} size={30} label={`${t('ride.then')} ${t(`ride.turn.${then.kind}`, { n: then.exit })}`} /></Box>}
+          </Box>
+          {way && <Typography noWrap data-testid="ride-turn-way" sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{way}</Typography>}
+        </Box>
+      </Box>
+      <Box role="group" aria-label={to} sx={{ textAlign: 'right' }}>
+        <Box data-testid="ride-left" sx={{ ...HEAD, fontSize: 24, whiteSpace: 'nowrap' }}>{fmtKm(distance)}</Box>
+        <Box data-testid="ride-time" sx={{ ...HEAD, mt: 0.5, fontSize: 20, color: 'text.secondary', whiteSpace: 'nowrap' }}>{time}</Box>
+      </Box>
     </Box>
   );
 }
@@ -93,6 +130,8 @@ export function RidePanel() {
   const waypoints = useAppStore((s) => s.waypoints);
   const places = useAppStore((s) => s.places);
   const [attempt, setAttempt] = useState(0);
+  const [open, setOpen] = useState(false);
+  const phone = useMediaQuery('(max-width:899px)'); // wider screens have it in the side panel
   const box = useRef<HTMLDivElement>(null);
   useRideTracking(trip, attempt);
   useWakeLock();
@@ -114,33 +153,46 @@ export function RidePanel() {
   const dest = trip.route.kind === 'gpx' ? null : routeDestination(places, waypoints);
   const kind = dest && dest.name === null ? dest.kind : 'other';
   const canReroute = ride.signal === 'ok' && !ride.onRoute && trip.route.kind === 'calculated';
+  const to = t(`ride.to.${kind}`);
+  const compact = phone && !open && !finished;
+  const toggle = phone && !finished && (
+    <IconButton onClick={() => setOpen(!open)} aria-expanded={open} aria-label={t('ride.details')} data-testid="ride-details" sx={{ width: 48, height: 48, color: 'text.primary', flexShrink: 0, ...(open ? { position: 'absolute', top: 4, right: 4 } : { mr: -1 }) }}>
+      {open ? <ExpandMoreIcon /> : <ExpandLessIcon />}
+    </IconButton>
+  );
   const retry = ride.signal === 'denied' || ride.signal === 'unavailable';
   return (
-    <Box ref={box} data-testid="ride-panel" sx={{ px: 2.5, pt: 2, pb: 2.5 }}>
+    <Box ref={box} data-testid="ride-panel" sx={{ position: 'relative', ...(compact ? { px: 2, py: 1.25 } : { px: 2.5, pt: open && phone && !finished ? 6 : 2, pb: 2.5 }) }}>
       <RideSaver next={next} left={left.distance} problem={ride.signal !== 'ok' || !ride.onRoute} finished={finished} />
-      {next && !finished && <NextTurn nav={next} />}
-      {finished ? (
+      {compact ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <CompactRow next={next} to={to} distance={left.distance} />
+          {toggle}
+        </Box>
+      ) : toggle}
+      {next && !finished && !compact && <NextTurn nav={next} />}
+      {compact ? null : finished ? (
         <Typography component="h1" data-testid="ride-finished" sx={{ ...HEAD, fontSize: 64 }}>{t('ride.finished')}</Typography>
       ) : hasTurns ? (
         // the turn is the headline; what is left fits one line under it
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, ...(next ? { mt: 1.5, pt: 1.25, borderTop: '1.5px solid', borderColor: 'divider' } : {}) }}>
-          <Typography component="h1" color="text.secondary" sx={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.2 }}>{t(`ride.to.${kind}`)}</Typography>
+          <Typography component="h1" color="text.secondary" sx={{ flex: 1, minWidth: 0, fontSize: 18, fontWeight: 600, lineHeight: 1.2 }}>{to}</Typography>
           <Box data-testid="ride-left" sx={{ ...HEAD, fontSize: 34, whiteSpace: 'nowrap' }}>{fmtKm(left.distance)}</Box>
           <Box data-testid="ride-time" sx={{ ...HEAD, fontSize: 34, whiteSpace: 'nowrap' }}>~{fmtDuration(rideTime(left.distance))}</Box>
         </Box>
       ) : (
         <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 2 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography component="h1" color="text.secondary" sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.2 }}>{t(`ride.to.${kind}`)}</Typography>
+            <Typography component="h1" color="text.secondary" sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.2 }}>{to}</Typography>
             <Box data-testid="ride-left" sx={{ ...HEAD, fontSize: 'clamp(64px, 24vw, 96px)', lineHeight: 0.92, whiteSpace: 'nowrap' }}>{fmtKm(left.distance)}</Box>
           </Box>
           <Box data-testid="ride-time" sx={{ ...HEAD, fontSize: 44, lineHeight: 1.1, whiteSpace: 'nowrap' }}>~{fmtDuration(rideTime(left.distance))}</Box>
         </Box>
       )}
-      <RideProfile trip={trip} d={ride.d} />
-      <Typography role="status" data-testid="ride-status" sx={{ mt: 1.25, fontSize: 20, lineHeight: 1.25, fontWeight: 700, ...(status.problem ? { pl: 1.25, borderLeft: '5px solid', borderColor: 'secondary.main' } : {}) }}>{status.text}</Typography>
+      {!compact && <RideProfile trip={trip} d={ride.d} />}
+      {(!compact || status.problem || ride.signal === 'waiting') && <Typography role="status" data-testid="ride-status" sx={{ mt: compact ? 1 : 1.25, fontSize: compact ? 17 : 20, lineHeight: 1.25, fontWeight: 700, ...(status.problem ? { pl: 1.25, borderLeft: '5px solid', borderColor: 'secondary.main' } : {}) }}>{status.text}</Typography>}
       {canReroute && (
-        <Button variant="contained" fullWidth startIcon={<RouteIcon />} disabled={rerouting} onClick={reroute} data-testid="ride-reroute" sx={{ ...HEAD, mt: 1.5, minHeight: 60, fontSize: 26 }}>
+        <Button variant="contained" fullWidth startIcon={<RouteIcon />} disabled={rerouting} onClick={reroute} data-testid="ride-reroute" sx={{ ...HEAD, mt: compact ? 1 : 1.5, minHeight: compact ? 52 : 60, fontSize: compact ? 22 : 26 }}>
           {t(rerouting ? 'ride.rerouting' : 'ride.reroute')}
         </Button>
       )}

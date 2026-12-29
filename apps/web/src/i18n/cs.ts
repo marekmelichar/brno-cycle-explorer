@@ -183,6 +183,7 @@ export const cs = {
     off: "Jsi mimo trasu. Čísla platí pro poslední místo na trase.",
     reroute: "Přepočítat odsud",
     rerouting: "Počítám cestu odsud…",
+    details: "Podrobnosti jízdy",
     now: "Teď",
     then: "a hned",
     turn: {
