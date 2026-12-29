@@ -109,6 +109,12 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   while standing or before the route is reached for the first time); *Přepočítat odsud* does it at once.
   The plan returns when the ride ends. GPX files,
   sketches, Valhalla routes and routes saved earlier have no turns and show only what is left.
+- **My rides** (*Moje jízdy* on the first screen): a ride records the real way, not the plan. When it ends, a
+  summary shows the kilometres, time without stops, average speed, climbing (from the terrain model) and the
+  way on the map; the diary keeps all rides, with a name to change and an export to GPX with times. Rides are
+  only in this browser (IndexedDB, `apps/web/src/services/rideLog.ts`), not in the backup file. A recording
+  is stored every 10 seconds, so a closed page loses hardly anything. Parts ridden with the display off are
+  missing and are not guessed; rides under 200 m are not kept.
 - **Battery saver screen** (the battery button of a ride): between turns the screen goes black and shows
   only the next turn and what is left; the map rests. It lights up 200 m before a turn, on a lasting
   problem and after a touch. While it is on, the lit map saves too: no relief or 3D, fewer pixels and one

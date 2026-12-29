@@ -13,6 +13,7 @@ import { startRide, useCanRide } from '../../hooks/useRide';
 import { useTrip, type Trip } from '../../hooks/useTrip';
 import { PanelHeader } from '../../components/PanelHeader';
 import { useI18n } from '../../i18n';
+import { tripTitle } from '../../services/tripTitle';
 import { fmtDuration, fmtInt, fmtKm } from '../../services/format';
 import { shortName } from '../../services/places';
 import { surfaceAt, surfaceLengths, openingHoursText, type TripPlaceType } from '../../services/tripTiles';
@@ -23,12 +24,6 @@ import { PLATE, PLATE_INK, TripProfile } from './TripProfile';
 const HEAD = { fontFamily: FONT_HEAD, fontWeight: 800, lineHeight: 1 } as const;
 
 /** Own name of a saved or imported route; a planned one is called by where it starts and ends. */
-export function tripTitle(route: ActiveRoute, waypoints: Waypoint[], t: TFunction): string {
-  if (route.kind !== 'calculated' || route.name !== t('planner.plannedName') || !waypoints.length) return route.name;
-  const [a, b] = [shortName(waypoints[0].name), shortName(waypoints[waypoints.length - 1].name)];
-  return waypoints.length === 1 || a === b ? t('trip.loop', { name: a }) : `${a} – ${b}`;
-}
-
 function Stat({ value, label }: { value: ReactNode; label: string }) {
   return (
     <Box>

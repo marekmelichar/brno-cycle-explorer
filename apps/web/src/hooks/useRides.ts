@@ -1,0 +1,74 @@
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { elevationStats, samplePoints, smoothElevations, trackLines, type Track } from '@bce/geo';
+import type { TerrainConfig } from '@bce/shared';
+import { createElevationSampler } from '../services/dem';
+import { queryClient } from '../services/queryClient';
+import { rideDb, type FullRide, type RideLog } from '../services/rideDb';
+import { rescueRides } from '../services/rideLog';
+import { useAppStore } from '../store/useAppStore';
+import { useAppConfig } from './data';
+
+const LIST = ['rides'];
+const one = (id: string | null) => ['ride', id];
+
+/** The diary, the latest ride first. */
+export function useRides() {
+  return useQuery({
+    queryKey: LIST,
+    retry: false,
+    queryFn: async () => {
+      await rescueRides();
+      return (await rideDb.list()).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+    },
+  });
+}
+
+/** The ride opened from the diary. */
+export function useOpenRide() {
+  const id = useAppStore((s) => (s.tab === 'rides' ? s.rideOpen : null));
+  return useQuery({ queryKey: one(id), enabled: id !== null, staleTime: Infinity, retry: false, queryFn: () => rideDb.get(id!) });
+}
+
+/** Shown at once, even before (or without) being stored. */
+export function showRide(ride: FullRide) {
+  queryClient.setQueryData(one(ride.id), ride);
+}
+export const refreshRides = () => queryClient.invalidateQueries({ queryKey: LIST });
+
+export async function changeRide(id: string, part: Partial<Pick<RideLog, 'name' | 'gain'>>) {
+  await rideDb.change(id, part);
+  queryClient.setQueryData<FullRide | null>(one(id), (r) => r && { ...r, ...part });
+  await refreshRides();
+}
+export async function removeRide(id: string) {
+  await rideDb.remove(id);
+  useAppStore.getState().set({ rideOpen: null });
+  queryClient.removeQueries({ queryKey: one(id) });
+  await refreshRides();
+}
+
+/** Climbing by the terrain model, the same as of a sketched route: heights from the GPS of a phone are off by tens of metres. */
+async function trackGain(terrain: TerrainConfig, track: Track): Promise<number | null> {
+  const points = samplePoints(trackLines(track), 25);
+  if (points.length < 2) return null;
+  const { elevationAt } = await createElevationSampler(terrain, [points.map((x) => x.p)]);
+  const high = points.map((x) => ({ ...x, e: elevationAt(x.p) }));
+  if (high.filter((x) => x.e !== null).length < high.length * 0.9) return null;
+  return elevationStats(smoothElevations(high).map((x) => x.e))?.gain ?? null;
+}
+
+/** Fills in the climbing of the opened ride, now or on another visit when there is a signal. */
+export function useRideGain(ride: FullRide) {
+  const terrain = useAppConfig().data?.terrain ?? null;
+  const { data } = useQuery({
+    queryKey: ['ride-gain', ride.id],
+    enabled: ride.gain === null && !!terrain,
+    retry: 1,
+    queryFn: () => trackGain(terrain!, ride.track),
+  });
+  useEffect(() => {
+    if (ride.gain === null && data != null) changeRide(ride.id, { gain: data }).catch(() => undefined);
+  }, [ride.id, ride.gain, data]);
+  return ride.gain ?? data ?? null;
+}

@@ -18,7 +18,7 @@ import type { Ride } from '../services/ride';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
 /** map = "where to" (home), planner = the route, menu = map and tools; the rest are tools opened from the menu. */
-export type SidebarTab = 'map' | 'planner' | 'menu' | 'gpx' | 'stairs';
+export type SidebarTab = 'map' | 'planner' | 'menu' | 'gpx' | 'stairs' | 'rides';
 
 export interface StairFilters {
   minSteps: number;
@@ -141,6 +141,8 @@ interface State {
   tripAt: number | null;
   /** A ride in progress over the route screen; null when not riding. */
   ride: Ride | null;
+  /** The ride opened in the diary (tab rides); null = the list. */
+  rideOpen: string | null;
   /** Turns are announced aloud. */
   rideVoice: boolean;
   /** Black screen between turns. */
@@ -359,6 +361,7 @@ export const useAppStore = create<State>()(
       tripOpen: false,
       tripAt: null,
       ride: null,
+      rideOpen: null,
       rideVoice: true,
       rideSaver: false,
       rideDark: false,
@@ -403,6 +406,7 @@ export const useAppStore = create<State>()(
       openMenu: () => set((s) => (s.tab === 'menu' ? {} : { tab: 'menu', menuFrom: { tab: s.tab, trip: s.tripOpen }, tripOpen: false, sheet: 'half' })),
       back: () =>
         set((s) => {
+          if (s.tab === 'rides') return s.rideOpen ? { rideOpen: null } : { tab: 'map' };
           if (s.tab === 'planner') return { tab: 'map', planEdit: false };
           if (s.tab === 'menu') return { tab: s.menuFrom.tab, tripOpen: s.menuFrom.trip && !!s.activeRoute };
           // from a tool to the menu; the menu must not lead back to the same tool

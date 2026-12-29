@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useMediaQuery } from '@mui/material';
 import { advanceRide, forgetRide, newRide, readStoredRide, storeRide, type RideSignal } from '../services/ride';
+import { finishRecording, recordFix, resumeRecording, startRecording } from '../services/rideLog';
+import { tripTitle } from '../services/tripTitle';
+import i18n from '../i18n';
+import { notify } from '../components/Notifier';
+import { refreshRides, showRide } from './useRides';
 import { unlockSpeech } from '../services/rideVoice';
 import { linesBounds } from '../services/geometry';
 import { useAppStore } from '../store/useAppStore';
@@ -28,7 +33,9 @@ export function useRideTracking(trip: Trip | null, attempt: number) {
     const id = navigator.geolocation.watchPosition(
       ({ coords }) => {
         const s = useAppStore.getState();
-        if (!s.ride || !points.current) return;
+        if (!s.ride) return;
+        recordFix([coords.longitude, coords.latitude], coords.accuracy);
+        if (!points.current) return;
         const ride = advanceRide(s.ride, points.current, { p: [coords.longitude, coords.latitude], accuracy: coords.accuracy, heading: coords.heading, speed: coords.speed });
         set({ ride });
         if (s.activeRoute && Date.now() - saved.current > 10_000) {
@@ -72,6 +79,7 @@ export function startRide() {
   const s = useAppStore.getState();
   if (!s.activeRoute) return;
   if (s.rideVoice) unlockSpeech();
+  startRecording(tripTitle(s.activeRoute, s.waypoints, i18n.t));
   s.set({ ride: newRide(s.tripOpen), tripOpen: true, tripAt: null, selectedSectionId: null, selectedFeatureId: null, cycleDetail: null });
   storeRide({ route: s.activeRoute, waypoints: s.waypoints, d: null });
 }
@@ -80,6 +88,14 @@ export function endRide() {
   const s = useAppStore.getState();
   forgetRide();
   const route = s.ride?.planned ?? s.activeRoute;
+  const done = finishRecording();
+  if (done) {
+    // what was ridden, instead of the plan; that waits on the first screen
+    showRide(done.ride);
+    done.saved.then(refreshRides, () => notify(i18n.t('rides.notSaved'), 'error'));
+    s.set({ ride: null, activeRoute: route, tripOpen: false, tab: 'rides', rideOpen: done.ride.id, sheet: 'half' });
+    return;
+  }
   s.set({ ride: null, activeRoute: route, tripOpen: !!s.ride?.fromTrip, sheet: 'half' });
   const b = route && linesBounds(route.lines);
   if (b) s.fitTo(b);
@@ -94,6 +110,8 @@ export function useRideRecovery() {
     const r = readStoredRide();
     // a shared link opened in the same tab is a new plan
     if (!r || useAppStore.getState().waypoints.length) return;
+    if (r.log) resumeRecording(r.log);
+    else startRecording(tripTitle(r.route, r.waypoints, i18n.t));
     useAppStore.getState().set({ tab: 'planner', activeRoute: r.route, waypoints: r.waypoints, routeDirty: false, tripOpen: true, ride: newRide(true, r.d, { targets: r.targets ?? null, planned: r.planned ?? null }) });
   }, []);
 }

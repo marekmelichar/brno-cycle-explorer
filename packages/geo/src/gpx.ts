@@ -227,7 +227,8 @@ function esc(s: string): string {
 export interface GpxExportInput {
   name: string;
   description?: string;
-  segments: Array<Array<{ lon: number; lat: number; ele?: number | null }>>;
+  /** time: ISO, only for a recorded ride */
+  segments: Array<Array<{ lon: number; lat: number; ele?: number | null; time?: string }>>;
   waypoints?: Array<{ name: string; lon: number; lat: number }>;
   /** Export as <rte> instead of <trk> */
   asRoute?: boolean;
@@ -249,10 +250,12 @@ export function buildGpx(input: GpxExportInput): string {
   for (const w of input.waypoints ?? []) {
     lines.push(`  <wpt lat="${f(w.lat)}" lon="${f(w.lon)}"><name>${esc(w.name)}</name></wpt>`);
   }
-  const pt = (tag: string, p: { lon: number; lat: number; ele?: number | null }, indent: string) =>
-    p.ele !== undefined && p.ele !== null && Number.isFinite(p.ele)
-      ? `${indent}<${tag} lat="${f(p.lat)}" lon="${f(p.lon)}"><ele>${p.ele.toFixed(1)}</ele></${tag}>`
-      : `${indent}<${tag} lat="${f(p.lat)}" lon="${f(p.lon)}"/>`;
+  const pt = (tag: string, p: { lon: number; lat: number; ele?: number | null; time?: string }, indent: string) => {
+    const ele = p.ele !== undefined && p.ele !== null && Number.isFinite(p.ele) ? `<ele>${p.ele.toFixed(1)}</ele>` : '';
+    const inner = ele + (p.time ? `<time>${esc(p.time)}</time>` : '');
+    const open = `${indent}<${tag} lat="${f(p.lat)}" lon="${f(p.lon)}"`;
+    return inner ? `${open}>${inner}</${tag}>` : `${open}/>`;
+  };
   if (input.asRoute) {
     lines.push('  <rte>');
     lines.push(`    <name>${esc(input.name)}</name>`);

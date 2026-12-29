@@ -4,12 +4,14 @@ import AddIcon from '@mui/icons-material/Add';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import DiaryIcon from '@mui/icons-material/HistoryEdu';
 import EditIcon from '@mui/icons-material/Edit';
 import RouteIcon from '@mui/icons-material/Route';
 import { elevationStats, haversine, lineLength } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 import { SearchBox } from '../../components/SearchBox';
 import { currentPosition, useRoutePlanner } from '../../hooks/routePlanner';
+import { useRides } from '../../hooks/useRides';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtKm } from '../../services/format';
 import { ARRIVED_M, MAX_PLACES, estimateRide, profilePath, rideTime, routeDestination, type MyPlace, type PlaceKind } from '../../services/places';
@@ -252,6 +254,25 @@ function OtherSaved() {
   );
 }
 
+/** The way to the diary, with what is in it. */
+function MyRides() {
+  const { t } = useI18n();
+  const set = useAppStore((s) => s.set);
+  const { data: rides } = useRides();
+  return (
+    <ButtonBase
+      onClick={() => set({ tab: 'rides', tripOpen: false, rideOpen: null })}
+      data-testid="my-rides"
+      sx={{ ...HEAD, fontSize: 24, display: 'flex', width: '100%', minHeight: 64, px: 2, gap: 1.5, textAlign: 'left', borderTop: '1px solid', borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' }, ...FOCUS }}
+    >
+      <DiaryIcon />
+      <Box component="span" sx={{ flex: 1 }}>{t('rides.title')}</Box>
+      {!!rides?.length && <Box component="span" sx={{ fontFamily: FONT, fontSize: 16, fontWeight: 600 }}>{fmtKm(rides.reduce((a, r) => a + r.distance, 0))}</Box>}
+      <ArrowForwardIcon />
+    </ButtonBase>
+  );
+}
+
 /** First screen: where to. My places, whether to ride today, saved routes and an empty plan. */
 export function HomePanel() {
   const { t, lang } = useI18n();
@@ -283,6 +304,7 @@ export function HomePanel() {
         <Box component="span" sx={{ flex: 1 }}>{t('home.planTrip')}</Box>
         <ArrowForwardIcon />
       </ButtonBase>
+      <MyRides />
     </Box>
   );
 }

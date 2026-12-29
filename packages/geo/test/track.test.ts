@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { LngLat } from '@bce/shared';
+import { addFix, buildGpx, destination, joinTracks, thinLines, trackLines, trackSummary, type Track } from '../src';
+
+const START: LngLat = [16.6, 49.2];
+const east = (d: number) => destination(START, 90, d);
+const ride = (fixes: Array<[number, number, number?]>) => {
+  const track: Track = [];
+  for (const [d, t, accuracy = 8] of fixes) addFix(track, east(d), accuracy, t);
+  return track;
+};
+
+describe('recorded track', () => {
+  it('measures the way and the time without stops', () => {
+    const track = ride([[0, 0], [50, 10], [100, 20], [103, 100], [98, 200], [150, 320], [200, 330]]);
+    expect(track[0]).toHaveLength(5); // standing at 100 m is one place
+    const s = trackSummary(track);
+    expect(s.distance).toBeCloseTo(200, 0);
+    expect(s).toMatchObject({ moving: 30, elapsed: 330, gaps: 0 });
+  });
+  it('leaves out bad positions and jumps, and goes on after them', () => {
+    const track = ride([[0, 0], [50, 5, 200], [140, 1], [50, 10], [100, 20]]);
+    expect(trackSummary(track).distance).toBeCloseTo(100, 0);
+  });
+  it('does not guess the way ridden with the display off', () => {
+    const track = ride([[0, 0], [50, 10], [2000, 400], [2050, 410]]);
+    expect(track).toHaveLength(2);
+    expect(trackSummary(track)).toMatchObject({ gaps: 1, elapsed: 410, moving: 20 });
+    expect(trackSummary(track).distance).toBeCloseTo(100, 0);
+    expect(trackLines(ride([[0, 0], [50, 10], [2000, 400]]))).toHaveLength(1); // one position is no line
+  });
+  it('joins the parts around a reload', () => {
+    const before = ride([[0, 0], [50, 10]]);
+    expect(joinTracks(before, ride([[90, 20], [130, 30]]))).toEqual([[...before[0], ...ride([[90, 20], [130, 30]])[0]]]);
+    expect(joinTracks(before, ride([[900, 200]]))).toHaveLength(2);
+    expect(joinTracks(before, [])).toEqual(before);
+    expect(joinTracks([], before)).toEqual(before);
+    expect(before[0]).toHaveLength(2);
+  });
+  it('nothing recorded is nothing', () => {
+    expect(trackSummary([])).toEqual({ distance: 0, moving: 0, elapsed: 0, gaps: 0 });
+  });
+  it('the small picture keeps both ends', () => {
+    const line = Array.from({ length: 1000 }, (_, i) => east(i * 10));
+    const [thin] = thinLines([line], 80);
+    expect(thin.length).toBeLessThanOrEqual(81);
+    expect([thin[0], thin[thin.length - 1]]).toEqual([line[0], line[999]]);
+  });
+  it('GPX carries the times, and is as before without them', () => {
+    const xml = buildGpx({ name: 'x', segments: [[{ lon: 16.6, lat: 49.2, time: '2026-12-29T10:00:00.000Z' }, { lon: 16.7, lat: 49.2, ele: 210 }, { lon: 16.8, lat: 49.2 }]] });
+    expect(xml).toContain('<trkpt lat="49.2000000" lon="16.6000000"><time>2026-12-29T10:00:00.000Z</time></trkpt>');
+    expect(xml).toContain('lon="16.7000000"><ele>210.0</ele></trkpt>');
+    expect(xml).toContain('lon="16.8000000"/>');
+  });
+});

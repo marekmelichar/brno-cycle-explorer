@@ -16,3 +16,4 @@ export * from './ride';
 export * from './exposure';
 export * from './turns';
 export * from './sun';
+export * from './track';

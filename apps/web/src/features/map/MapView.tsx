@@ -39,6 +39,7 @@ import { useTripOpen } from '../../hooks/useTrip';
 import { useRiding } from '../../hooks/useRide';
 import { RideOnMap } from '../ride/RideOnMap';
 import { VariantsOnMap } from './VariantsOnMap';
+import { TrackOnMap } from '../rides/TrackOnMap';
 import { TripOnMap } from '../trip/TripOnMap';
 import { LegendCard } from './LegendCard';
 import { RouteColorButton, SIMPLE_ROUTE_COLOR } from './RouteColorButton';
@@ -109,7 +110,10 @@ export function MapView() {
 
   const { data: config, error: configError, refetch: refetchConfig } = useAppConfig();
   const { data: infra } = useInfrastructure();
-  const analysis = useActiveAnalysis();
+  // the diary shows what was ridden, not the plan
+  const planShown = useAppStore((s) => s.tab !== 'rides' || s.tripOpen);
+  const planAnalysis = useActiveAnalysis();
+  const analysis = planShown ? planAnalysis : null;
   const activeRoute = useAppStore((s) => s.activeRoute);
 
   const basemapId = useAppStore((s) => s.basemapId);
@@ -201,27 +205,28 @@ export function MapView() {
       route,
       candidates: {
         type: 'FeatureCollection',
-        features: candidates
+        features: (planShown ? candidates : [])
           .filter((c) => c.id !== selectedCandidateId)
           .map((c) => ({ type: 'Feature', properties: { id: c.id }, geometry: { type: 'LineString', coordinates: c.coordinates } })),
       },
       manual: {
         type: 'FeatureCollection',
         features: [
-          ...(manualLine.length >= 2 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: manualLine } }] : []),
-          ...manualLine.map((c) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: c } })),
+          ...(planShown && manualLine.length >= 2 ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: manualLine } }] : []),
+          ...(planShown ? manualLine : []).map((c) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Point' as const, coordinates: c } })),
         ],
       },
       selectedSection: sel ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: sel.coordinates } }] } : EMPTY_FC,
-      routeClasses:
-        exposure ?? (routeColorMode === 'slope' && slope.data ? slope.data.features : routeColorMode === 'noise' && noise.data ? noise.data.features : EMPTY_FC),
+      routeClasses: !planShown
+        ? EMPTY_FC
+        : exposure ?? (routeColorMode === 'slope' && slope.data ? slope.data.features : routeColorMode === 'noise' && noise.data ? noise.data.features : EMPTY_FC),
       routeStart:
         analysis && analysis.sections.length
           ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: analysis.sections[0].coordinates[0] } }] }
           : EMPTY_FC,
       routeEnd: analysis ? routeEnd(analysis.sections.map((s) => s.coordinates)) : EMPTY_FC,
     };
-  }, [analysis, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel, routeColorMode, exposure, slope.data, noise.data]);
+  }, [analysis, planShown, activeRoute, infra, candidates, selectedCandidateId, manualLine, selectedSectionId, lang, tab, stairsView.list, stairsView.all, selectedStairId, stepsLabel, routeColorMode, exposure, slope.data, noise.data]);
   const basemapRef = useRef(basemap);
   basemapRef.current = basemap;
   const terrainRef = useRef(config?.terrain ?? null);
@@ -530,7 +535,7 @@ export function MapView() {
     const map = mapRef.current;
     if (!map) return;
     markersRef.current.forEach((m) => m.remove());
-    markersRef.current = waypoints.map((w, i) => {
+    markersRef.current = (planShown ? waypoints : []).map((w, i) => {
       const el = document.createElement('div');
       const isStart = i === 0;
       const isEnd = i === waypoints.length - 1 && hasEnd({ waypoints, roundTrip });
@@ -547,7 +552,7 @@ export function MapView() {
       });
       return marker;
     });
-  }, [waypoints, roundTrip, lang]);
+  }, [waypoints, roundTrip, lang, planShown]);
 
   // ---------- my places (home screen only: elsewhere they would catch clicks meant for the map) ----------
   useEffect(() => {
@@ -857,6 +862,7 @@ export function MapView() {
       )}
 
       {mapReady && mapRef.current && <VariantsOnMap map={mapRef.current} />}
+      {mapReady && mapRef.current && <TrackOnMap map={mapRef.current} styleGen={styleGen} />}
       {mapReady && mapRef.current && <TripOnMap map={mapRef.current} styleGen={styleGen} />}
       {mapReady && mapRef.current && <RideOnMap map={mapRef.current} />}
       {adding && ((plannerMode === 'auto' && waypoints.length === 0) || (plannerMode === 'manual' && manualLine.length === 0)) && (
