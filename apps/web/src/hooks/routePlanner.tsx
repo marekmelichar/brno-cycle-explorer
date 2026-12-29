@@ -8,7 +8,7 @@ import { linesBounds } from '../services/geometry';
 import { mapCenter } from '../services/mapHandle';
 import { ARRIVED_M, loopStart } from '../services/places';
 import { nameWaypoint } from '../services/waypointNames';
-import { newWaypointId, useAppStore, type ActiveRoute, type Waypoint } from '../store/useAppStore';
+import { isLoopPlan, newWaypointId, useAppStore, type ActiveRoute, type Waypoint } from '../store/useAppStore';
 import { useNotify } from '../components/Notifier';
 import { useI18n } from '../i18n';
 import { useAppConfig, useInfraIndex } from './data';
@@ -137,6 +137,8 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     const showAll = fit || st.fitResult;
     st.set({ candidates: res.candidates, wantedVariant: null, fitResult: false });
     if (res.complete === false) notify(t('planner.loopsCut'), 'warning');
+    // the places come first, the length second: say so when they do not fit in it
+    if (wps.length > 1 && res.candidates.every((c) => c.targetDistance && c.distance > c.targetDistance * 1.1)) notify(t('planner.viaLong'), 'info');
     if (res.warnings.length) notify(res.warnings.join(' '), 'warning');
     if (keep) return;
     // pick best-scored candidate
@@ -161,7 +163,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
   /** fit: zoom to the result (explicit calculations); automatic recalculations keep the view. */
   const calculate = (wps = useAppStore.getState().waypoints, fit = true) => {
     const s = useAppStore.getState();
-    const loop = s.roundTrip && wps.length === 1;
+    const loop = isLoopPlan({ roundTrip: s.roundTrip, waypoints: wps });
     const strict = !!s.activeRoute?.strictPaved;
     if (strict && loop) {
       s.set({ routeDirty: false });
@@ -180,13 +182,13 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     mutate(
       {
         req: {
-          waypoints: wps.map((w) => w.position),
+          waypoints: (loop ? wps.slice(0, 1) : wps).map((w) => w.position),
           rideType: s.rideType,
           preference: s.preference,
           roundTrip: s.roundTrip,
           engine: strict ? 'brouter' : engine ?? undefined,
           strictPaved: strict,
-          ...(loop ? { targetDistance: s.targetKm * 1000 } : {}),
+          ...(loop ? { targetDistance: s.targetKm * 1000, ...(wps.length > 1 ? { via: wps.slice(1).map((w) => w.position) } : {}) } : {}),
         },
         loops: loop ? { abort, onCandidate: (c) => handleLoop(c, wps, fit, abort) } : null,
       },

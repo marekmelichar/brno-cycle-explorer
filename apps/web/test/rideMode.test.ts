@@ -54,6 +54,16 @@ describe('recalculating from the current place', () => {
     expect(targets).toHaveLength(7);
     expect(remainingTargets(points, targets, 1000)).toHaveLength(4);
   });
+  it('a loop through spots keeps its shape and takes them in the order of the route', () => {
+    const there = samplePoints([[START, east(1000), destination(east(1000), 0, 1000), destination(START, 0, 1000), START]], 25);
+    const [first, second] = [east(700, 20), destination(START, 0, 800)];
+    const targets = rideTargets(there, [wp(0), { ...wp(0), position: second, spot: true }, { ...wp(0), position: first, spot: true }]);
+    expect(targets).toHaveLength(9);
+    expect(targets.indexOf(first)).toBeGreaterThan(-1);
+    expect(targets.indexOf(first)).toBeLessThan(targets.indexOf(second));
+    expect(remainingTargets(there, targets, 2000)).not.toContain(first);
+    expect(remainingTargets(there, targets, 2000)).toContain(second);
+  });
   it('a round trip through more points ends at its start', () => {
     const there = samplePoints([[START, east(1000), START]], 25);
     const targets = rideTargets(there, [wp(0), wp(1000)]);

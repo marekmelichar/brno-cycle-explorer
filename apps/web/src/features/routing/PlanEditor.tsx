@@ -10,6 +10,7 @@ import RouteIcon from '@mui/icons-material/Route';
 import UndoIcon from '@mui/icons-material/Undo';
 import { EXAMPLE_ROUTE, type RideType, type RoutePreference } from '@bce/shared';
 import { SearchBox } from '../../components/SearchBox';
+import { ViaSpots } from './ViaSpots';
 import { useNotify } from '../../components/Notifier';
 import { useAppConfig } from '../../hooks/data';
 import { useRoutePlanner } from '../../hooks/routePlanner';
@@ -19,7 +20,7 @@ import { LOOP_KM } from '../../services/rideDay';
 import { linesBounds } from '../../services/geometry';
 import { openSavedRoute } from '../../services/savedRoutes';
 import { engineLabel, enginesDescription } from '../../services/variant';
-import { newWaypointId, useAppStore } from '../../store/useAppStore';
+import { hasEnd, isLoopPlan, newWaypointId, useAppStore } from '../../store/useAppStore';
 
 const RIDE_TYPES: RideType[] = ['leisure', 'urban', 'ebike', 'sport'];
 const PREFS: RoutePreference[] = ['max_paths', 'min_roads', 'min_climb', 'shortest'];
@@ -29,6 +30,7 @@ function Points() {
   const s = useAppStore();
   const { t } = useI18n();
   const last = s.waypoints.length - 1;
+  const end = hasEnd(s) ? last : -1;
   return (
     <Box>
       <Typography variant="overline" color="text.secondary" component="h2">{t('planner.points')}</Typography>
@@ -38,8 +40,8 @@ function Points() {
           <ListItem key={w.id} disablePadding sx={{ minHeight: 48 }}>
             <Chip
               size="small"
-              label={i === 0 ? t('wp.start') : i === last ? t('wp.end') : i}
-              sx={{ mr: 1, bgcolor: i === 0 ? '#15803d' : i === last ? '#c81e1e' : '#0369a1', color: '#fff', minWidth: 28 }}
+              label={i === 0 ? t('wp.start') : i === end ? t('wp.end') : i}
+              sx={{ mr: 1, bgcolor: i === 0 ? '#15803d' : i === end ? '#c81e1e' : '#0369a1', color: '#fff', minWidth: 28 }}
             />
             <TextField
               variant="standard"
@@ -146,9 +148,10 @@ function AutoEditor() {
           <Box sx={{ px: 1 }}>
             <Slider min={LOOP_KM.min} max={LOOP_KM.max} step={1} value={s.targetKm} onChange={(_, v) => s.set({ targetKm: v as number })} onChangeCommitted={() => s.set({ candidates: [], routeDirty: true })} aria-labelledby="loop-length-label" />
           </Box>
-          <Typography variant="body2" color="text.secondary">{s.waypoints.length <= 1 ? t('planner.loopHintOne') : t('planner.loopHintMany')}</Typography>
+          <Typography variant="body2" color="text.secondary">{!s.waypoints.length || isLoopPlan(s) ? t(s.waypoints.length > 1 ? 'planner.loopHintVia' : 'planner.loopHintOne') : t('planner.loopHintMany')}</Typography>
         </Box>
       )}
+      <ViaSpots />
       <Options />
       <Button onClick={loadExample} data-testid="load-example" sx={{ minHeight: 48, justifyContent: 'flex-start', px: 0, textAlign: 'left' }}>
         {t('planner.example', { name: EXAMPLE_ROUTE.name })}

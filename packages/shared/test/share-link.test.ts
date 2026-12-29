@@ -83,4 +83,12 @@ describe('chosen variant in the link', () => {
     expect(decodeSharedPlan('wp=16.6,49.2;16.7,49.3')).not.toHaveProperty('variant');
     expect(stripSharedPlan('?wp=16.6,49.2&v=b1-0&x=1')).toBe('?x=1');
   });
+
+  it('keeps the places on the way, and with them the length of the loop', () => {
+    const [a, b] = PLAN.waypoints;
+    const plan = decodeSharedPlan(encodeSharedPlan({ waypoints: [a, { ...b, spot: true }], roundTrip: true, targetKm: 42 }));
+    expect(plan).toMatchObject({ roundTrip: true, targetKm: 42 });
+    expect(plan?.waypoints.map((w) => !!w.spot)).toEqual([false, true]);
+    expect(stripSharedPlan('?wp=1,2&via=1')).toBe('');
+  });
 });

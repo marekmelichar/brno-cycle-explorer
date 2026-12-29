@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n';
 import { lineLength } from '@bce/geo';
 import { fmtDuration, fmtKm } from '../../services/format';
 import { rideTime, shortName } from '../../services/places';
-import { canRoute, useAppStore } from '../../store/useAppStore';
+import { canRoute, isLoopPlan, useAppStore } from '../../store/useAppStore';
 
 /** Heading of the planner and one line under it: what to do next, or how long the route is. */
 export function usePlanStatus() {
@@ -27,7 +27,7 @@ export function usePlanStatus() {
 
   const distance = own ? own.engineDistance ?? own.lines.reduce((sum, l) => sum + lineLength(l), 0) : null;
   const status = busy
-    ? t(roundTrip && waypoints.length === 1 ? 'planner.st.loops' : 'planner.st.calculating')
+    ? t(isLoopPlan({ waypoints, roundTrip }) ? 'planner.st.loops' : 'planner.st.calculating')
     : auto && waypoints.length === 0
       ? t(roundTrip ? 'planner.st.tapLoop' : 'planner.st.tapStart')
       : auto && !canRoute({ waypoints, roundTrip })

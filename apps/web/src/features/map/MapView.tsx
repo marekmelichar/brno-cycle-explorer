@@ -6,7 +6,7 @@ import { Alert, Box, Button, CircularProgress, Paper, Typography } from '@mui/ma
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { CATEGORIES, CATEGORY_ORDER, UNMATCHED_COLOR, categoryLabel, type InfraCategory } from '@bce/shared';
 import { useActiveAnalysis, useAppConfig, useInfrastructure } from '../../hooks/data';
-import { isAddingPoints, routeColorModeOf, useAppStore } from '../../store/useAppStore';
+import { hasEnd, isAddingPoints, routeColorModeOf, useAppStore } from '../../store/useAppStore';
 import { BRNO_CENTER, linesBounds } from '../../services/geometry';
 import { ROUTE_CLASS_LAYER } from './mapLayers';
 import { glyphRequest } from './mapFont';
@@ -139,6 +139,7 @@ export function MapView() {
   const selectedFeatureId = useAppStore((s) => s.selectedFeatureId);
   const selectedSectionId = useAppStore((s) => s.selectedSectionId);
   const waypoints = useAppStore((s) => s.waypoints);
+  const roundTrip = useAppStore((s) => s.roundTrip);
   const manualLine = useAppStore((s) => s.manualLine);
   const candidates = useAppStore((s) => s.candidates);
   const selectedCandidateId = useAppStore((s) => s.selectedCandidateId);
@@ -528,7 +529,7 @@ export function MapView() {
     markersRef.current = waypoints.map((w, i) => {
       const el = document.createElement('div');
       const isStart = i === 0;
-      const isEnd = i === waypoints.length - 1 && waypoints.length > 1;
+      const isEnd = i === waypoints.length - 1 && hasEnd({ waypoints, roundTrip });
       el.className = `bce-waypoint${isEnd ? ' bce-waypoint-end' : ''}`;
       if (!isEnd) el.style.background = isStart ? '#17201c' : '#56605a';
       el.textContent = isStart ? i18n.t('wp.start') : isEnd ? i18n.t('wp.end') : String(i);
@@ -542,7 +543,7 @@ export function MapView() {
       });
       return marker;
     });
-  }, [waypoints, lang]);
+  }, [waypoints, roundTrip, lang]);
 
   // ---------- my places (home screen only: elsewhere they would catch clicks meant for the map) ----------
   useEffect(() => {

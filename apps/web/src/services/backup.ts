@@ -53,7 +53,7 @@ const place = (v: unknown): MyPlace | null =>
 
 const waypoint = (v: unknown): Waypoint | null =>
   isObj(v) && isText(v.id) && v.id && isText(v.name) && isPoint(v.position)
-    ? { id: v.id, name: v.name, position: v.position, ...(v.autoName === true ? { autoName: true } : {}), ...(v.fromLocation === true ? { fromLocation: true } : {}) }
+    ? { id: v.id, name: v.name, position: v.position, ...(v.autoName === true ? { autoName: true } : {}), ...(v.fromLocation === true ? { fromLocation: true } : {}), ...(v.spot === true ? { spot: true } : {}) }
     : null;
 
 const TURNS: Record<RouteTurn['kind'], true> = {

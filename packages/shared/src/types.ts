@@ -164,7 +164,10 @@ export interface RouteRequest {
    * loops of about this length in several directions instead of a point-to-point route.
    */
   targetDistance?: number;
+  /** Places a loop of `targetDistance` has to pass, in any order (at most MAX_VIA). */
+  via?: LngLat[];
 }
+export const MAX_VIA = 10;
 
 /** OSM tags of the ways a calculated route uses, as distance intervals along that route (metres). */
 export interface OsmInterval {

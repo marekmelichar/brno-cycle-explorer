@@ -7,23 +7,24 @@ import type { LngLat, RideType, RoutePreference } from './types';
  *
  *   ?wp=16.60680,49.19510;16.62600,49.20000&n=Hlavní nádraží|Lužánky&ride=ebike&pref=max_paths&eng=brouter
  *   ?wp=16.60680,49.19510&loop=1&km=40
+ *   ?wp=16.60680,49.19510;16.62712,49.22633&loop=1&km=40&via=1   (the second point is a place on the way)
  */
 export interface SharedPlan {
-  waypoints: Array<{ position: LngLat; name: string | null }>;
+  waypoints: Array<{ position: LngLat; name: string | null; spot?: boolean }>;
   rideType?: RideType;
   preference?: RoutePreference;
   engine?: string;
   /** Id of the chosen variant; the receiver falls back to its best one when it does not get it. */
   variant?: string;
   roundTrip: boolean;
-  /** Loop length (km), only meaningful with roundTrip and one waypoint. */
+  /** Loop length (km), only meaningful with roundTrip and one waypoint besides the places on the way. */
   targetKm?: number;
 }
 
 /** Same limit as the API's `waypoints.maxItems`. */
 export const SHARE_MAX_WAYPOINTS = 20;
 export const SHARE_MAX_NAME = 80;
-export const SHARE_PARAMS = ['wp', 'n', 'ride', 'pref', 'eng', 'v', 'loop', 'km'] as const;
+export const SHARE_PARAMS = ['wp', 'n', 'ride', 'pref', 'eng', 'v', 'loop', 'km', 'via'] as const;
 
 const RIDE_TYPES: readonly RideType[] = ['leisure', 'urban', 'ebike', 'sport'];
 const PREFERENCES: readonly RoutePreference[] = ['max_paths', 'min_roads', 'min_climb', 'shortest'];
@@ -38,6 +39,8 @@ export function encodeSharedPlan(plan: SharedPlan): string {
   const p = new URLSearchParams();
   const wps = plan.waypoints.slice(0, SHARE_MAX_WAYPOINTS);
   p.set('wp', wps.map((w) => `${coord(w.position[0])},${coord(w.position[1])}`).join(';'));
+  const spots = wps.flatMap((w, i) => (w.spot ? [i] : []));
+  if (spots.length) p.set('via', spots.join(','));
   const names = wps.map((w) => (w.name ? cleanName(w.name) : ''));
   if (names.some(Boolean)) p.set('n', names.join('|'));
   if (plan.rideType) p.set('ride', plan.rideType);
@@ -46,7 +49,7 @@ export function encodeSharedPlan(plan: SharedPlan): string {
   if (plan.variant) p.set('v', plan.variant);
   if (plan.roundTrip) {
     p.set('loop', '1');
-    if (wps.length === 1 && plan.targetKm) p.set('km', String(Math.round(plan.targetKm)));
+    if (wps.slice(1).every((w) => w.spot) && plan.targetKm) p.set('km', String(Math.round(plan.targetKm)));
   }
   return p.toString();
 }
@@ -76,10 +79,11 @@ export function decodeSharedPlan(search: string | URLSearchParams): SharedPlan |
   const variant = p.get('v');
   const roundTrip = p.get('loop') === '1';
   const km = Number(p.get('km'));
+  const spots = new Set((p.get('via') ?? '').split(','));
   return {
     waypoints: positions.map((position, i) => {
       const name = names[i] ? cleanName(names[i]) : '';
-      return { position, name: name || null };
+      return { position, name: name || null, ...(spots.has(String(i)) ? { spot: true } : {}) };
     }),
     ...(ride && RIDE_TYPES.includes(ride) ? { rideType: ride } : {}),
     ...(pref && PREFERENCES.includes(pref) ? { preference: pref } : {}),
