@@ -180,7 +180,19 @@ test('ride: what was ridden is recorded, summed up and kept in the diary', async
   await expect(page.getByTestId('rides-week')).toContainText('0,3 km');
   await expect(page.getByTestId('rides-total')).toContainText('1 jízda');
   await page.screenshot({ path: 'tests/screenshots/mobile-rides.png' });
-  await page.getByTestId('ride-row').filter({ hasText: 'Ranní vyjížďka' }).click();
+  // all rides on the map; a tap on the way opens the ride
+  await page.getByTestId('rides-map').click();
+  const middle = LINE[3];
+  const spot = () => page.evaluate(([lng, lat]) => {
+    const map = (window as any).__bceMap;
+    const p = map.project([lng, lat]);
+    return !map.isMoving() && map.queryRenderedFeatures([p.x, p.y], { layers: ['bce-my-rides'] }).length ? { x: p.x, y: p.y } : null;
+  }, middle);
+  await expect.poll(spot, { timeout: 20_000 }).not.toBeNull();
+  await page.screenshot({ path: 'tests/screenshots/mobile-my-map.png' });
+  const at = (await spot())!;
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId('panel-title')).toHaveText('Ranní vyjížďka');
   await page.getByTestId('ride-delete').click();
   await page.getByTestId('ride-delete-confirm').click();
   await expect(page.getByTestId('rides-empty')).toBeVisible();

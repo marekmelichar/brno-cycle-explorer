@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { elevationStats, samplePoints, smoothElevations, trackLines, type Track } from '@bce/geo';
-import type { TerrainConfig } from '@bce/shared';
+import { elevationStats, samplePoints, simplifyLine, smoothElevations, trackLines, type Track } from '@bce/geo';
+import type { LngLat, TerrainConfig } from '@bce/shared';
 import { createElevationSampler } from '../services/dem';
 import { queryClient } from '../services/queryClient';
 import { makeCover } from '../services/ridePhoto';
@@ -30,6 +30,37 @@ export function useRides() {
 export function useOpenRide() {
   const id = useAppStore((s) => (s.tab === 'rides' ? s.rideOpen : null));
   return useQuery({ queryKey: one(id), enabled: id !== null, staleTime: Infinity, retry: false, queryFn: () => rideDb.get(id!) });
+}
+
+/** Fine enough for a street, and a small part of the recorded points. */
+const MAP_TOLERANCE_M = 4;
+export interface RideLines {
+  id: string;
+  name: string;
+  startedAt: string;
+  distance: number;
+  lines: LngLat[][];
+}
+
+/** The ways of all rides, the latest one last (on top); read only while the list of rides is open. */
+export function useAllRideLines(): RideLines[] | null {
+  const on = useAppStore((s) => s.tab === 'rides' && s.rideOpen === null);
+  const { data: rides } = useRides();
+  const { data } = useQuery({
+    queryKey: ['ride-lines', rides?.map((r) => r.id).join()],
+    enabled: on && !!rides?.length,
+    staleTime: Infinity,
+    retry: false,
+    structuralSharing: false, // thousands of points; comparing them is not worth it
+    queryFn: async () => {
+      const tracks = await rideDb.tracks();
+      return new Map([...tracks].map(([id, track]) => [id, trackLines(track).map((l) => simplifyLine(l, MAP_TOLERANCE_M))]));
+    },
+  });
+  return useMemo(
+    () => (on && data && rides ? [...rides].reverse().map(({ id, name, startedAt, distance }) => ({ id, name, startedAt, distance, lines: data.get(id) ?? [] })) : null),
+    [on, data, rides],
+  );
 }
 
 /** Shown at once, even before (or without) being stored. */
