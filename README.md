@@ -111,7 +111,9 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   sketches, Valhalla routes and routes saved earlier have no turns and show only what is left.
 - **My rides** (*Moje jízdy* on the first screen): a ride records the real way, not the plan. When it ends, a
   summary shows the kilometres, time without stops, average speed, climbing (from the terrain model) and the
-  way on the map; the diary keeps all rides, with a name to change and an export to GPX with times. Rides are
+  way on the map; the diary keeps all rides, with a name to change and an export to GPX with times. A ride can
+  have a cover photo: it is made smaller (1,600 px) and drawn again, so the place and time in the original
+  file are gone. Above the list are the totals of this week, month and year and the longest ride. Rides are
   only in this browser (IndexedDB, `apps/web/src/services/rideLog.ts`), not in the backup file. A recording
   is stored every 10 seconds, so a closed page loses hardly anything. Parts ridden with the display off are
   missing and are not guessed; rides under 200 m are not kept.

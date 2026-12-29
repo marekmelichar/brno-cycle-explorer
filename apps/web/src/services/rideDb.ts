@@ -18,6 +18,13 @@ export interface RideLog {
   gain: number | null;
   /** A few points for the small picture in the list. */
   shape: LngLat[][];
+  /** The cover photo made small for the list (data URL); missing = no photo. */
+  thumb?: string | null;
+}
+/** The cover photo as bytes: Safari has lost stored blobs before. */
+export interface RidePhoto {
+  type: string;
+  bytes: ArrayBuffer;
 }
 export type FullRide = RideLog & { track: Track };
 
@@ -36,11 +43,14 @@ export interface LiveRide {
 let opened: Promise<IDBDatabase> | null = null;
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open('bce-rides', 1);
-    r.onupgradeneeded = () => {
-      r.result.createObjectStore('rides', { keyPath: 'id' });
-      r.result.createObjectStore('tracks');
-      r.result.createObjectStore('live', { keyPath: 'id' });
+    const r = indexedDB.open('bce-rides', 2);
+    r.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) {
+        r.result.createObjectStore('rides', { keyPath: 'id' });
+        r.result.createObjectStore('tracks');
+        r.result.createObjectStore('live', { keyPath: 'id' });
+      }
+      if (e.oldVersion < 2) r.result.createObjectStore('photos');
     };
     r.onsuccess = () => {
       const forget = () => (opened = null);
@@ -59,13 +69,14 @@ function open(): Promise<IDBDatabase> {
   return opened;
 }
 
-async function run<T>(mode: IDBTransactionMode, work: (store: (name: 'rides' | 'tracks' | 'live') => IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+const STORES = ['rides', 'tracks', 'live', 'photos'] as const;
+async function run<T>(mode: IDBTransactionMode, work: (store: (name: (typeof STORES)[number]) => IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
   const db = await open();
   return new Promise<T>((resolve, reject) => {
-    const tx = db.transaction(['rides', 'tracks', 'live'], mode);
+    const tx = db.transaction(STORES, mode);
     const req = work((n) => tx.objectStore(n));
     tx.oncomplete = () => resolve(req ? req.result : (undefined as T));
-    tx.onabort = tx.onerror = () => reject(tx.error);
+    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('aborted'));
   });
 }
 
@@ -92,6 +103,19 @@ export const rideDb = {
     run<void>('readwrite', (s) => {
       s('rides').delete(id);
       s('tracks').delete(id);
+      s('photos').delete(id);
+    }),
+  photo: (id: string) => run<RidePhoto | undefined>('readonly', (s) => s('photos').get(id)),
+  /** The photo and its small copy together, or neither; fails when the ride is not stored. */
+  setPhoto: (id: string, photo: RidePhoto | null, thumb: string | null) =>
+    run<void>('readwrite', (s) => {
+      const r = s('rides').get(id) as IDBRequest<RideLog | undefined>;
+      r.onsuccess = () => {
+        if (!r.result) return r.transaction!.abort();
+        s('rides').put({ ...r.result, thumb, updatedAt: new Date().toISOString() });
+        if (photo) s('photos').put(photo, id);
+        else s('photos').delete(id);
+      };
     }),
   live: () => run<LiveRide[]>('readonly', (s) => s('live').getAll()),
   putLive: (r: LiveRide) => run<void>('readwrite', (s) => void s('live').put(r)),

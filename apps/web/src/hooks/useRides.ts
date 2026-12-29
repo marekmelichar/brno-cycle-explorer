@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { elevationStats, samplePoints, smoothElevations, trackLines, type Track } from '@bce/geo';
 import type { TerrainConfig } from '@bce/shared';
 import { createElevationSampler } from '../services/dem';
 import { queryClient } from '../services/queryClient';
+import { makeCover } from '../services/ridePhoto';
 import { rideDb, type FullRide, type RideLog } from '../services/rideDb';
 import { rescueRides } from '../services/rideLog';
 import { useAppStore } from '../store/useAppStore';
@@ -11,6 +12,7 @@ import { useAppConfig } from './data';
 
 const LIST = ['rides'];
 const one = (id: string | null) => ['ride', id];
+const cover = (id: string) => ['ride-photo', id];
 
 /** The diary, the latest ride first. */
 export function useRides() {
@@ -45,6 +47,30 @@ export async function removeRide(id: string) {
   await rideDb.remove(id);
   useAppStore.getState().set({ rideOpen: null });
   queryClient.removeQueries({ queryKey: one(id) });
+  queryClient.removeQueries({ queryKey: cover(id) });
+  await refreshRides();
+}
+
+/** Address of the cover photo for <img>; null while it is read or when there is none. */
+export function useRidePhoto(ride: RideLog): string | null {
+  const { data } = useQuery({ queryKey: cover(ride.id), enabled: !!ride.thumb, staleTime: Infinity, retry: false, queryFn: async () => (await rideDb.photo(ride.id)) ?? null });
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!data || !ride.thumb) return setUrl(null);
+    const next = URL.createObjectURL(new Blob([data.bytes], { type: data.type }));
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [data, ride.thumb]);
+  return url;
+}
+
+/** Sets the cover photo of a ride, or takes it away. */
+export async function changeRidePhoto(id: string, file: Blob | null) {
+  const made = file && (await makeCover(file));
+  const thumb = made?.thumb ?? null;
+  await rideDb.setPhoto(id, made?.photo ?? null, thumb);
+  queryClient.setQueryData(cover(id), made?.photo ?? null);
+  queryClient.setQueryData<FullRide | null>(one(id), (r) => r && { ...r, thumb });
   await refreshRides();
 }
 

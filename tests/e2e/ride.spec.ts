@@ -172,8 +172,12 @@ test('ride: what was ridden is recorded, summed up and kept in the diary', async
   await page.getByTestId('ride-name').press('Enter');
   await expect(page.getByTestId('panel-title')).toHaveText('Ranní vyjížďka');
 
+  await page.getByTestId('ride-photo-file').setInputFiles('apps/web/public/icon-512.png');
+  await expect(page.getByTestId('ride-photo')).toHaveAttribute('src', /^blob:/);
   await page.goto('/');
   await page.getByTestId('my-rides').click();
+  await expect(page.getByTestId('ride-row-photo')).toBeVisible();
+  await expect(page.getByTestId('rides-week')).toContainText('0,3 km');
   await expect(page.getByTestId('rides-total')).toContainText('1 jízda');
   await page.screenshot({ path: 'tests/screenshots/mobile-rides.png' });
   await page.getByTestId('ride-row').filter({ hasText: 'Ranní vyjížďka' }).click();
