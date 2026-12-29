@@ -26,6 +26,12 @@ test('ride: what is left goes down, survives a reload, ends at the finish', asyn
   await page.getByTestId('planner-ride').click();
   await expect(page.getByTestId('ride-marker')).toBeVisible();
   await expect.poll(() => left(page)).toBeCloseTo(3.3, 1);
+  // one row on a phone; the arrow opens the rest
+  await expect(page.getByTestId('ride-profile')).toHaveCount(0);
+  expect((await page.getByTestId('ride-sheet').boundingBox())!.height).toBeLessThan(110);
+  await page.screenshot({ path: 'tests/screenshots/mobile-ride-compact.png' });
+  await page.getByTestId('ride-details').click();
+  await expect(page.getByTestId('ride-profile')).toBeVisible();
   await expect(page.getByTestId('ride-status')).toContainText('m nahoru');
   await expect(page.getByTestId('menu-button')).toHaveCount(0);
 
@@ -113,6 +119,34 @@ test('ride: the next turn is shown and announced, a new way from here replaces t
   await page.getByTestId('ride-end').click();
   await expect(page.locator('[data-testid="candidate"][aria-pressed="true"]')).toContainText('3,3 km'); // the plan stayed
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('ride: the route keeps the colours of the plan and is recalculated on its own after leaving it', async ({ page }) => {
+  await openPlan(page);
+  const colours = () => page.evaluate(() => {
+    const map = (window as any).__bceMap;
+    return { classes: map.getLayoutProperty('bce-route-class', 'visibility'), matched: map.getPaintProperty('bce-route-matched', 'line-color') };
+  });
+  await expect.poll(async () => (await colours()).classes).toBe('visible');
+  const planned = await colours();
+  await page.getByTestId('planner-ride').click();
+  await expect(page.getByTestId('ride-marker')).toBeVisible();
+  await moveTo(page, 20);
+  await expect.poll(() => left(page)).toBeLessThan(2.5);
+  expect(await colours()).toEqual(planned);
+
+  let calls = 0;
+  await page.unroute('**/api/route');
+  await page.route('**/api/route', (r) => {
+    calls++;
+    return r.fulfill({ json: { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], coordinates: [[LINE[21][0] + 0.01, LINE[21][1]], LINE[60]], elevation: [210, 230], distance: 1500 }] } });
+  });
+  await moveTo(page, 21, 0.01);
+  await expect(page.getByTestId('ride-reroute')).toBeVisible();
+  await expect(page.getByTestId('ride-reroute')).toHaveCount(0, { timeout: 20_000 }); // nobody pressed it
+  await expect.poll(() => left(page)).toBeCloseTo(1.5, 1);
+  expect(calls).toBe(1);
+  await expect.poll(async () => (await colours()).classes).toBe('visible');
 });
 
 test('ride: the battery saver goes black between turns, a touch only lights it up, it is lit before a turn', async ({ page }) => {

@@ -92,23 +92,27 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   profile, and the hardest place carries its gradient. Works for planned,
   saved and GPX routes. The time is one estimate at 16 km/h everywhere in the app, because each
   router counts it differently. Stops and marked routes come from the cycling overlay tiles.
-- **Ride** (*Vyrazit*, phones and tablets): the map turns with the direction of travel and the panel
-  shows the kilometres, climbing and time left to the end, with the place on the elevation profile.
+- **Ride** (*Vyrazit*, phones and tablets): the map turns with the direction of travel and the route keeps
+  the colours of the plan. On a phone the panel is one row (the next turn, kilometres and time left), the
+  arrow opens it with the climbing left and the place on the elevation profile.
   Loops and there-and-back routes keep the right pass, off
   the route the numbers stay at the last place on it. The display stays on (where the browser allows
   it) and a ride interrupted by the phone closing the page continues after it is opened again in the
-  same tab. The position stays on the device, except when you press *Přepočítat odsud*: then it goes
+  same tab. The position stays on the device, except when the route is recalculated: then it goes
   to the API as the start of the new route. The page must stay open and visible: browsers
   give no position in the background.
 - **Navigation during the ride**: the next turn with its distance and the street it leads to, announced
   aloud (Web Speech, the speaker button switches it off) and by vibration (two pulses = left, one long
   = right; not on iPhones, which have no web vibration). Turns come from BRouter, street names from
-  the basemap tiles; a way without a name is called by its OSM kind. Off the route, *Přepočítat
-  odsud* finds a new way through the rest of the plan; the plan returns when the ride ends. GPX files,
+  the basemap tiles; a way without a name is called by its OSM kind. After 8 seconds off the
+  route a new way through the rest of the plan is found automatically (at most every 30 seconds, and not
+  while standing or before the route is reached for the first time); *Přepočítat odsud* does it at once.
+  The plan returns when the ride ends. GPX files,
   sketches, Valhalla routes and routes saved earlier have no turns and show only what is left.
 - **Battery saver screen** (the battery button of a ride): between turns the screen goes black and shows
   only the next turn and what is left; the map rests. It lights up 200 m before a turn, on a lasting
-  problem and after a touch. It saves on OLED displays; the display itself stays on, because a phone
+  problem and after a touch. While it is on, the lit map saves too: no relief or 3D, fewer pixels and one
+  redraw for a position instead of a smooth move. The black screen saves on OLED displays; the display itself stays on, because a phone
   stops the location of a web page when it goes off.
 - **Full screen** (settings → "Celá obrazovka", phones and tablets): hides the bars of the phone. A browser allows it
   only after a touch, so after a start the first touch turns it on. Not offered on iPhones, which do

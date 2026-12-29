@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { destination, samplePoints } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
-import { advanceRide, forgetRide, newRide, readStoredRide, remaining, remainingTargets, rideTargets, storeRide, type Fix, SAVER_AWAKE_MS, saverSleeps } from '../src/services/ride';
+import { OFF_ROUTE_MS, advanceRide, cameraMoves, forgetRide, leftRoute, rerouteDue, newRide, readStoredRide, remaining, remainingTargets, rideTargets, storeRide, type Fix, SAVER_AWAKE_MS, saverSleeps } from '../src/services/ride';
 
 const mem = new Map<string, string>();
 vi.stubGlobal('sessionStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => mem.set(k, v), removeItem: (k: string) => mem.delete(k) });
@@ -69,6 +69,39 @@ describe('recalculating from the current place', () => {
     const targets = rideTargets(there, [wp(0), wp(1000)]);
     expect(targets).toHaveLength(2);
     expect(remainingTargets(there, targets, 1200)).toHaveLength(1);
+  });
+});
+
+describe('recalculating on its own', () => {
+  const p = east(500, 300);
+  const base = { offMs: OFF_ROUTE_MS, now: 100_000, p, last: null };
+  it('waits a moment, then keeps its distance from the last try', () => {
+    expect(rerouteDue(base)).toBe(true);
+    expect(rerouteDue({ ...base, offMs: 5000 })).toBe(false);
+    expect(rerouteDue({ ...base, last: { at: 80_000, p, ok: false } })).toBe(false);
+    expect(rerouteDue({ ...base, last: { at: 60_000, p, ok: false } })).toBe(true);
+    expect(rerouteDue({ ...base, last: { at: 60_000, p, ok: true } })).toBe(false); // standing after a new route
+    expect(rerouteDue({ ...base, last: { at: 60_000, p: east(400, 300), ok: true } })).toBe(true);
+  });
+  it('only after leaving the route, not on the way to it nor at the finish', () => {
+    const far = advanceRide(newRide(false), points, fix(p));
+    expect(leftRoute(far, false)).toBe(false);
+    const off = advanceRide(advanceRide(newRide(false), points, fix(east(500))), points, fix(p));
+    expect(leftRoute(off, false)).toBe(true);
+    expect(leftRoute(off, true)).toBe(false);
+    expect(leftRoute({ ...off, signal: 'lost' }, false)).toBe(false);
+    expect(leftRoute({ ...off, onRoute: true }, false)).toBe(false);
+    // the recalculated route may start farther from the rider than the route is wide
+    expect(leftRoute({ ...far, planned: { kind: 'calculated', name: 'x', lines: [], elevations: null } }, false)).toBe(true);
+  });
+});
+
+describe('the map follows the rider', () => {
+  it('but not the noise of a standing one', () => {
+    const at = { p: START, bearing: 359 };
+    expect(cameraMoves(at, { p: east(1), bearing: 2 })).toBe(false);
+    expect(cameraMoves(at, { p: east(5), bearing: 359 })).toBe(true);
+    expect(cameraMoves(at, { p: START, bearing: 10 })).toBe(true);
   });
 });
 
