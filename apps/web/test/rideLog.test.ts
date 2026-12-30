@@ -15,7 +15,7 @@ vi.mock('../src/services/rideDb', () => ({
     },
   },
 }));
-import { currentRecording, finishRecording, recordFix, rescueRides, resumeRecording, startRecording } from '../src/services/rideLog';
+import { currentRecording, finishRecording, recordFix, recordWays, rescueRides, resumeRecording, startRecording } from '../src/services/rideLog';
 
 const START: LngLat = [16.6, 49.2];
 /** Rides east at 5 m/s, a position every 5 seconds. */
@@ -67,6 +67,26 @@ describe('diary of rides', () => {
     expect(done.ride.distance).toBeGreaterThan(780);
     expect(done.ride.gaps).toBe(0);
     expect(stored.track.flat().length).toBeGreaterThan(5);
+  });
+  it('knows the kind of the way from the routes followed, also from before a reload', async () => {
+    const way = (from: number, to: number) => [destination(START, 90, from), destination(START, 90, to)];
+    startRecording('x');
+    recordWays('plan', [{ cls: 'car_free', coordinates: way(0, 400) }]);
+    go(0, 400);
+    resumeRecording(currentRecording()!);
+    await vi.advanceTimersByTimeAsync(0);
+    recordWays('new', [{ cls: 'road', coordinates: way(400, 600) }]);
+    go(425, 800);
+    const { cars, distance } = finishRecording()!.ride;
+    expect(cars!.car_free).toBeGreaterThan(380);
+    expect(cars!.road).toBeGreaterThan(180);
+    expect(cars!.unknown).toBeGreaterThan(150);
+    expect(Object.values(cars!).reduce((a, b) => a + b, 0)).toBeCloseTo(distance, 3);
+  });
+  it('without a known route says nothing about cars', () => {
+    startRecording('x');
+    go(0, 500);
+    expect(finishRecording()!.ride.cars).toBeUndefined();
   });
   it('a ride left by a closed page is saved later, one that may run in another tab is not touched', async () => {
     startRecording('x');

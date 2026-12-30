@@ -1,3 +1,4 @@
+import { EXPOSURE_CLASSES, type ExposureClass } from '@bce/geo';
 import type { RideLog } from './rideDb';
 
 type Ride = Pick<RideLog, 'startedAt' | 'distance'>;
@@ -19,4 +20,11 @@ export function rideStats<T extends Ride>(rides: T[], now = new Date()): { week:
     year: since(new Date(y, 0, 1)),
     longest: rides.reduce<T | null>((a, r) => (a && a.distance >= r.distance ? a : r), null),
   };
+}
+
+/** Metres of all rides by how much they had to do with cars; null when it is known of none. A ride without it counts as unknown. */
+export function carsTotal(rides: Array<Pick<RideLog, 'distance' | 'cars'>>): Record<ExposureClass, number> | null {
+  if (!rides.some((r) => r.cars)) return null;
+  const sum = (id: ExposureClass) => rides.reduce((a, r) => a + (r.cars ? r.cars[id] : id === 'unknown' ? r.distance : 0), 0);
+  return Object.fromEntries(EXPOSURE_CLASSES.map((c) => [c.id, sum(c.id)])) as Record<ExposureClass, number>;
 }

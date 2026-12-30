@@ -220,6 +220,7 @@ export const cs = {
     month: "Tento měsíc",
     year: "Letos",
     longest: "Nejdelší: {{km}}, {{name}}",
+    carsUnknown: "Neověřené jsou úseky mimo naplánovanou trasu nebo bez údajů o cestě.",
     photoAdd: "Přidat fotku z výletu",
     photoChange: "Změnit fotku",
     photoRemove: "Odebrat fotku",

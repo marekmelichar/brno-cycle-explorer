@@ -1,10 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useMediaQuery } from '@mui/material';
+import { exposureRuns } from '@bce/geo';
 import { advanceRide, forgetRide, newRide, readStoredRide, storeRide, type RideSignal } from '../services/ride';
-import { finishRecording, recordFix, resumeRecording, startRecording } from '../services/rideLog';
+import { osmScale } from '../services/osm';
+import { finishRecording, recordFix, recordWays, resumeRecording, startRecording } from '../services/rideLog';
 import { tripTitle } from '../services/tripTitle';
 import i18n from '../i18n';
 import { notify } from '../components/Notifier';
+import { useActiveAnalysis } from './data';
+import { routeKey } from './useRouteSlope';
 import { refreshRides, showRide } from './useRides';
 import { unlockSpeech } from '../services/rideVoice';
 import { linesBounds } from '../services/geometry';
@@ -22,6 +26,11 @@ export function useRideTracking(trip: Trip | null, attempt: number) {
   const points = useRef(trip?.points);
   points.current = trip?.points;
   const saved = useRef(0);
+  const route = useAppStore((s) => s.activeRoute);
+  const analysis = useActiveAnalysis();
+  useEffect(() => {
+    if (route && analysis) recordWays(routeKey(route.lines), exposureRuns(analysis.sections, route.osm, osmScale(route, analysis)));
+  }, [route, analysis]);
   useEffect(() => {
     const { set } = useAppStore.getState();
     const signal = (v: RideSignal) => {

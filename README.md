@@ -115,7 +115,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   have a cover photo: it is made smaller (1,600 px) and drawn again, so the place and time in the original
   file are gone. Above the list are the totals of this week, month and year and the longest ride. While the
   diary is open, the map shows the ways of all rides over each other (often ridden ones are stronger); a click
-  on one opens the ride. Rides are
+  on one opens the ride. A ride and the whole diary are split by the colours of the plan (car-free, lane, quiet
+  street, road): the kind of the way comes from the routes followed, the rest stays unverified. Rides are
   only in this browser (IndexedDB, `apps/web/src/services/rideLog.ts`), not in the backup file. A recording
   is stored every 10 seconds, so a closed page loses hardly anything. Parts ridden with the display off are
   missing and are not guessed; rides under 200 m are not kept.

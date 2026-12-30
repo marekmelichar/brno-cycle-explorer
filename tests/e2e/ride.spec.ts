@@ -151,7 +151,7 @@ test('ride: the route keeps the colours of the plan and is recalculated on its o
 
 test('ride: what was ridden is recorded, summed up and kept in the diary', async ({ page }) => {
   const errors = collectConsoleErrors(page);
-  await openPlan(page);
+  await openPlan(page, { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], osm: [{ from: 0, to: 3300, tags: { highway: 'cycleway' } }] }] });
   await page.getByTestId('planner-ride').click();
   await expect(page.getByTestId('ride-marker')).toBeVisible();
   // real speed: a faster move is a jump of the GPS and is not recorded
@@ -163,6 +163,7 @@ test('ride: what was ridden is recorded, summed up and kept in the diary', async
   await page.getByTestId('ride-end').click();
   await expect(page.getByTestId('ride-detail-distance')).toHaveText('0,3 km');
   await expect(page.getByTestId('ride-detail-gaps')).toHaveCount(0);
+  await expect(page.getByTestId('ride-detail-cars')).toContainText('Mimo auta');
   await expect.poll(() => page.evaluate(() => (window as any).__bceMap.getSource('bce-track')?.serialize().data.features.length)).toBe(1);
   await page.screenshot({ path: 'tests/screenshots/mobile-ride-summary.png' });
   const download = page.waitForEvent('download');
@@ -179,6 +180,7 @@ test('ride: what was ridden is recorded, summed up and kept in the diary', async
   await expect(page.getByTestId('ride-row-photo')).toBeVisible();
   await expect(page.getByTestId('rides-week')).toContainText('0,3 km');
   await expect(page.getByTestId('rides-total')).toContainText('1 jízda');
+  await expect(page.getByTestId('rides-cars')).toContainText('Mimo auta');
   await page.screenshot({ path: 'tests/screenshots/mobile-rides.png' });
   // all rides on the map; a tap on the way opens the ride
   await page.getByTestId('rides-map').click();
