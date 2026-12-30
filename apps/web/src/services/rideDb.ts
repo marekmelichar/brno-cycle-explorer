@@ -1,4 +1,4 @@
-import type { Track } from '@bce/geo';
+import type { ExposureClass, KnownWay, Track } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
 
 /** A finished ride in the diary. Made so that it can be sent to a server one day: a unique id and the time of the last change. */
@@ -16,6 +16,8 @@ export interface RideLog {
   gaps: number;
   /** Metres of climbing; null until the heights of the terrain are read. */
   gain: number | null;
+  /** Metres by how much the way has to do with cars; missing when no route with this was followed. */
+  cars?: Record<ExposureClass, number>;
   /** A few points for the small picture in the list. */
   shape: LngLat[][];
   /** The cover photo made small for the list (data URL); missing = no photo. */
@@ -36,6 +38,8 @@ export interface LiveRide {
   startedAt: number;
   savedAt: number;
   track: Track;
+  /** The routes followed so far, by their key; missing in a recording of an older version. */
+  ways?: Record<string, KnownWay[]>;
 }
 
 /* IndexedDB: a long ride has thousands of points and localStorage only about 5 MB for everything.

@@ -3,16 +3,18 @@ import { Alert, Box, Button, ButtonBase, CircularProgress, Dialog, DialogActions
 import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import MapIcon from '@mui/icons-material/MapOutlined';
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
-import { buildGpx, trackLines } from '@bce/geo';
+import { buildGpx, trackLines, type ExposureClass } from '@bce/geo';
+import { ExposureBar, ExposureKey } from '../../components/ExposureBar';
 import { useNotify } from '../../components/Notifier';
 import { changeRide, removeRide, useOpenRide, useRideGain, useRides } from '../../hooks/useRides';
 import { useI18n } from '../../i18n';
 import { fmtDateTime, fmtDuration, fmtInt, fmtKm } from '../../services/format';
 import { downloadText, linesBounds, safeFileName } from '../../services/geometry';
 import type { FullRide, RideLog } from '../../services/rideDb';
+import { carFreeShare } from '../../services/variant';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
-import { rideStats } from '../../services/rideStats';
+import { carsTotal, rideStats } from '../../services/rideStats';
 import { RideCover, useCoverChange } from './RideCover';
 import { RideShape } from './RideShape';
 
@@ -62,6 +64,22 @@ function Overview({ rides }: { rides: RideLog[] }) {
   );
 }
 
+/** How much was ridden off the traffic and how much with cars. */
+function Cars({ lengths, testid }: { lengths: Record<ExposureClass, number>; testid: string }) {
+  const { t } = useI18n();
+  const free = carFreeShare(lengths);
+  return (
+    <Box data-testid={testid}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, mb: 0.75 }}>
+        <ExposureBar lengths={lengths} />
+        {free.pct > 0 && <Box component="span" sx={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{t(free.atLeast ? 'cars.shareAtLeast' : 'cars.share', { pct: free.pct })}</Box>}
+      </Box>
+      <ExposureKey lengths={lengths} />
+      {lengths.unknown >= 20 && <Typography color="text.secondary" sx={{ px: 2, mt: 0.5, fontSize: 14 }}>{t('rides.carsUnknown')}</Typography>}
+    </Box>
+  );
+}
+
 /** Phones: folds the list, so the map with all rides gets the whole screen. */
 function WholeMap({ rides }: { rides: RideLog[] }) {
   const { t } = useI18n();
@@ -84,6 +102,7 @@ function WholeMap({ rides }: { rides: RideLog[] }) {
 function RideList() {
   const { t } = useI18n();
   const { data: rides, isError } = useRides();
+  const cars = rides && carsTotal(rides);
   if (isError) return <Alert severity="error" sx={{ m: 2 }}>{t('rides.failed')}</Alert>;
   if (!rides) return <Box sx={{ p: 3, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
   if (!rides.length) return <Typography data-testid="rides-empty" color="text.secondary" sx={{ px: 2, pb: 2 }}>{t('rides.empty')}</Typography>;
@@ -91,9 +110,10 @@ function RideList() {
     <>
       <Overview rides={rides} />
       <WholeMap rides={rides} />
-      <Typography data-testid="rides-total" sx={{ px: 2, pb: 1.5, fontSize: 18, fontWeight: 600 }}>
+      <Typography data-testid="rides-total" sx={{ px: 2, pb: cars ? 1 : 1.5, fontSize: 18, fontWeight: 600 }}>
         {t('rides.all')} {t('rides.count', { count: rides.length })} · {fmtKm(rides.reduce((a, r) => a + r.distance, 0))}
       </Typography>
+      {cars && <Box sx={{ pb: 1.5 }}><Cars lengths={cars} testid="rides-cars" /></Box>}
       {rides.map((r) => <RideRow key={r.id} ride={r} />)}
       <Typography color="text.secondary" sx={{ px: 2, py: 1.5, fontSize: 14, borderTop: '1px solid', borderColor: 'divider' }}>{t('rides.privacy')}</Typography>
     </>
@@ -141,6 +161,7 @@ function RideDetail({ ride }: { ride: FullRide }) {
         <Stat testid="ride-detail-gain" value={gain === null ? '–' : `${fmtInt(gain)} m`} label={t('rides.gain')} />
         <Stat testid="ride-detail-elapsed" value={fmtDuration(ride.elapsed)} label={t('rides.elapsed')} />
       </Box>
+      {ride.cars && <Box sx={{ mx: -2, mt: 2.25 }}><Cars lengths={ride.cars} testid="ride-detail-cars" /></Box>}
       {ride.gaps > 0 && <Typography data-testid="ride-detail-gaps" sx={{ mt: 2, pl: 1.25, borderLeft: '5px solid', borderColor: 'secondary.main' }}>{t('rides.gaps', { count: ride.gaps })}</Typography>}
       <TextField
         fullWidth

@@ -222,6 +222,7 @@ export const en: Messages = {
     month: "This month",
     year: "This year",
     longest: "Longest: {{km}}, {{name}}",
+    carsUnknown: "Unverified are the parts off the planned route or without data about the way.",
     photoAdd: "Add a photo of the trip",
     photoChange: "Change photo",
     photoRemove: "Remove photo",

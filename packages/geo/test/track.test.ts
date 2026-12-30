@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LngLat } from '@bce/shared';
-import { addFix, buildGpx, destination, joinTracks, simplifyLine, thinLines, trackLines, trackSummary, type Track } from '../src';
+import { addFix, buildGpx, destination, joinTracks, simplifyLine, thinLines, trackExposure, trackLines, trackSummary, type Track, type TrackFix } from '../src';
 
 const START: LngLat = [16.6, 49.2];
 const east = (d: number) => destination(START, 90, d);
@@ -53,6 +53,22 @@ describe('recorded track', () => {
     const loop = [START, east(100), destination(east(100), 0, 100), START];
     expect(simplifyLine(loop, 5)).toEqual(loop);
     expect(simplifyLine([START], 5)).toEqual([START]);
+  });
+  it('sorts the ridden metres by the routes followed; elsewhere it does not guess', () => {
+    const north = (p: LngLat, m: number) => destination(p, 0, m);
+    const ways = [{ cls: 'car_free' as const, coordinates: [east(0), east(500)] }, { cls: 'road' as const, coordinates: [east(500), east(1000)] }];
+    const ride = (line: LngLat[]) => [line.map((p, i): TrackFix => [p[0], p[1], i * 20])];
+    // 10 m beside the plan is the GPS
+    const along = trackExposure(ride([0, 100, 200, 300, 400, 500, 600, 700, 800].map((m) => north(east(m), 10))), ways);
+    expect(along.car_free).toBeCloseTo(500, -1);
+    expect(along.road).toBeCloseTo(300, -1);
+    expect(along.unknown).toBe(0);
+    // a parallel street, and one across the plan
+    expect(trackExposure(ride([0, 100, 200].map((m) => north(east(m), 60))), ways)).toMatchObject({ car_free: 0, road: 0 });
+    expect(trackExposure(ride([-100, 0, 100].map((m) => north(east(250), m))), ways)).toMatchObject({ car_free: 0, road: 0 });
+    const none = ride([east(0), east(100)]);
+    expect(trackExposure(none, []).unknown).toBeCloseTo(trackSummary(none).distance, 6);
+    expect(trackExposure([], ways).unknown).toBe(0);
   });
   it('GPX carries the times, and is as before without them', () => {
     const xml = buildGpx({ name: 'x', segments: [[{ lon: 16.6, lat: 49.2, time: '2026-12-29T10:00:00.000Z' }, { lon: 16.7, lat: 49.2, ele: 210 }, { lon: 16.8, lat: 49.2 }]] });

@@ -1,5 +1,6 @@
 import type { LngLat } from '@bce/shared';
-import { haversine, makeLocalProjection } from './distance';
+import { bearing, haversine, interpolate, makeLocalProjection, pointSegmentDistance, undirectedAngleDiff } from './distance';
+import type { ExposureClass, ExposureRun } from './exposure';
 
 /** Longitude, latitude, seconds from the start of the ride. */
 export type TrackFix = [number, number, number];
@@ -107,4 +108,60 @@ export function simplifyLine(line: LngLat[], tolerance: number): LngLat[] {
     todo.push([from, at], [at, to]);
   }
   return line.filter((_, i) => keep[i]);
+}
+
+/** A stretch of a planned route and how much it has to do with cars. */
+export type KnownWay = Pick<ExposureRun, 'cls' | 'coordinates'>;
+/** The error of a GPS in a street; farther than this from the plan it is another way. */
+const SAME_WAY_M = 25;
+/** A street crossing the plan is close to it, but leads elsewhere. */
+const SAME_WAY_DEG = 45;
+const PIECE_M = 25;
+const CELL_M = 200;
+
+/**
+ * Metres ridden by how much the way has to do with cars. A recording is only points, so the kind of the way comes
+ * from the routes the rider followed; what was ridden elsewhere is "unknown", never a guess. The sum is the
+ * distance of the ride.
+ */
+export function trackExposure(track: Track, ways: KnownWay[]): Record<ExposureClass, number> {
+  const out: Record<ExposureClass, number> = { car_free: 0, lane: 0, calm: 0, road: 0, unknown: 0 };
+  const start = track[0]?.[0];
+  if (!start) return out;
+  const { project } = makeLocalProjection(start[1]);
+  type Seg = { a: [number, number]; b: [number, number]; dir: number; cls: ExposureClass };
+  // squares of the map with the stretches near them: a long ride has thousands of points, and so do its routes
+  const cells = new Map<string, Seg[]>();
+  const cell = (m: number) => Math.floor(m / CELL_M);
+  for (const { cls, coordinates: c } of ways)
+    for (let i = 1; i < c.length; i++) {
+      const [a, b] = [project(c[i - 1]), project(c[i])];
+      const seg = { a, b, dir: bearing(c[i - 1], c[i]), cls };
+      for (let x = cell(Math.min(a[0], b[0]) - SAME_WAY_M); x <= cell(Math.max(a[0], b[0]) + SAME_WAY_M); x++)
+        for (let y = cell(Math.min(a[1], b[1]) - SAME_WAY_M); y <= cell(Math.max(a[1], b[1]) + SAME_WAY_M); y++) {
+          const key = `${x},${y}`;
+          const list = cells.get(key);
+          if (list) list.push(seg);
+          else cells.set(key, [seg]);
+        }
+    }
+  for (const line of trackLines(track))
+    for (let i = 1; i < line.length; i++) {
+      const [from, to] = [line[i - 1], line[i]];
+      const len = haversine(from, to);
+      const dir = bearing(from, to);
+      const n = Math.max(1, Math.ceil(len / PIECE_M));
+      for (let k = 0; k < n; k++) {
+        const p = project(interpolate(from, to, (k + 0.5) / n));
+        let near = SAME_WAY_M;
+        let cls: ExposureClass = 'unknown';
+        for (const s of cells.get(`${cell(p[0])},${cell(p[1])}`) ?? []) {
+          if (undirectedAngleDiff(dir, s.dir) > SAME_WAY_DEG) continue;
+          const d = pointSegmentDistance(p, s.a, s.b);
+          if (d < near) [near, cls] = [d, s.cls];
+        }
+        out[cls] += len / n;
+      }
+    }
+  return out;
 }
