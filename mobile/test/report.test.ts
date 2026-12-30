@@ -21,6 +21,12 @@ describe('report of the trial ride', () => {
     expect(late.longestDelay).toBe(28_000);
     expect(report([start, ...every2(0, 10)], 100_000).longestGap).toBe(90_000);
   });
+  it('an old position from before the start says nothing about the ride', () => {
+    const t0 = 1_000_000;
+    const at = (s: number, measured = s): Entry => ({ t: t0 + s * 1000, e: 'fix', at: t0 + measured * 1000, accuracy: 5, speed: 0, step: 0 });
+    const r = report([{ ...start, t: t0 }, at(1, -292), at(3), at(5)], t0 + 6000);
+    expect(r).toMatchObject({ fixes: 2, firstFix: 3000, gaps: [], longestDelay: 0 });
+  });
   it('reads a file cut off in the middle of a line', () => {
     expect(parseLog(`${JSON.stringify(start)}\n${JSON.stringify(fix(2))}\n{"t":4000,"e":"fi`)).toHaveLength(2);
   });

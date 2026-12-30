@@ -56,6 +56,7 @@ export function report(log: Entry[], now: number): Report {
         since = null;
       } else if (x.state === 'background') since ??= x.t;
     } else if (x.e === 'fix') {
+      if (x.at < start) continue; // the last known place from before the ride, sent by Android first
       at.push(x.at);
       out.longestDelay = Math.max(out.longestDelay, x.t - x.at);
       out.distance += x.step ?? 0;

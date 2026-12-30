@@ -101,7 +101,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#141716' },
-  content: { paddingHorizontal: 20, paddingTop: 72, paddingBottom: 48, gap: 20 },
+  content: { paddingHorizontal: 20, paddingTop: 72, paddingBottom: 96, gap: 20 },
   title: { color: '#f4f4ee', fontSize: 36, fontWeight: '800' },
   text: { color: '#f4f4ee', fontSize: 17, lineHeight: 24 },
   button: { minHeight: 64, borderRadius: 2, alignItems: 'center', justifyContent: 'center' },
