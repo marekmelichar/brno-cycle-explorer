@@ -10,8 +10,9 @@ accuracy, speed and distances, **never positions**.
 ## Android
 
 The APK is built by GitHub Actions (`.github/workflows/mobile-android.yml`) after a push that changes `mobile/`:
-open the run, download the artifact `cyklo-zkouska-apk`, unzip it and install the APK. It is signed with the
-public debug key of the Expo template: fine for a trial, not for a store.
+the newest one is in the public pre-release
+[`mobile-trial`](https://github.com/marekmelichar/brno-cycle-explorer/releases/tag/mobile-trial), the one of each
+run in its artifact `cyklo-zkouska-apk`. It is signed with the public debug key of the Expo template: fine for a trial, not for a store.
 
 On a computer with Android Studio and a phone on a cable:
 

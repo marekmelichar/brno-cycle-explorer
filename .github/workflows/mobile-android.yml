@@ -1,6 +1,7 @@
 name: Mobile trial (Android APK)
 
-# Builds the trial app from mobile/ and keeps the APK as an artifact; it has nothing to do with the web deploy.
+# Builds the trial app from mobile/, keeps the APK as an artifact and puts it in the "mobile-trial" pre-release,
+# where it can be downloaded without signing in. It has nothing to do with the web deploy.
 on:
   push:
     branches-ignore: [main]
@@ -46,3 +47,23 @@ jobs:
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name cyklo-zkouska-apk
+      - run: mv app-release.apk cyklo-zkouska.apk
+      # one pre-release, always with the newest APK
+      - run: |
+          gh release view mobile-trial > /dev/null 2>&1 ||
+            gh release create mobile-trial --prerelease --latest=false --target "$GITHUB_SHA" --title "Cyklo zkouška (Android)" --notes ""
+          gh release upload mobile-trial cyklo-zkouska.apk --clobber
+          gh release edit mobile-trial --notes "Zkušební aplikace pro Android, sestavená z $GITHUB_SHA. Není určená k běžnému používání."
