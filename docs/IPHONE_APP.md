@@ -74,7 +74,8 @@ tímto způsobem.
 
 ### Co zatím ukázal krok 0
 
-Samsung A13 (Android 14), 30. 12. 2026, 5 minut na kabelu, v místnosti. Zkouška venku bez kabelu ještě chybí.
+Samsung A13 (Android 14), 30. 12. 2026: 5 minut na kabelu v místnosti a 4 minuty pěšky venku bez kabelu, telefon
+zamčený v kapse (93 poloh, žádná mezera, 4 hlášky ze 4 a byly slyšet). Hodinová jízda a spotřeba baterie ještě chybí.
 
 - Záznam i hlášky běžely i se zhasnutým displejem, bez mezery a bez restartu.
 - Zavření aplikace záznam přežije, **hlas ne**: `expo-speech` při něm hlas vypne a znovu ho nezapne.
