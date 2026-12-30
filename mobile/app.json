@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Cyklo zkouška",
+    "slug": "bce-trial",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#141716",
+    "ios": { "bundleIdentifier": "eu.nettio.cyklo.trial" },
+    "android": {
+      "package": "eu.nettio.cyklo.trial",
+      "allowBackup": false,
+      "permissions": ["android.permission.POST_NOTIFICATIONS"],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.VIBRATE"],
+      "adaptiveIcon": { "backgroundColor": "#141716", "foregroundImage": "./assets/icon-foreground.png" }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Aplikace zaznamenává jízdu, i když je displej zhasnutý.",
+          "motionUsagePermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
+    ]
+  }
+}

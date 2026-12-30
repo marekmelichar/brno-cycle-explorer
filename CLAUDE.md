@@ -49,6 +49,9 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off
 
 ## Other conventions
 
+- `mobile/` (Expo, trial app) has its own `package.json` and lockfile and is not an npm workspace, so the web
+  build and deploy do not depend on it. After changing it, run also `npm run typecheck` there. See
+  [mobile/README.md](mobile/README.md).
 - UI texts are in `apps/web/src/i18n/cs.ts` and `en.ts`; add every key to both (the types
   enforce parity).
 - The OSM cycling overlay is data built outside the app (`tiles/`, README "Cycling layer"). Surface

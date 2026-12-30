@@ -1,6 +1,6 @@
 # Návrh: aplikace pro iPhone
 
-Stav: návrh k rozhodnutí, nic z toho zatím není naprogramované. Verze a pravidla ověřené 30. 12. 2026.
+Stav: návrh; hotová je jen zkušební aplikace pro krok 0 (`mobile/`, zatím se sestavuje pro Android). Verze a pravidla ověřené 30. 12. 2026.
 
 ## Proč
 
@@ -43,7 +43,7 @@ z přepínače), záznam se zastaví.
 
 ```
 apps/web        web (beze změny pro uživatele)
-apps/ios        nové: obrazovky aplikace
+mobile          nové: obrazovky aplikace (iPhone i Android), zatím mimo npm workspaces
 packages/ride   nové: logika jízdy, přesunutá z webu
 packages/geo    beze změny (výpočty nad trasou, odbočky, záznam, barvy)
 packages/shared beze změny (typy, odkaz na plán)
@@ -65,6 +65,9 @@ Každý krok je samostatný a po každém se dá skončit.
 | **2. Jízda** | Otevření z odkazu, mapa s barvami trasy, odbočky, hlas, přepočet, záznam | Celou trasu jde ujet se zhasnutým displejem |
 | **3. Po jízdě** | Souhrn, seznam jízd, sdílení GPX | Jízda se dá dostat na web |
 | **4. Potom** | Odbočka na zamčené obrazovce, mapa bez signálu, Android, App Store | podle toho, co bude chybět |
+
+Krok 0 proběhne nejdřív na Androidu (nepotřebuje Mac ani účet Apple) a hned potom krátce na iPhonu, ještě před krokem 2.
+Úspěch na Androidu totiž o iPhonu nic nedokazuje.
 
 Krok 0 rozhoduje. Když záznam nebo hlas se zhasnutým displejem nebudou spolehlivé, zbytek nemá smysl stavět
 tímto způsobem.
@@ -96,9 +99,7 @@ tímto způsobem.
    - A: aplikace má jednoduchý seznam, na web jde jízda přes GPX a *Moje jízdy* ho naučíme načíst (**doporučeno**)
    - B: účty a synchronizace hned; jeden deník, ale víc práce a data o pohybu na serveru
    - C: deník jen v aplikaci
-3. **Android**
-   - A: až po iPhonu, kód bude z velké části stejný (**doporučeno**)
-   - B: oba najednou
+3. **Android:** rozhodnuto, vyvíjí a ladí se na něm jako první, kód je pro oba systémy společný.
 
 ## Zdroje
 
