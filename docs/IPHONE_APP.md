@@ -32,7 +32,7 @@ kódem na 24 hodin.
 | Základ | Expo 58, React Native 0.88 | React a TypeScript jako na webu |
 | Mapa | `@maplibre/maplibre-react-native` 11 | stejný formát stylů map; kamera umí sledovat směr jízdy |
 | Poloha | `expo-location` + `expo-task-manager` | běží dál na pozadí |
-| Hlas | `expo-speech` | se zhasnutým displejem ověřit v kroku 0 |
+| Hlas | `expo-speech`, na Androidu nejspíš vlastní modul | důvod je v části Co zatím ukázal krok 0 |
 | Uložení | `expo-sqlite` | místo IndexedDB |
 
 **Povolení polohy:** stačí „Při používání aplikace“. Jízda začíná v otevřené aplikaci a pak pokračuje na pozadí,
@@ -71,6 +71,19 @@ Krok 0 proběhne nejdřív na Androidu (nepotřebuje Mac ani účet Apple) a hne
 
 Krok 0 rozhoduje. Když záznam nebo hlas se zhasnutým displejem nebudou spolehlivé, zbytek nemá smysl stavět
 tímto způsobem.
+
+### Co zatím ukázal krok 0
+
+Samsung A13 (Android 14), 30. 12. 2026, 5 minut na kabelu, v místnosti. Zkouška venku bez kabelu ještě chybí.
+
+- Záznam i hlášky běžely i se zhasnutým displejem, bez mezery a bez restartu.
+- Zavření aplikace záznam přežije, **hlas ne**: `expo-speech` při něm hlas vypne a znovu ho nezapne.
+- Výchozí hlas Samsungu neumí česky. `expo-speech` pak bez chyby mluví jazykem telefonu a jiný hlasový modul
+  vybrat neumí. Pomohlo stáhnout češtinu u Googlu a nastavit ho v telefonu jako výchozí.
+- `expo-speech` na Androidu bere jen `cs`, ne `cs-CZ`.
+
+Pro krok 2 z toho plyne malý vlastní modul pro hlas na Androidu: sám vybere hlas, který umí česky, přežije zavření
+aplikace, a když čeština chybí, řekne to před jízdou.
 
 ## Cena a co je potřeba
 
