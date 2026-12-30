@@ -6,6 +6,9 @@ import * as TaskManager from 'expo-task-manager';
 import { currentLog, newLog, openLastLog, write } from './log';
 import { metres } from './report';
 
+// expo-speech on Android takes only a bare language: with a region it silently speaks the phone's language
+const CZECH = Platform.OS === 'android' ? 'cs' : 'cs-CZ';
+
 const TASK = 'ride';
 const SAY_EVERY_MS = 60_000;
 
@@ -21,7 +24,7 @@ function everyMinute(now: number) {
   said = n;
   write({ t: now, e: 'say', n });
   Speech.speak(`Minuta ${n}`, {
-    language: 'cs-CZ',
+    language: CZECH,
     onDone: () => write({ t: Date.now(), e: 'said', n }),
     onError: (e) => write({ t: Date.now(), e: 'sayFailed', n, error: text(e) }),
   });
