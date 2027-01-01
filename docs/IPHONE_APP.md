@@ -74,8 +74,15 @@ tímto způsobem.
 
 ### Co zatím ukázal krok 0
 
-Samsung A13 (Android 14), 30. 12. 2026: 5 minut na kabelu v místnosti a 4 minuty pěšky venku bez kabelu, telefon
-zamčený v kapse (93 poloh, žádná mezera, 4 hlášky ze 4 a byly slyšet). Hodinová jízda a spotřeba baterie ještě chybí.
+Samsung A13 (Android 14), aplikace na pozadí nebo zhasnutý displej, bez kabelu:
+
+| Zkouška | Délka | Polohy | Mezery nad 15 s | Hlášky |
+| --- | --- | --- | --- | --- |
+| Pěšky, 30. 12. 2026 | 4 min, 0,3 km | 93 | 0 | 4 ze 4, z kapsy slyšet |
+| Jízda, přečteno 1. 1. 2027 | 33 min 31 s, 9,7 km | 983 (po 2 s) | 0 | 33 ze 33 |
+
+Zpoždění polohy bylo při jízdě nejvýš 2 s. Spotřebu baterie ještě neznáme: telefon ukázal 100 % před jízdou i po ní,
+což kolem plného nabití není spolehlivé.
 
 - Záznam i hlášky běžely i se zhasnutým displejem, bez mezery a bez restartu.
 - Zavření aplikace záznam přežije, **hlas ne**: `expo-speech` při něm hlas vypne a znovu ho nezapne.
