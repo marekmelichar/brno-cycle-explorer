@@ -79,7 +79,7 @@ Samsung A13 (Android 14), aplikace na pozadí nebo zhasnutý displej, bez kabelu
 | Zkouška | Délka | Polohy | Mezery nad 15 s | Hlášky |
 | --- | --- | --- | --- | --- |
 | Pěšky, 30. 12. 2026 | 4 min, 0,3 km | 93 | 0 | 4 ze 4, z kapsy slyšet |
-| Jízda, přečteno 1. 1. 2027 | 33 min 31 s, 9,7 km | 983 (po 2 s) | 0 | 33 ze 33 |
+| Jízda, přečteno 1. 1. 2027 | 33 min 31 s, 9,7 km | 983 (po 2 s) | 0 | 33 ze 33, za jízdy slyšet |
 
 Zpoždění polohy bylo při jízdě nejvýš 2 s. Spotřebu baterie ještě neznáme: telefon ukázal 100 % před jízdou i po ní,
 což kolem plného nabití není spolehlivé.
