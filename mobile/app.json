@@ -7,7 +7,10 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#141716",
-    "ios": { "bundleIdentifier": "eu.nettio.cyklo.trial" },
+    "ios": {
+      "bundleIdentifier": "eu.nettio.cyklo.trial",
+      "infoPlist": { "UIBackgroundModes": ["audio"] }
+    },
     "android": {
       "package": "eu.nettio.cyklo.trial",
       "allowBackup": false,

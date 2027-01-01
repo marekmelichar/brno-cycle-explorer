@@ -105,7 +105,7 @@ aplikace, a když čeština chybí, řekne to před jízdou.
 
 | Riziko | Co s tím |
 |---|---|
-| Hlas se zhasnutým displejem mlčí | Zkouška v kroku 0; možná bude potřeba povolit i zvuk na pozadí |
+| Hlas se zhasnutým displejem mlčí | Zkouška v kroku 0; zvuk na pozadí má zkušební aplikace povolený. Hlas půjde vypnout a aplikace na něm nesmí záviset |
 | Odkaz z našeho webu iPhone otevře zase v Safari | Tlačítko použije vlastní adresu aplikace (`bce://`), QR kód běžný odkaz |
 | Web a aplikace chtějí jinou verzi Reactu | Každá část má svou verzi, sdílené balíčky na Reactu nezávisí |
 | Mapa bez signálu | Vrstvu cyklotras (PMTiles) knihovna offline možná neuloží; trasa, odbočky a záznam na mapě nezávisí |

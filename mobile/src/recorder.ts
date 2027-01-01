@@ -17,6 +17,20 @@ let said = 0;
 let before: [number, number] | null = null;
 const text = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/**
+ * An iPhone mutes the app's sound when it is locked or silent, unless the app asks to play like a music player.
+ * expo-audio is left out of the Android build (package.json), so it must not be loaded there.
+ */
+async function letVoicePlayLocked() {
+  if (Platform.OS !== 'ios') return;
+  try {
+    const { setAudioModeAsync } = await import('expo-audio');
+    await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'mixWithOthers' });
+  } catch (e) {
+    write({ t: Date.now(), e: 'error', error: `audio: ${text(e)}` });
+  }
+}
+
 /** Called with every position: timers do not run reliably with the display off. */
 function everyMinute(now: number) {
   const n = Math.floor((now - startedAt) / SAY_EVERY_MS);
@@ -52,6 +66,7 @@ export const ready: Promise<void> = (async () => {
   startedAt = currentLog()[0]?.t ?? Date.now();
   said = Math.floor((Date.now() - startedAt) / SAY_EVERY_MS);
   write({ t: Date.now(), e: 'restart' });
+  await letVoicePlayLocked();
 })().catch(() => undefined);
 
 AppState.addEventListener('change', (state) => {
@@ -76,6 +91,7 @@ export async function start(): Promise<string | null> {
   said = 0;
   before = null;
   write({ t: startedAt, e: 'start', device: deviceName(), battery: power.batteryLevel, saving: power.lowPowerMode, optimized });
+  await letVoicePlayLocked();
   try {
     await Location.startLocationUpdatesAsync(TASK, {
       accuracy: Location.Accuracy.BestForNavigation,

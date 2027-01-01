@@ -26,11 +26,29 @@ npx expo run:android --device --variant release
 
 ## iPhone
 
-Needs a Mac with Xcode; not tried yet.
+Not tried yet. Needs a Mac with the current Xcode, Node 22 and [CocoaPods](https://cocoapods.org). A free Apple
+account is enough, but the app then stops working after 7 days.
+
+Once, before the first build:
+
+1. Xcode → Settings → Accounts: sign in, then Manage Certificates → + → Apple Development.
+2. Connect the iPhone by cable, unlock it and trust the computer.
+3. iPhone: Settings → Privacy & Security → Developer Mode → on (shown after the phone was connected to Xcode).
+
+Then in `mobile/`:
+
+```bash
+npm ci
+```
 
 ```bash
 npx expo run:ios --device --configuration Release
 ```
+
+If the iPhone refuses to open the app: Settings → General → VPN & Device Management → trust the developer.
+
+An iPhone mutes an app when it is locked or silent. The trial therefore has the background mode `audio` and sets the
+audio session with `expo-audio`, which is left out of the Android build.
 
 ## Development
 
