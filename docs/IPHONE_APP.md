@@ -45,14 +45,14 @@ z přepínače), záznam se zastaví.
 ```
 apps/web        web (beze změny pro uživatele)
 mobile          nové: obrazovky aplikace (iPhone i Android), zatím mimo npm workspaces
-packages/ride   nové: logika jízdy, přesunutá z webu
+packages/ride   logika jízdy přesunutá z webu (krok 1)
 packages/geo    beze změny (výpočty nad trasou, odbočky, záznam, barvy)
 packages/shared beze změny (typy, odkaz na plán)
 ```
 
 - **Rovnou:** `packages/geo` a `packages/shared`, asi 3 700 řádků. Prohlížeč potřebuje jen čtení GPX, a to aplikace nepoužije.
-- **Po přesunu do `packages/ride`:** postup po trase, přepočet, záznam, souhrny, hlášky (`ride.ts`, `rideLog.ts`,
-  `rideStats.ts`, část `rideVoice.ts` a `useNavigation.ts`). Na prohlížeči závisí jen ukládání a pár řádků kolem.
+- **Z `packages/ride`:** postup po trase, kdy co ohlásit a kdy přepočítat, texty hlášek, vzory vibrací, souhrn a součty jízd.
+  Na webu zůstává ukládání, přehrávání hlasu a samotné překlady.
 - **Znovu:** obrazovky, mapa a ukládání. MUI ani `maplibre-gl` v React Native nefungují.
 
 ## Postup
@@ -119,7 +119,8 @@ Neověřeno: hlas z reproduktoru v tichém režimu. Na kole se zvlášť nezkou�
 
 - **Odbočky** na poloze záviset mohou: kdo stojí, k odbočce se neblíží. Po rozjezdu ale první hláška může přijít pozdě
   nebo chybět, proto se po mezeře hned ohlásí nejbližší odbočka.
-- **Sjetí z trasy a přepočet** dnes na webu měří časovače. Na pozadí na ně není spoleh, čas se musí počítat z poloh.
+- **Sjetí z trasy a přepočet** se nesmí spoléhat na časovače, na pozadí neběží spolehlivě. Rozhodování je proto od kroku 1
+  čisté a čas dostává zvenku: aplikace ho volá s každou polohou, web navíc každou sekundu.
 - **Dlouho bez polohy** není chyba, dokud nevíme, že se jede. Obrazovka ukáže stáří poslední polohy, hlas nehlásí nic.
 - **Záznam** bere čas měření polohy, ne čas doručení. Chybějící začátek se nedomýšlí: mezera do 150 m se spojí rovnou
   čarou, delší záznam rozdělí (tak to už dělá `packages/geo/src/track.ts`).

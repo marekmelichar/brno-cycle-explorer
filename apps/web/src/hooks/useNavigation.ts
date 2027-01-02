@@ -1,9 +1,9 @@
 import { pavedTransfer } from '@bce/geo';
 import { useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { chainedTurn, nextTurn, samplePoints, turnCue, turnsAlong, type RideTurn, type TurnCue } from '@bce/geo';
+import { chainedTurn, nextTurn, samplePoints, turnsAlong, type RideTurn } from '@bce/geo';
 import type { TFunction } from 'i18next';
-import { OFF_ROUTE_MS, advanceRide, cueText, leftRoute, remaining, remainingTargets, rerouteDue, rideTargets, vibratePattern, wayText, type RerouteTry, type Translate } from '@bce/ride';
+import { NEW_GUIDE, advanceRide, cueText, guideRide, leftRoute, remaining, remainingTargets, rideTargets, vibratePattern, watchLeft, wayText, type RerouteTry, type Translate } from '@bce/ride';
 import { useNotify } from '../components/Notifier';
 import { useI18n } from '../i18n';
 import { api, apiErrorText } from '../services/api';
@@ -17,6 +17,9 @@ import { routeKey } from './useRouteSlope';
 import type { Trip } from './useTrip';
 
 const translate = (t: TFunction): Translate => (key, values) => t(key, values ?? {});
+
+/** How often to look whether the rider is off the route for too long: standing there brings no new position. */
+const OFF_CHECK_MS = 1000;
 
 export interface Navigation {
   turn: RideTurn;
@@ -41,40 +44,34 @@ export function useNavigation(trip: Trip | null): { hasTurns: boolean; next: Nav
     retry: 2,
     queryFn: () => loadTurnWays(turns, points!, route!.osm, route!.engineDistance ? route!.engineDistance / points![points!.length - 1].d : 1),
   });
-  const last = useRef<TurnCue | null>(null);
-  const arrived = useRef(false);
+  const guide = useRef(NEW_GUIDE);
   useEffect(() => {
-    last.current = null;
-    arrived.current = false;
+    guide.current = NEW_GUIDE;
   }, [turns]);
 
   const say = (text: string) => voice && speak(text, lang);
   const total = points?.[points.length - 1].d ?? 0;
-  useEffect(() => {
-    if (!ride?.fix || ride.signal !== 'ok' || !ride.onRoute || ride.d === null) return;
-    if (total && total - ride.d <= 30) {
-      if (!arrived.current) say(t('ride.finished'));
-      arrived.current = true;
-      return;
-    }
-    const cue = turnCue(turns, ride.d, ride.fix.speed, last.current);
-    if (!cue) return;
-    // announced a moment ago as "and then": repeating it would only talk over the first one
-    const known = last.current?.stage === 2 && last.current.i === cue.i - 1 && !!chainedTurn(turns, cue.i - 1);
-    last.current = cue;
-    if (!known || chainedTurn(turns, cue.i)) say(cueText(cue, turns, ways, translate(t)));
-    vibrate(vibratePattern(turns[cue.i].kind, cue.stage));
-    // only a new position can bring a new announcement
-  }, [ride?.fix, turns]);
-
-  const off = !!ride && ride.signal === 'ok' && !ride.onRoute && ride.d !== null;
-  useEffect(() => {
-    if (!off) return;
-    const timer = setTimeout(() => {
+  const announce = useRef<() => void>(() => undefined);
+  announce.current = () => {
+    if (!ride) return;
+    const next = guideRide(guide.current, { ride, turns, total, now: Date.now() });
+    guide.current = next.guide;
+    const { event } = next;
+    if (event?.kind === 'arrived') say(t('ride.finished'));
+    else if (event?.kind === 'off') {
       say(t('ride.say.off'));
       vibrate(vibratePattern('off', 2));
-    }, OFF_ROUTE_MS);
-    return () => clearTimeout(timer);
+    } else if (event) {
+      if (!event.silent) say(cueText(event.cue, turns, ways, translate(t)));
+      vibrate(vibratePattern(turns[event.cue.i].kind, event.cue.stage));
+    }
+  };
+  const off = !!ride && ride.signal === 'ok' && !ride.onRoute && ride.d !== null;
+  useEffect(() => announce.current(), [ride?.fix, off, turns]);
+  useEffect(() => {
+    if (!off) return;
+    const timer = setInterval(() => announce.current(), OFF_CHECK_MS);
+    return () => clearInterval(timer);
   }, [off]);
   useEffect(() => stopSpeech, []);
 
@@ -132,15 +129,17 @@ export function useReroute(trip: Trip | null) {
 
   const ride = useAppStore((s) => s.ride);
   const left = !!ride && !!trip && trip.route.kind === 'calculated' && leftRoute(ride, remaining(trip, ride.d).finished);
-  const tick = useRef<(offMs: number) => void>(() => undefined);
-  tick.current = (offMs) => {
-    const p = useAppStore.getState().ride?.fix?.p;
-    if (p && !isPending && navigator.onLine && rerouteDue({ offMs, now: Date.now(), p, last: last.current })) reroute(true);
+  const since = useRef<number | null>(null);
+  const check = useRef<() => void>(() => undefined);
+  check.current = () => {
+    const next = watchLeft(since.current, { left, now: Date.now(), p: ride?.fix?.p ?? null, last: last.current });
+    since.current = next.since;
+    if (next.due && !isPending && navigator.onLine) reroute(true);
   };
   useEffect(() => {
+    check.current();
     if (!left) return;
-    const since = Date.now();
-    const timer = setInterval(() => tick.current(Date.now() - since), 1000);
+    const timer = setInterval(() => check.current(), OFF_CHECK_MS);
     return () => clearInterval(timer);
   }, [left]);
   return { reroute: () => reroute(), rerouting: isPending };
