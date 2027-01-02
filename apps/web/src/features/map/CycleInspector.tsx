@@ -1,9 +1,9 @@
 import { AddToRoute } from '../routing/AddToRoute';
+import { StartElsewhere } from '../routing/StartElsewhere';
 import { PickSpot } from './UrbanHour';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Box, Button, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { SearchBox } from '../../components/SearchBox';
 import { surfaceLabel } from '@bce/geo';
 import { useI18n } from '../../i18n';
 import { useAppConfig, useInfrastructure } from '../../hooks/data';
@@ -90,7 +90,6 @@ function GoThere({ name, position }: { name: string; position: [number, number] 
   const { t } = useI18n();
   const { goTo } = useRoutePlanner();
   const set = useAppStore((s) => s.set);
-  const [choosing, setChoosing] = useState(false);
   const go = (from?: { name: string; position: [number, number] }) => {
     set({ tab: 'map', cycleDetail: null });
     goTo({ name, position }, from);
@@ -98,12 +97,7 @@ function GoThere({ name, position }: { name: string; position: [number, number] 
   return (
     <>
       <Button variant="contained" onClick={() => go()} data-testid="spot-go" sx={{ mt: 1, mr: 1 }}>{t('cycle.goThere')}</Button>
-      <Button onClick={() => setChoosing(!choosing)} aria-expanded={choosing} data-testid="spot-go-from" sx={{ mt: 1, mr: 1 }}>{t('cycle.goFrom')}</Button>
-      {choosing && (
-        <Box data-testid="spot-from" sx={{ my: 1 }}>
-          <SearchBox autoFocus placeholder={t('cycle.fromAddress')} onSelect={(r) => go({ name: r.label.split(',').slice(0, 2).join(','), position: [r.lon, r.lat] })} />
-        </Box>
-      )}
+      <StartElsewhere onSelect={go} testid="spot-go-from" />
     </>
   );
 }

@@ -104,4 +104,20 @@ test.describe('stairs finder', () => {
     if (cfg.routing.available) await expect(page.getByTestId('planner-status')).toContainText(/\d+,\d km|\d+ m/, { timeout: 90_000 });
     expect(errors).toEqual([]);
   });
+
+  test('plan to the stairs from a typed address', async ({ page }) => {
+    await page.route('**/api/stairs', (r) => r.fulfill({ json: MOCK }));
+    await page.route('**/api/geocode?**', (r) => r.fulfill({ json: { results: [{ id: 'a1', label: 'Česká 5, Brno, Česko', lat: 49.1966, lon: 16.6069 }] } }));
+    await openStairs(page);
+    await page.getByTestId('stair-item').filter({ hasText: 'Testovací' }).click();
+    await page.getByTestId('stair-plan-from').click();
+    await page.getByLabel('Odkud: adresa nebo místo').fill('Česká 5');
+    await page.screenshot({ path: 'tests/screenshots/desktop-stairs-from.png' });
+    const request = page.waitForRequest((r) => r.url().endsWith('/api/route') && r.method() === 'POST');
+    await page.getByRole('option', { name: /Česká 5/ }).click();
+    expect((await request).postDataJSON().waypoints).toEqual([[16.6069, 49.1966], [16.606, 49.195]]);
+    await page.getByTestId('plan-edit').click();
+    await expect(page.getByLabel('Název bodu 1')).toHaveValue('Česká 5, Brno');
+    await expect(page.getByLabel('Název bodu 2')).toHaveValue('Testovací schody');
+  });
 });

@@ -27,6 +27,7 @@ import { Fold } from '../../components/Fold';
 import { SwitchRow } from '../../components/SwitchRow';
 import { FONT, FONT_HEAD } from '../../theme';
 import { AddToRoute } from '../routing/AddToRoute';
+import { StartElsewhere } from '../routing/StartElsewhere';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../i18n';
 import { usePlanToStair, stairTarget, useStairs, useStepsLabel } from '../../hooks/useStairs';
@@ -214,6 +215,7 @@ function StairDetail({ stair: s, distance, tileData, onClose }: { stair: Stair; 
         <Button fullWidth variant="contained" title={t('stairs.planHereTip')} startIcon={locating ? <CircularProgress size={18} /> : <DirectionsBikeIcon />} onClick={() => plan(s)} disabled={locating} data-testid="stair-plan" sx={{ minHeight: 56, fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 24 }}>
           {t('stairs.planHere')}
         </Button>
+        <StartElsewhere key={s.id} onSelect={(from) => plan(s, from)} testid="stair-plan-from" />
         <AddToRoute name={s.name ?? (s.stepCount !== null ? t('stairs.destNameSteps', { count: s.stepCount }) : t('stairs.destName'))} position={stairTarget(s)} />
       </Box>
       <Table size="small">
