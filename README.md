@@ -261,7 +261,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   location. Details: step count, estimated drop (steps × 16 cm, labelled as an estimate), length,
   surface, width, handrail, lighting, ramp, and the upper end when OSM has `incline`. Missing values
   show as "not in OSM", never guessed. **"Naplánovat sem"** (Plan route here) makes the upper end
-  the destination and your location the start. If Overpass is unreachable, the panel falls back to the
+  the destination and your location the start; **Odjinud** (From elsewhere) takes a typed address
+  instead. If Overpass is unreachable, the panel falls back to the
   stairs in the basemap tiles currently on screen, and says so (no step counts there)
   (`packages/geo/src/stairs.ts`, `apps/api/src/services/stairs-service.ts`).
 - **Search**: Nominatim through the backend proxy. Debounced to 600 ms, needs at least 3

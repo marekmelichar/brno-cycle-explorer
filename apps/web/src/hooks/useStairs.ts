@@ -5,6 +5,7 @@ import { distanceToStair, isPracticeStair } from '@bce/geo';
 import { api } from '../services/api';
 import { newWaypointId, useAppStore } from '../store/useAppStore';
 import { useI18n } from '../i18n';
+import { linesBounds } from '../services/geometry';
 import { useLocationStart } from './usePlanSharing';
 
 /** Where the list comes from: full OSM data from the API, or the limited map-tile fallback. */
@@ -66,12 +67,12 @@ export function useStairs(): StairsView {
 /** Upper end when OSM says (incline), otherwise the start of the drawn line. */
 export const stairTarget = (s: Stair): LngLat => s.top ?? s.lines[0][0];
 
-/** "Plan a route here": the stairs become the destination, the device location the start. */
+/** "Plan a route here": the stairs become the destination, the given point or the device location the start. */
 export function usePlanToStair() {
   const { t } = useI18n();
   const locationStart = useLocationStart();
   const plan = useCallback(
-    (s: Stair) => {
+    (s: Stair, from?: { name: string; position: LngLat }) => {
       const st = useAppStore.getState();
       st.set({
         tab: 'planner',
@@ -79,6 +80,7 @@ export function usePlanToStair() {
         plannerMode: 'auto',
         roundTrip: false,
         waypoints: [
+          ...(from ? [{ id: newWaypointId(), position: from.position, name: from.name, autoName: false }] : []),
           {
             id: newWaypointId(),
             position: stairTarget(s),
@@ -93,6 +95,11 @@ export function usePlanToStair() {
         selectedSectionId: null,
         routeDirty: true,
       });
+      if (from) {
+        const b = linesBounds([[from.position, stairTarget(s)]]);
+        if (b) st.fitTo(b);
+        return;
+      }
       // the location becomes the start; if it is refused, the user taps a start on the map
       locationStart.start();
     },
