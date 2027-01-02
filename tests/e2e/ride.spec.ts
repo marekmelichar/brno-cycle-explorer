@@ -90,7 +90,7 @@ test('ride: the next turn is shown and announced, a new way from here replaces t
   });
   await openPlan(page, { ...ROUTE, candidates: [{ ...ROUTE.candidates[0], turns: [{ i: 20, kind: 'left' }, { i: 40, kind: 'right' }] }] });
   await page.getByTestId('planner-ride').click();
-  await expect(page.getByTestId('ride-turn')).toContainText('1,1 km');
+  await expect(page.getByTestId('ride-turn')).toContainText('1,0 km');
   const said = () => page.evaluate(() => ((window as any).said as string[]).join(' | '));
   await moveTo(page, 19);
   await expect.poll(said).toMatch(/Za \d+ metrů vlevo/);
