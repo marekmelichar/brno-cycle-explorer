@@ -1,6 +1,7 @@
 # Návrh: aplikace pro iPhone
 
-Stav: návrh; hotová je jen zkušební aplikace pro krok 0 (`mobile/`, zatím se sestavuje pro Android). Verze a pravidla ověřené 30. 12. 2026.
+Stav: krok 0 proběhl na Androidu i na iPhonu (2. 1. 2027). Hotová je jen zkušební aplikace
+(`mobile/`). Verze a pravidla ověřené 30. 12. 2026.
 
 ## Proč
 
@@ -66,13 +67,14 @@ Každý krok je samostatný a po každém se dá skončit.
 | **3. Po jízdě** | Souhrn, seznam jízd, sdílení GPX | Jízda se dá dostat na web |
 | **4. Potom** | Odbočka na zamčené obrazovce, mapa bez signálu, Android, App Store | podle toho, co bude chybět |
 
-Krok 0 proběhne nejdřív na Androidu (nepotřebuje Mac ani účet Apple) a hned potom krátce na iPhonu, ještě před krokem 2.
-Úspěch na Androidu totiž o iPhonu nic nedokazuje.
+Krok 0 rozhodoval o tom, jestli má smysl stavět zbytek tímto způsobem. Podle zkoušek na obou systémech **má**: v rychlých
+úsecích záznam i hlas se zhasnutým displejem fungují. Mezery na iPhonu vznikaly hlavně při dlouhém stání a návrh s nimi
+musí počítat (níže). Samostatná zkouška na kole není potřeba:
+bereme ji jako rovnocennou jízdě z 2. 1. 2027.
 
-Krok 0 rozhoduje. Když záznam nebo hlas se zhasnutým displejem nebudou spolehlivé, zbytek nemá smysl stavět
-tímto způsobem.
+### Co ukázal krok 0
 
-### Co zatím ukázal krok 0
+#### Android
 
 Samsung A13 (Android 14), aplikace na pozadí nebo zhasnutý displej, bez kabelu:
 
@@ -93,6 +95,35 @@ což kolem plného nabití není spolehlivé.
 Pro krok 2 z toho plyne malý vlastní modul pro hlas na Androidu: sám vybere hlas, který umí česky, přežije zavření
 aplikace, a když čeština chybí, řekne to před jízdou.
 
+#### iPhone
+
+iPhone 16 Plus (iOS 27.2.1), 2. 1. 2027, bez úprav kódu. 99,9 % času na pozadí nebo se zamčeným displejem:
+
+| Co | Výsledek |
+| --- | --- |
+| Délka | 179 min, 24 km |
+| Mezery nad 15 s v rychlých úsecích (60 a 74 km/h, ne na kole) | 0 |
+| Mezery nad 15 s celkem | 36, nejdelší 7 min 24 s; 31 z nich při dlouhém stání |
+| Hlášky | 121 ze 121 zadaných, všechny slyšet i se zamčeným displejem; 57 dalších minut se vůbec nezadalo |
+| Restarty a chyby | 0 |
+| Baterie | 90 → 80 %, asi 3,4 % za hodinu |
+
+- **Při stání iPhone někdy polohy neposílá.** Přesnost přitom klesla až na 1 414 m, nejspíš v budově (nepotvrzeno).
+  Zbylých 5 mezer mimo dlouhé stání vysvětlených není.
+- **Bez nové polohy aplikace mlčí**, protože hlášky spouští jen poloha. Poměr 121/121 to neukáže, počítá jen zadané hlášky.
+- **Po delším stání chybělo asi 140 m** začátku cesty.
+
+Neověřeno: hlas z reproduktoru v tichém režimu. Na kole se zvlášť nezkoušelo (rozhodnuto, že to není potřeba).
+
+#### Co z toho plyne pro krok 2
+
+- **Odbočky** na poloze záviset mohou: kdo stojí, k odbočce se neblíží. Po rozjezdu ale první hláška může přijít pozdě
+  nebo chybět, proto se po mezeře hned ohlásí nejbližší odbočka.
+- **Sjetí z trasy a přepočet** dnes na webu měří časovače. Na pozadí na ně není spoleh, čas se musí počítat z poloh.
+- **Dlouho bez polohy** není chyba, dokud nevíme, že se jede. Obrazovka ukáže stáří poslední polohy, hlas nehlásí nic.
+- **Záznam** bere čas měření polohy, ne čas doručení. Chybějící začátek se nedomýšlí: mezera do 150 m se spojí rovnou
+  čarou, delší záznam rozdělí (tak to už dělá `packages/geo/src/track.ts`).
+
 ## Cena a co je potřeba
 
 - **Mac s Xcode.** M1 Air by měl stačit. Aplikaci pro iPhone nejde sestavit na Linuxu, tedy ani v cloudové relaci.
@@ -105,7 +136,8 @@ aplikace, a když čeština chybí, řekne to před jízdou.
 
 | Riziko | Co s tím |
 |---|---|
-| Hlas se zhasnutým displejem mlčí | Zkouška v kroku 0; zvuk na pozadí má zkušební aplikace povolený. Hlas půjde vypnout a aplikace na něm nesmí záviset |
+| Hlas se zhasnutým displejem mlčí | Na obou telefonech ve zkoušce fungoval; na iPhonu zbývá ověřit reproduktor v tichém režimu. Hlas půjde vypnout a aplikace na něm nesmí záviset |
+| iPhone při stání přestane posílat polohy | Hlášky a přepočet počítají s mezerou, viz Co z toho plyne pro krok 2; rozjezd po zastávce ověřit v kroku 2 |
 | Odkaz z našeho webu iPhone otevře zase v Safari | Tlačítko použije vlastní adresu aplikace (`bce://`), QR kód běžný odkaz |
 | Web a aplikace chtějí jinou verzi Reactu | Každá část má svou verzi, sdílené balíčky na Reactu nezávisí |
 | Mapa bez signálu | Vrstvu cyklotras (PMTiles) knihovna offline možná neuloží; trasa, odbočky a záznam na mapě nezávisí |
@@ -114,7 +146,7 @@ aplikace, a když čeština chybí, řekne to před jízdou.
 ## K rozhodnutí
 
 1. **Účet Apple**
-   - A: nejdřív zdarma, platit až po povedeném kroku 0 (**doporučeno**)
+   - A: nejdřív zdarma, platit až na začátku kroku 2; do té doby stačí nahrávat kabelem (**doporučeno**)
    - B: zaplatit hned a používat TestFlight od začátku
 2. **Kde bude deník.** Bez účtů se jízdy z aplikace na webu samy neobjeví.
    - A: aplikace má jednoduchý seznam, na web jde jízda přes GPX a *Moje jízdy* ho naučíme načíst (**doporučeno**)
