@@ -1,8 +1,9 @@
 import { AddToRoute } from '../routing/AddToRoute';
 import { PickSpot } from './UrbanHour';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Box, Button, Chip, Divider, IconButton, Link, Paper, SvgIcon, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import { SearchBox } from '../../components/SearchBox';
 import { surfaceLabel } from '@bce/geo';
 import { useI18n } from '../../i18n';
 import { useAppConfig, useInfrastructure } from '../../hooks/data';
@@ -84,16 +85,27 @@ function Trail({ trail }: { trail: CycleTrailInfo }) {
   );
 }
 
-/** Plans the route to a bike spot, from the device location or from home. */
+/** Plans the route to a bike spot: from the device location (or home), or from an address typed in. */
 function GoThere({ name, position }: { name: string; position: [number, number] }) {
   const { t } = useI18n();
   const { goTo } = useRoutePlanner();
   const set = useAppStore((s) => s.set);
-  const go = () => {
+  const [choosing, setChoosing] = useState(false);
+  const go = (from?: { name: string; position: [number, number] }) => {
     set({ tab: 'map', cycleDetail: null });
-    void goTo({ name, position });
+    goTo({ name, position }, from);
   };
-  return <Button variant="contained" onClick={go} data-testid="spot-go" sx={{ mt: 1, mr: 1 }}>{t('cycle.goThere')}</Button>;
+  return (
+    <>
+      <Button variant="contained" onClick={() => go()} data-testid="spot-go" sx={{ mt: 1, mr: 1 }}>{t('cycle.goThere')}</Button>
+      <Button onClick={() => setChoosing(!choosing)} aria-expanded={choosing} data-testid="spot-go-from" sx={{ mt: 1, mr: 1 }}>{t('cycle.goFrom')}</Button>
+      {choosing && (
+        <Box data-testid="spot-from" sx={{ my: 1 }}>
+          <SearchBox autoFocus placeholder={t('cycle.fromAddress')} onSelect={(r) => go({ name: r.label.split(',').slice(0, 2).join(','), position: [r.lon, r.lat] })} />
+        </Box>
+      )}
+    </>
+  );
 }
 
 const BUSINESS = new Set(['restaurant', 'cafe', 'pub', 'bike_shop']);
@@ -131,7 +143,7 @@ function Poi({ poi }: { poi: CyclePoiInfo }) {
         {(BUSINESS.has(poi.type) || poi.opening_hours) && <Row label={t('cycle.openingHours')}>{poi.opening_hours ?? t('cycle.notInOsm')}</Row>}
         {poi.type === 'bike_shop' && <Row label={t('cycle.repair')}>{t(`cycle.repairValue.${poi.repair}`, { defaultValue: poi.repair ?? t('cycle.notInOsm') })}</Row>}
       </Rows>
-      {isSpot(poi.type) && !poi.urban?.approximate && !tripOpen && <GoThere name={poi.name ?? type} position={poi.position} />}
+      {isSpot(poi.type) && !poi.urban?.approximate && !tripOpen && <GoThere key={poi.position.join()} name={poi.name ?? type} position={poi.position} />}
       {!poi.urban?.approximate && <AddToRoute name={poi.name ?? type} position={poi.position} />}
       {poi.urban && !tripOpen && (
         <>
