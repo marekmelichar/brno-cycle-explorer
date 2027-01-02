@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 
 /** Layers used less often: bike spots, trails, relief, 3D terrain, traffic noise and live traffic. */
-export function MapLayers() {
+export function ExtraLayers() {
   const { t } = useI18n();
   const { data: config } = useAppConfig();
   const s = useAppStore();
