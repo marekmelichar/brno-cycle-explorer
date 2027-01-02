@@ -757,6 +757,8 @@ export const en: Messages = {
     sharedLoadedLoop: "Loop loaded from a link.",
     myLocation: "My location",
     myLocationTip: "Start from my location",
+    fromElsewhere: "From elsewhere",
+    fromAddress: "From address or place",
     locating: "Finding your location…",
     geoUnsupported: "This browser cannot find your location.",
     geoDenied: "Location access is blocked. Allow it in your browser settings (needs HTTPS).",

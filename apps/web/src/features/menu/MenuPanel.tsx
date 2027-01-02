@@ -13,7 +13,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { FONT } from '../../theme';
 import { CityLayers, DataStatus } from '../infrastructure/InfrastructurePanel';
 import { MainLayers } from '../map/MainLayers';
-import { MapLayers } from '../map/MapLayers';
+import { ExtraLayers } from '../map/ExtraLayers';
 import { OverlayOpacity } from '../map/OverlayOpacity';
 import { MapLegend } from './MapLegend';
 
@@ -40,7 +40,7 @@ function Layers() {
   return (
     <Fold id="menu-layers" title={showInfra ? t('menu.allLayers', { n: CATEGORY_ORDER.length }) : t('menu.moreLayers')} open={open} onToggle={() => setChoice(!open)} testid="layers-toggle">
       <Box sx={{ px: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <MapLayers />
+        <ExtraLayers />
         <CityLayers />
         <OverlayOpacity />
         <DataStatus />

@@ -163,7 +163,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   (surface of every way open to bikes: paved / gravel / rough / unknown) and **Zastávky** (drinking
   water, restaurants, cafés, pubs, bike shops, self-service repair, bike parking, train stations;
   with a filter, from zoom 13), **Bike spoty** (pump tracks, dirt and BMX parks, skateparks) and **Traily**
-  (coloured by difficulty: S0–S1, S2, S3 and more). A bike spot has a button that plans the route to it. A click shows the detail. Businesses have a plain link to a Google
+  (coloured by difficulty: S0–S1, S2, S3 and more). A bike spot has a button that plans the route to it from your
+  location (or Home), and **Odjinud** (From elsewhere) to type a different starting address. A click shows the detail. Businesses have a plain link to a Google
   Maps search; nothing is loaded from Google. A missing surface shows as "není v OSM" (not in OSM),
   never guessed. See [Cycling layer](#cycling-layer-openstreetmap).
 - **Live traffic**: jams, accidents, road closures and on-road hazards from the city's Waze
@@ -260,7 +261,8 @@ Web app for finding, viewing, analysing and planning bike routes in Brno. It use
   location. Details: step count, estimated drop (steps × 16 cm, labelled as an estimate), length,
   surface, width, handrail, lighting, ramp, and the upper end when OSM has `incline`. Missing values
   show as "not in OSM", never guessed. **"Naplánovat sem"** (Plan route here) makes the upper end
-  the destination and your location the start. If Overpass is unreachable, the panel falls back to the
+  the destination and your location the start; **Odjinud** (From elsewhere) takes a typed address
+  instead. If Overpass is unreachable, the panel falls back to the
   stairs in the basemap tiles currently on screen, and says so (no step counts there)
   (`packages/geo/src/stairs.ts`, `apps/api/src/services/stairs-service.ts`).
 - **Search**: Nominatim through the backend proxy. Debounced to 600 ms, needs at least 3

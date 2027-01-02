@@ -13,13 +13,18 @@ import { useNotify } from '../components/Notifier';
 import { useI18n } from '../i18n';
 import { useAppConfig, useInfraIndex } from './data';
 
+interface NamedPoint {
+  name: string;
+  position: LngLat;
+}
+
 interface RoutePlanner {
   /** Calculates the route through the points; fit zooms the map to the result. */
   calculate: (wps?: Waypoint[], fit?: boolean) => void;
   calculating: boolean;
   selectCandidate: (c: RouteCandidate) => void;
-  /** Route from where I am (or from home) to a destination, shown on the route screen of the planner. */
-  goTo: (dest: { name: string; position: LngLat }) => void;
+  /** Route to a destination from the given start, or else from where I am (or from home), shown on the route screen of the planner. */
+  goTo: (dest: NamedPoint, from?: NamedPoint) => void;
   /** A loop of about so many kilometres from where I am (or from home). */
   goLoop: (km: number) => void;
   /** Length of the loop whose start is being located right now. */
@@ -217,27 +222,31 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
     );
   };
 
-  const goTo = async (dest: { name: string; position: LngLat }) => {
+  const goTo = async (dest: NamedPoint, from?: NamedPoint) => {
     const seq = ++goToSeq.current;
     setLocatingLoop(null);
-    setLocatingTo(dest.position);
-    const here = await currentPosition();
+    setLocatingTo(from ? null : dest.position);
+    // a chosen start needs no location, so the browser is not asked for it
+    const here = from ? null : await currentPosition();
     if (seq !== goToSeq.current) return; // another destination was chosen meanwhile
     setLocatingTo(null);
     const st = useAppStore.getState();
     if (st.tab !== 'map') return; // the user went on to another panel
-    if (here && haversine(here, dest.position) < ARRIVED_M) {
+    const known = from?.position ?? here;
+    if (known && haversine(known, dest.position) < ARRIVED_M) {
       notify(t('home.arrived', { name: dest.name }), 'info');
       return;
     }
     const home = st.places.find((p) => p.kind === 'home' && p.position);
-    const fromHome = !here && home?.position && haversine(home.position, dest.position) >= ARRIVED_M ? home : null;
+    const fromHome = !known && home?.position && haversine(home.position, dest.position) >= ARRIVED_M ? home : null;
     const end: Waypoint = { id: newWaypointId(), position: dest.position, name: dest.name, autoName: false };
-    const start: Waypoint | null = here
-      ? { id: newWaypointId(), position: here, name: t('planner.myLocation'), autoName: true, fromLocation: true }
-      : fromHome
-        ? { id: newWaypointId(), position: fromHome.position!, name: fromHome.name ?? t('home.kind.home'), autoName: false }
-        : null;
+    const start: Waypoint | null = from
+      ? { id: newWaypointId(), position: from.position, name: from.name, autoName: false }
+      : here
+        ? { id: newWaypointId(), position: here, name: t('planner.myLocation'), autoName: true, fromLocation: true }
+        : fromHome
+          ? { id: newWaypointId(), position: fromHome.position!, name: fromHome.name ?? t('home.kind.home'), autoName: false }
+          : null;
     if (!start) {
       // nowhere to start from: show the destination and say what is missing, keep the current plan
       st.fitTo([...dest.position, ...dest.position]);
@@ -347,7 +356,7 @@ export function RoutePlannerProvider({ children }: { children: ReactNode }) {
 
   const stableCalculate = useCallback<RoutePlanner['calculate']>((w, f) => latest.current.calculate(w, f), []);
   const stableSelect = useCallback<RoutePlanner['selectCandidate']>((c) => latest.current.selectCandidate(c), []);
-  const stableGoTo = useCallback<RoutePlanner['goTo']>((d) => void latest.current.goTo(d), []);
+  const stableGoTo = useCallback<RoutePlanner['goTo']>((d, from) => void latest.current.goTo(d, from), []);
   const stableGoLoop = useCallback<RoutePlanner['goLoop']>((km) => void latest.current.goLoop(km), []);
   const value = useMemo(
     () => ({ calculate: stableCalculate, calculating: isPending, selectCandidate: stableSelect, goTo: stableGoTo, locatingTo, goLoop: stableGoLoop, locatingLoop }),
