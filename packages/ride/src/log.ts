@@ -47,6 +47,12 @@ export type Recording = Pick<LiveRide, 'id' | 'name' | 'startedAt'>;
 /** The routes followed during the ride, by their key. */
 export type Ways = Record<string, KnownWay[]>;
 
+/**
+ * Seconds from the start of the recording to the moment a position was measured. Several positions may be delivered
+ * at once, so the time of the delivery would be wrong. One from before the start or from the future is a wrong clock.
+ */
+export const trackTime = (startedAt: number, at: number, now: number) => (Math.min(now, Math.max(startedAt, at)) - startedAt) / 1000;
+
 /** The ride for the diary; null when there is hardly any. */
 export function buildRide(r: Recording, track: Track, ways: Ways = {}): FullRide | null {
   const sum = trackSummary(track);

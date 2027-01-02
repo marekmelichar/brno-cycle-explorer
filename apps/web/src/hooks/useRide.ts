@@ -41,10 +41,10 @@ export function useRideTracking(trip: Trip | null, attempt: number) {
     if (!('geolocation' in navigator)) return signal('unavailable');
     signal('waiting');
     const id = navigator.geolocation.watchPosition(
-      ({ coords }) => {
+      ({ coords, timestamp }) => {
         const s = useAppStore.getState();
         if (!s.ride) return;
-        recordFix([coords.longitude, coords.latitude], coords.accuracy);
+        recordFix([coords.longitude, coords.latitude], coords.accuracy, timestamp);
         if (!points.current) return;
         const ride = advanceRide(s.ride, points.current, { p: [coords.longitude, coords.latitude], accuracy: coords.accuracy, heading: coords.heading, speed: coords.speed });
         set({ ride });

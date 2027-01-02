@@ -48,6 +48,15 @@ describe('diary of rides', () => {
     expect([db.rides.size, db.live.size]).toEqual([1, 0]);
     expect(currentRecording()).toBeNull();
   });
+  it('positions delivered late and at once keep the time of their measuring', () => {
+    startRecording('x');
+    const t0 = Date.now();
+    vi.advanceTimersByTime(420_000);
+    for (let k = 0; k <= 20; k++) recordFix(destination(START, 90, k * 25), 8, t0 + k * 5000);
+    const { ride } = finishRecording()!;
+    expect(ride).toMatchObject({ elapsed: 100, moving: 100, gaps: 0, endedAt: '2026-12-29T10:01:40.000Z' });
+    expect(ride.distance).toBeCloseTo(500, -1);
+  });
   it('a try of the button is not a ride', () => {
     startRecording('x');
     go(0, 100);

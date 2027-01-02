@@ -122,7 +122,7 @@ Neověřeno: hlas z reproduktoru v tichém režimu. Na kole se zvlášť nezkou�
 - **Sjetí z trasy a přepočet** se nesmí spoléhat na časovače, na pozadí neběží spolehlivě. Rozhodování je proto od kroku 1
   čisté a čas dostává zvenku: aplikace ho volá s každou polohou, web navíc každou sekundu.
 - **Dlouho bez polohy** není chyba, dokud nevíme, že se jede. Obrazovka ukáže stáří poslední polohy, hlas nehlásí nic.
-- **Záznam** bere čas měření polohy, ne čas doručení. Chybějící začátek se nedomýšlí: mezera do 150 m se spojí rovnou
+- **Záznam** bere čas měření polohy, ne čas doručení (od kroku 1 i na webu). Chybějící začátek se nedomýšlí: mezera do 150 m se spojí rovnou
   čarou, delší záznam rozdělí (tak to už dělá `packages/geo/src/track.ts`).
 
 ## Cena a co je potřeba

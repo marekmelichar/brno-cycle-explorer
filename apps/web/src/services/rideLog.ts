@@ -1,5 +1,5 @@
 import { addFix, joinTracks, type KnownWay, type Track } from '@bce/geo';
-import { buildRide, type FullRide, type Recording, type Ways } from '@bce/ride';
+import { buildRide, trackTime, type FullRide, type Recording, type Ways } from '@bce/ride';
 import type { LngLat } from '@bce/shared';
 import { rideDb } from './rideDb';
 
@@ -38,9 +38,10 @@ const store = () => {
 };
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-export function recordFix(p: LngLat, accuracy: number) {
+/** `at` = when the position was measured; it may be delivered later. */
+export function recordFix(p: LngLat, accuracy: number, at = Date.now()) {
   if (!now) return;
-  addFix(now.track, p, accuracy, (Date.now() - now.startedAt) / 1000);
+  addFix(now.track, p, accuracy, trackTime(now.startedAt, at, Date.now()));
   if (Date.now() - now.stored > STORE_EVERY_MS) store();
 }
 
