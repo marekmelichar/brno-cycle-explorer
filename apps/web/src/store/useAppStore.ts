@@ -14,7 +14,7 @@ import {
 import { cheapestInsert, haversine, DEFAULT_MATCH_OPTIONS, type GpxWarning, type MatchOptions, type TrackPoint } from '@bce/geo';
 
 import { DEFAULT_PLACES, MAX_PLACES, toFavorites, type MyPlace } from '../services/places';
-import type { Ride } from '../services/ride';
+import type { ActiveRoute, Ride } from '@bce/ride';
 import type { CycleDetail, CyclePoiType } from '../features/map/cycleLayers';
 
 /** map = "where to" (home), planner = the route, menu = map and tools; the rest are tools opened from the menu. */
@@ -28,6 +28,7 @@ export interface StairFilters {
   hideNoBicycle: boolean;
 }
 export const DEFAULT_STAIR_FILTERS: StairFilters = { minSteps: 0, outdoorOnly: true, hideNoBicycle: false };
+export type { ActiveRoute };
 export type PlannerMode = 'auto' | 'manual';
 
 export interface Waypoint {
@@ -40,25 +41,6 @@ export interface Waypoint {
   fromLocation?: boolean;
   /** A place to pass (pump track, stairs, pub…): a loop with a start and only such places keeps its chosen length. */
   spot?: boolean;
-}
-
-/** The route currently analysed and shown on the map. `kind` tells its provenance. */
-export interface ActiveRoute {
-  kind: 'gpx' | 'calculated' | 'manual';
-  name: string;
-  lines: LngLat[][];
-  /** Elevation per vertex for GPX, or engine samples for calculated routes */
-  elevations: Array<number | null> | null;
-  meta?: Record<string, string | number>;
-  /** OSM way tags along a calculated route (BRouter), as engine-distance intervals. */
-  osm?: OsmInterval[] | null;
-  /** Route length as measured by the engine, to align OSM intervals with the analysis. */
-  engineDistance?: number;
-  turns?: RouteTurn[] | null;
-  /** Language-neutral id of the variant, to calculate the same kind of route again. */
-  variantCode?: string;
-  strictPaved?: boolean;
-  urbanHour?: { budget: number; riding: number; stops: string[] };
 }
 
 /** All of them live in localStorage (about 5 MB). */

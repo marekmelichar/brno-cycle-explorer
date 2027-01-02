@@ -1,5 +1,3 @@
-import type { TurnKind } from '@bce/shared';
-
 /** Speech and vibration of the device; both are missing on some of them, which is fine. */
 const LANG = { cs: 'cs-CZ', en: 'en-GB' } as const;
 
@@ -31,13 +29,6 @@ export const stopSpeech = () => {
   if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
 };
 
-/** Two short pulses = left, one long = right, readable without looking or hearing. */
-export function vibratePattern(kind: TurnKind | 'off', stage: 1 | 2): number[] {
-  if (kind === 'off') return [100, 80, 100, 80, 100, 80, 100];
-  if (stage === 1) return [80];
-  if (/left/.test(kind)) return [150, 120, 150];
-  return /right/.test(kind) ? [500] : [150];
-}
 export const vibrate = (pattern: number[]) => {
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(pattern);
 };

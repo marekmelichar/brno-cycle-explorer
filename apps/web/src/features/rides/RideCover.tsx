@@ -4,7 +4,7 @@ import AddPhotoIcon from '@mui/icons-material/AddAPhotoOutlined';
 import { useNotify } from '../../components/Notifier';
 import { changeRidePhoto, useRidePhoto } from '../../hooks/useRides';
 import { useI18n } from '../../i18n';
-import type { RideLog } from '../../services/rideDb';
+import type { RideLog } from '@bce/ride';
 
 /** Choosing, changing and removing the cover photo; `input` has to be on the page. */
 export function useCoverChange(ride: RideLog) {

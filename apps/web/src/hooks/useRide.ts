@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useMediaQuery } from '@mui/material';
 import { exposureRuns } from '@bce/geo';
-import { advanceRide, forgetRide, newRide, readStoredRide, storeRide, type RideSignal } from '../services/ride';
+import { advanceRide, newRide, type RideSignal } from '@bce/ride';
+import { forgetRide, readStoredRide, storeRide } from '../services/ride';
 import { osmScale } from '../services/osm';
 import { finishRecording, recordFix, recordWays, resumeRecording, startRecording } from '../services/rideLog';
 import { tripTitle } from '../services/tripTitle';

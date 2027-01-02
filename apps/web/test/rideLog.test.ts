@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { destination } from '@bce/geo';
 import type { LngLat } from '@bce/shared';
-import type { FullRide, LiveRide } from '../src/services/rideDb';
+import type { FullRide, LiveRide } from '@bce/ride';
 
 const db = vi.hoisted(() => ({ rides: new Map<string, unknown>(), live: new Map<string, unknown>() }));
 vi.mock('../src/services/rideDb', () => ({

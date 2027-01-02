@@ -1,47 +1,11 @@
-import type { ExposureClass, KnownWay, Track } from '@bce/geo';
-import type { LngLat } from '@bce/shared';
+import type { Track } from '@bce/geo';
+import type { FullRide, LiveRide, RideLog } from '@bce/ride';
 
-/** A finished ride in the diary. Made so that it can be sent to a server one day: a unique id and the time of the last change. */
-export interface RideLog {
-  v: 1;
-  id: string;
-  name: string;
-  startedAt: string;
-  endedAt: string;
-  updatedAt: string;
-  /** Metres and seconds of what was recorded. */
-  distance: number;
-  moving: number;
-  elapsed: number;
-  gaps: number;
-  /** Metres of climbing; null until the heights of the terrain are read. */
-  gain: number | null;
-  /** Metres by how much the way has to do with cars; missing when no route with this was followed. */
-  cars?: Record<ExposureClass, number>;
-  /** A few points for the small picture in the list. */
-  shape: LngLat[][];
-  /** The cover photo made small for the list (data URL); missing = no photo. */
-  thumb?: string | null;
-}
 /** The cover photo as bytes: Safari has lost stored blobs before. */
 export interface RidePhoto {
   type: string;
   bytes: ArrayBuffer;
 }
-export type FullRide = RideLog & { track: Track };
-
-/** A ride being recorded, stored every few seconds: the phone may close the page at any time. */
-export interface LiveRide {
-  id: string;
-  name: string;
-  /** Milliseconds; the times of the track count from it. */
-  startedAt: number;
-  savedAt: number;
-  track: Track;
-  /** The routes followed so far, by their key; missing in a recording of an older version. */
-  ways?: Record<string, KnownWay[]>;
-}
-
 /* IndexedDB: a long ride has thousands of points and localStorage only about 5 MB for everything.
    The tracks are apart from the numbers, so the list does not read them. */
 let opened: Promise<IDBDatabase> | null = null;

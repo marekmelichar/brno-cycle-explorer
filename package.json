@@ -11,7 +11,7 @@
     "dev": "concurrently -k -n api,web -c cyan,green \"npm run dev -w @bce/api\" \"npm run dev -w @bce/web\"",
     "build": "npm run build -w @bce/api && npm run build -w @bce/web",
     "start": "npm run start -w @bce/api",
-    "typecheck": "tsc -p packages/shared && tsc -p packages/geo && tsc -p apps/api --noEmit && tsc -p apps/web --noEmit",
+    "typecheck": "tsc -p packages/shared && tsc -p packages/geo && tsc -p packages/ride && tsc -p apps/api --noEmit && tsc -p apps/web --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off"
   },

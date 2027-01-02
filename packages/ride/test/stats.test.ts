@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carsTotal, rideStats } from '../src/services/rideStats';
+import { carsTotal, rideStats } from '../src';
 
 const ride = (y: number, m: number, d: number, distance: number, h = 12) => ({ startedAt: new Date(y, m - 1, d, h).toISOString(), distance });
 

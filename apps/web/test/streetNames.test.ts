@@ -3,7 +3,7 @@ import type { VectorTileLayer } from '@mapbox/vector-tile';
 import type { LngLat } from '@bce/shared';
 import { namesInTile } from '../src/services/streetNames';
 import { tilePos } from '../src/services/tripTiles';
-import { vibratePattern } from '../src/services/rideVoice';
+import { vibratePattern } from '@bce/ride';
 
 const P: LngLat = [16.618, 49.2055];
 const [fx, fy] = tilePos(P, 14);

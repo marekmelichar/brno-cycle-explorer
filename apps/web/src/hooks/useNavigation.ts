@@ -3,32 +3,20 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { chainedTurn, nextTurn, samplePoints, turnCue, turnsAlong, type RideTurn, type TurnCue } from '@bce/geo';
 import type { TFunction } from 'i18next';
+import { OFF_ROUTE_MS, advanceRide, cueText, leftRoute, remaining, remainingTargets, rerouteDue, rideTargets, vibratePattern, wayText, type RerouteTry, type Translate } from '@bce/ride';
 import { useNotify } from '../components/Notifier';
 import { useI18n } from '../i18n';
 import { api, apiErrorText } from '../services/api';
-import { OFF_ROUTE_MS, advanceRide, leftRoute, remaining, remainingTargets, rerouteDue, rideTargets, storeRide, type RerouteTry } from '../services/ride';
-import { speak, stopSpeech, vibrate, vibratePattern } from '../services/rideVoice';
-import { loadTurnWays, type TurnWay } from '../services/streetNames';
+import { storeRide } from '../services/ride';
+import { speak, stopSpeech, vibrate } from '../services/rideVoice';
+import { loadTurnWays } from '../services/streetNames';
 import { routeOfCandidate } from '../services/variant';
 import { useAppStore } from '../store/useAppStore';
 import { useAppConfig } from './data';
 import { routeKey } from './useRouteSlope';
 import type { Trip } from './useTrip';
 
-export const wayText = (w: TurnWay | undefined, t: TFunction) => w?.name ?? (w?.kind ? t(`ride.way.${w.kind}`) : null);
-/** Tens of metres; the GPS does not know more. */
-export const roundMetres = (m: number) => (m < 100 ? Math.max(10, Math.round(m / 10) * 10) : Math.round(m / 50) * 50);
-
-function cueText(cue: TurnCue, turns: RideTurn[], ways: TurnWay[] | undefined, t: TFunction): string {
-  const turn = turns[cue.i];
-  const then = cue.stage === 2 ? chainedTurn(turns, cue.i) : null;
-  const what = t(`ride.turn.${turn.kind}`, { n: turn.exit });
-  return [
-    t(cue.stage === 2 ? 'ride.say.now' : 'ride.say.ahead', { m: roundMetres(cue.distance), what }),
-    wayText(ways?.[cue.i], t),
-    then && t('ride.say.then', { what: t(`ride.turn.${then.kind}`, { n: then.exit }) }),
-  ].filter(Boolean).join(', ');
-}
+const translate = (t: TFunction): Translate => (key, values) => t(key, values ?? {});
 
 export interface Navigation {
   turn: RideTurn;
@@ -74,7 +62,7 @@ export function useNavigation(trip: Trip | null): { hasTurns: boolean; next: Nav
     // announced a moment ago as "and then": repeating it would only talk over the first one
     const known = last.current?.stage === 2 && last.current.i === cue.i - 1 && !!chainedTurn(turns, cue.i - 1);
     last.current = cue;
-    if (!known || chainedTurn(turns, cue.i)) say(cueText(cue, turns, ways, t));
+    if (!known || chainedTurn(turns, cue.i)) say(cueText(cue, turns, ways, translate(t)));
     vibrate(vibratePattern(turns[cue.i].kind, cue.stage));
     // only a new position can bring a new announcement
   }, [ride?.fix, turns]);
@@ -93,7 +81,7 @@ export function useNavigation(trip: Trip | null): { hasTurns: boolean; next: Nav
   const i = ride?.d == null || !ride.onRoute ? -1 : nextTurn(turns, ride.d);
   return {
     hasTurns: turns.length > 0,
-    next: i < 0 ? null : { turn: turns[i], distance: Math.max(0, turns[i].d - ride!.d!), way: wayText(ways?.[i], t), then: chainedTurn(turns, i) },
+    next: i < 0 ? null : { turn: turns[i], distance: Math.max(0, turns[i].d - ride!.d!), way: wayText(ways?.[i], translate(t)), then: chainedTurn(turns, i) },
   };
 }
 

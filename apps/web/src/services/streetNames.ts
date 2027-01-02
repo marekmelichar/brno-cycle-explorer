@@ -1,5 +1,6 @@
 import { VectorTile, type VectorTileLayer } from '@mapbox/vector-tile';
 import { osmClass, type OsmClass, type RidePoint, type RideTurn } from '@bce/geo';
+import { WAY_KINDS, type TurnWay, type WayKind } from '@bce/ride';
 import type { OsmInterval } from '@bce/shared';
 import Pbf from 'pbf';
 import { nearestLines, tilePos } from './tripTiles';
@@ -10,15 +11,6 @@ const Z = 14;
 const WITHIN_M = 12;
 /** Where behind the turn to look at the street; the crossing itself belongs to both. */
 const LOOK_M = [15, 25, 40];
-
-/** Ways named by their kind when they have no name of their own. */
-const KINDS = ['cycleway', 'path', 'pedestrian', 'steps', 'track'] as const;
-export type WayKind = (typeof KINDS)[number];
-/** Where a turn leads: the name of the street, or at least what kind of way it is. */
-export interface TurnWay {
-  name: string | null;
-  kind: WayKind | null;
-}
 
 interface Look {
   turn: number;
@@ -42,7 +34,7 @@ function looksAfter(turns: RideTurn[], points: RidePoint[], osm: OsmInterval[] |
   });
 }
 
-const isKind = (c: OsmClass | null): c is WayKind => !!c && (KINDS as readonly string[]).includes(c);
+const isKind = (c: OsmClass | null): c is WayKind => !!c && (WAY_KINDS as readonly string[]).includes(c);
 
 /** The most frequent value, the earlier one on a tie. */
 function most<T>(list: T[]): T | null {

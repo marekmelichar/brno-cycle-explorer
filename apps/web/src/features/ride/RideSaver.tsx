@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ButtonBase, Box, Portal } from '@mui/material';
 import { useI18n } from '../../i18n';
 import type { Navigation } from '../../hooks/useNavigation';
-import { roundMetres } from '../../hooks/useNavigation';
+import { roundMetres } from '@bce/ride';
 import { fmtKm } from '../../services/format';
 import { SAVER_AWAKE_MS, saverSleeps } from '../../services/ride';
 import { useAppStore } from '../../store/useAppStore';

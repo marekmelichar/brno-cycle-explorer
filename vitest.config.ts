@@ -8,6 +8,7 @@ export default defineConfig({
     alias: {
       '@bce/shared': r('./packages/shared/src/index.ts'),
       '@bce/geo': r('./packages/geo/src/index.ts'),
+      '@bce/ride': r('./packages/ride/src/index.ts'),
     },
   },
   test: {

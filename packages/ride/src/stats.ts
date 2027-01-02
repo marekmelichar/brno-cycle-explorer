@@ -1,5 +1,5 @@
 import { EXPOSURE_CLASSES, type ExposureClass } from '@bce/geo';
-import type { RideLog } from './rideDb';
+import type { RideLog } from './log';
 
 type Ride = Pick<RideLog, 'startedAt' | 'distance'>;
 export interface Total {

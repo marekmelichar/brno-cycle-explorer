@@ -3,14 +3,14 @@ import { Box, Button, IconButton, Typography, useMediaQuery } from '@mui/materia
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RouteIcon from '@mui/icons-material/AltRoute';
+import { remaining, roundMetres, type Ride } from '@bce/ride';
 import type { TFunction } from 'i18next';
 import { useRideTracking, useWakeLock, endRide } from '../../hooks/useRide';
-import { roundMetres, useNavigation, useReroute, type Navigation } from '../../hooks/useNavigation';
+import { useNavigation, useReroute, type Navigation } from '../../hooks/useNavigation';
 import { useTrip, type Trip } from '../../hooks/useTrip';
 import { useI18n } from '../../i18n';
 import { fmtDuration, fmtInt, fmtKm } from '../../services/format';
 import { rideTime, routeDestination } from '../../services/places';
-import { remaining, type Ride } from '../../services/ride';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT_HEAD } from '../../theme';
 import { RideSaver } from './RideSaver';

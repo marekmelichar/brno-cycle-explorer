@@ -1,7 +1,7 @@
 # Brno Cycle Explorer: notes for Claude
 
 npm workspaces monorepo: `apps/web` (React + MapLibre), `apps/api` (Fastify), `packages/shared`
-(types), `packages/geo` (pure geometry). See README.md for features and configuration.
+(types), `packages/geo` (pure geometry), `packages/ride` (pure logic of a ride, no browser). See README.md for features and configuration.
 
 ## Verification workflow
 

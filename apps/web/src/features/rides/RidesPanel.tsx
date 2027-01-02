@@ -10,11 +10,10 @@ import { changeRide, removeRide, useOpenRide, useRideGain, useRides } from '../.
 import { useI18n } from '../../i18n';
 import { fmtDateTime, fmtDuration, fmtInt, fmtKm } from '../../services/format';
 import { downloadText, linesBounds, safeFileName } from '../../services/geometry';
-import type { FullRide, RideLog } from '../../services/rideDb';
 import { carFreeShare } from '../../services/variant';
 import { useAppStore } from '../../store/useAppStore';
 import { FONT, FONT_HEAD } from '../../theme';
-import { carsTotal, rideStats } from '../../services/rideStats';
+import { carsTotal, rideStats, type FullRide, type RideLog } from '@bce/ride';
 import { RideCover, useCoverChange } from './RideCover';
 import { RideShape } from './RideShape';
 
