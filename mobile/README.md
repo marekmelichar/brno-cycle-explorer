@@ -26,8 +26,8 @@ npx expo run:android --device --variant release
 
 ## iPhone
 
-Not tried yet. Needs a Mac with the current Xcode, Node 22 and [CocoaPods](https://cocoapods.org). A free Apple
-account is enough, but the app then stops working after 7 days.
+Needs a Mac with the current Xcode, Node 22 and [CocoaPods](https://cocoapods.org). A free Apple account is enough,
+but the app then stops working after 7 days.
 
 Once, before the first build:
 
@@ -47,8 +47,26 @@ npx expo run:ios --device --configuration Release
 
 If the iPhone refuses to open the app: Settings → General → VPN & Device Management → trust the developer.
 
+If `security find-identity -v -p codesigning` finds no valid identity although Xcode shows the certificate, the Mac
+lacks Apple's intermediate certificate: add
+[Worldwide Developer Relations G3](https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer) to the login keychain.
+
+`expo run:ios` rewrites `tsconfig.json` (adds `extends`, drops the comment). Do not commit that: the root tests read
+the file where Expo is not installed. Undo it with `git restore tsconfig.json`.
+
 An iPhone mutes an app when it is locked or silent. The trial therefore has the background mode `audio` and sets the
 audio session with `expo-audio`, which is left out of the Android build.
+
+### Result (2 January 2027)
+
+iPhone 16 Plus, iOS 27.2.1, Xcode 27.3, no change of the code needed. 179 minutes and 24 km, almost all of it in the
+background or locked; the fast parts were at about 60 and 74 km/h, so not on a bike.
+
+- Location: no gap over 15 s in the fast parts. 36 gaps in total, the longest 7 min 24 s; 31 of them in a long stop,
+  when the phone hardly moved and the accuracy fell to 1,414 m. About 140 m were missing when it set off again.
+- Voice: 121 of 121 messages spoken, and heard with the phone locked. The voice waits for a position, so in the gaps
+  57 more minutes were never asked for; the app does not show that.
+- No restart, no error, battery 90 → 80 %.
 
 ## Development
 
