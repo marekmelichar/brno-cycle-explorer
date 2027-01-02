@@ -988,6 +988,8 @@ export const en: Messages = {
     direction: "Direction",
     oneway: "one way",
     goThere: "Route here",
+    goFrom: "From elsewhere",
+    fromAddress: "From address or place",
     dataDate: "OpenStreetMap data from {{date}}, not official city data.",
     legendRoute: "Marked cycle route",
     legendMtb: "MTB circuit",

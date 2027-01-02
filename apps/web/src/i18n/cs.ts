@@ -986,6 +986,8 @@ export const cs = {
     direction: "Směr",
     oneway: "jednosměrný",
     goThere: "Trasa sem",
+    goFrom: "Odjinud",
+    fromAddress: "Odkud: adresa nebo místo",
     dataDate: "Data OpenStreetMap z {{date}}, ne oficiální data města.",
     legendRoute: "Značená cyklotrasa",
     legendMtb: "MTB okruh",
